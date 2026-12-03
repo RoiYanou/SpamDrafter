@@ -56,7 +56,7 @@ public sealed class ProposalViewModel : ViewModelBase
         if (!deck.Measured && deck.Precomputed)
         {
             // Pré-calculée par le Studio : la note de référence est mesurée juste après (D-074), en quelques secondes.
-            NoteText = "… / 100"; NoteLabel = "mesure en cours"; NoteHint = ""; NoteDetail = "La note est en cours de mesure.";
+            NoteText = "… / 100"; NoteLabel = "mesure en cours"; NoteHint = ""; WinsText = ""; NoteDetail = "La note est en cours de mesure.";
             return;
         }
         var n = DeckNote.From(deck.Score, deck.Margin95);
@@ -64,6 +64,7 @@ public sealed class ProposalViewModel : ViewModelBase
         Avalonia.Threading.DispatcherTimer.RunOnce(() => { Gauge = n.Points; Raise(nameof(Gauge)); }, TimeSpan.FromMilliseconds(120));
         NoteText = n.Text;
         NoteLabel = n.Label;
+        WinsText = DeckNote.WinsText(deck.Score);
         NoteBrush = SpamDrafter.App.Views.NoteColors.For(n.Label);
         NoteHint = n.NeedsConfirmation ? "à confirmer : peu de duels" : "";
         // Le détail de la mesure reste disponible, mais n'encombre pas l'écran (info-bulle).
@@ -88,6 +89,9 @@ public sealed class ProposalViewModel : ViewModelBase
     /// <summary>Note de 0 à 100 pour la jauge animée (0 au début, puis la note).</summary>
     public double Gauge { get; private set; }
     public string NoteLabel { get; private set; } = "";
+    /// <summary>« 58 % de victoires » : visible à côté de la note (distingue deux decks à 100 / 100).</summary>
+    public string WinsText { get; private set; } = "";
+    public bool HasWinsText => WinsText.Length > 0;
     public string NoteHint { get; private set; } = "";
     public string NoteDetail { get; private set; } = "";
     public bool HasNoteHint => NoteHint.Length > 0;
@@ -98,8 +102,18 @@ public sealed class ProposalViewModel : ViewModelBase
     public string SaveLabel => Saved ? "Sauvegardé ✓" : "Sauvegarder";
 }
 
-/// <summary>Une ligne de l'historique : une génération ou un rapport gardés en mémoire.</summary>
-public sealed record HistoryItem(HistoryEntry Entry, string Title, string Subtitle);
+/// <summary>Une ligne de l'historique : une génération gardée en mémoire (sa meilleure note pour le tri).</summary>
+public sealed record HistoryItem(HistoryEntry Entry, string Title, string Subtitle)
+{
+    public double Best => Entry.Proposals is { Count: > 0 } p ? p.Max(x => x.Score) : 0;
+    public string BestText => Entry.Proposals is { Count: > 0 } p
+        ? $"Meilleure note : {DeckNote.From(p.Max(x => x.Score), p.OrderByDescending(x => x.Score).First().Margin95).Text} · {p.Count} proposition(s)" : "";
+}
+
+/// <summary>Une position d'un sélecteur de mode du Cuisinier (nom affiché et phrase d'explication).</summary>
+public sealed record FocusMode(CookFocus Value, string Name, string Description);
+/// <summary>Une position du sélecteur « gagner » ↔ « exploiter la carte ».</summary>
+public sealed record ExploitMode(double Value, string Name, string Description);
 
 /// <summary>
 /// Onglet Génération de deck (phase 8, lot D) : choisir 1 à 4 cartes, lancer le Grand Cuisinier, lire les propositions,
@@ -148,6 +162,23 @@ public sealed class GeneratorViewModel : ViewModelBase
         OpenHistoryCommand = new RelayCommand(p => { if (p is HistoryItem h) OpenHistory(h.Entry); }, _ => !IsBusy);
         RemoveHistoryCommand = new RelayCommand(p => { if (p is HistoryItem h) _history?.Remove(h.Entry.Id); });
         ClearHistoryCommand = new RelayCommand(_ => _history?.ClearKind(HistoryKind.Generation), _ => HistoryItems.Count > 0);
+        FocusOptions =
+        [
+            new(CookFocus.All, "Meilleur plat", "Le Chef fera de son mieux pour vous proposer son meilleur plat."),
+            new(CookFocus.Precision, "Plat assaisonné", "Le Chef ajustera autour du déficit en précision des ingrédients sélectionnés."),
+            new(CookFocus.Crit, "Plat sucré", "Le Chef préparera un plat autour du critique pour libérer votre dopamine."),
+            new(CookFocus.Other, "Plat neutre", "Le Chef ne vous juge pas si vous préférez vos pâtes natures."),
+        ];
+        _selectedFocus = FocusOptions[0];
+        ExploitOptions =
+        [
+            new(0.0, "Gagner", "Le Chef cherche le deck qui gagne le plus."),
+            new(0.5, "Équilibré", "Le Chef équilibre la victoire et ce qu'apportent vos ingrédients."),
+            new(1.0, "Exploiter la carte", "Le Chef exige que tout ce qu'apportent vos ingrédients serve, même si le deck gagne un peu moins."),
+        ];
+        _selectedExploit = ExploitOptions[1];
+        HistorySortOptions = ["Ordre de cuisine", "Note"];
+        _historySort = HistorySortOptions[0];
         if (_history is not null) { _history.Changed += (_, _) => RefreshHistory(); RefreshHistory(); }
     }
 
@@ -170,10 +201,32 @@ public sealed class GeneratorViewModel : ViewModelBase
                     { var i = Fixed.IndexOf(f); Fixed[i] = new FixedSlotViewModel(f.Card, _kb, value.AllowedTalents(f.Card)); }
                     Refresh();
                 }
-                Raise(nameof(OwnedOnly));
+                Raise(nameof(OwnedOnly)); Raise(nameof(ResultMode));
             };
         }
     }
+
+    /// <summary>Le mode des propositions affichées.</summary>
+    public string ResultMode => OwnedOnly ? "Avec tes cartes et talents possédés" : "Avec toutes les cartes et tous les talents";
+
+    // ----- Résultat (02/12/2026) : seulement la cuisine des ingrédients sélectionnés, avec les réglages en cours (plat,
+    // exploitation, mode de collection). Les autres cuisines sont dans l'onglet Historique.
+    private string CurrentScope() => (_collection?.Scope ?? "") + "|orientation:" + Focus + "|exploit:" +
+        Exploit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private List<DuelSlot> CurrentSlots() => Fixed.Select(f => new DuelSlot(f.Card.Card.Id, f.Talent.Id)).ToList();
+
+    private void ShowCurrentResult()
+    {
+        if (IsBusy || _history is null) return;
+        var slots = CurrentSlots();
+        if (slots.Count > 0 && _history.FindGeneration(slots, SelectedEffort.Value, CurrentScope()) is { Proposals: { Count: > 0 } kept })
+            ShowProposals(kept, slots);
+        else Proposals.Clear();
+    }
+
+    private int _resultTab;
+    /// <summary>Onglet affiché à droite : 0 = Résultat, 1 = Historique.</summary>
+    public int SelectedResultTab { get => _resultTab; set => Set(ref _resultTab, value); }
     /// <summary>Le générateur est limité aux cartes et talents possédés.</summary>
     public bool OwnedOnly => _collection?.OwnedOnly == true;
 
@@ -222,6 +275,31 @@ public sealed class GeneratorViewModel : ViewModelBase
 
     public string FixedText => $"{Fixed.Count} / {Deck.MaxCards} ingrédient{(Fixed.Count > 1 ? "s" : "")} imposé{(Fixed.Count > 1 ? "s" : "")}";
     public EffortOption SelectedEffort { get => _effort; set => Set(ref _effort, value); }
+
+    /// <summary>Sélecteur du plat (orientation du Cuisinier, 02/12/2026).</summary>
+    public IReadOnlyList<FocusMode> FocusOptions { get; }
+    private FocusMode _selectedFocus;
+    public FocusMode SelectedFocus
+    {
+        get => _selectedFocus;
+        set { if (value is not null && Set(ref _selectedFocus, value)) { Raise(nameof(FocusText)); ShowCurrentResult(); } }
+    }
+    public CookFocus Focus => _selectedFocus.Value;
+    public string FocusText => _selectedFocus.Description;
+
+    /// <summary>Sélecteur « gagner » ↔ « exploiter la carte » (3 crans) : vers la droite, tous les dons des cartes imposées doivent servir.</summary>
+    public IReadOnlyList<ExploitMode> ExploitOptions { get; }
+    private ExploitMode _selectedExploit;
+    public ExploitMode SelectedExploit
+    {
+        get => _selectedExploit;
+        set { if (value is not null && Set(ref _selectedExploit, value)) { Raise(nameof(ExploitText)); ShowCurrentResult(); } }
+    }
+    public double Exploit => _selectedExploit.Value;
+    public string ExploitText => _selectedExploit.Description;
+
+    private string FocusLabel(CookFocus f) =>
+        " · " + FocusOptions.First(o => o.Value == f).Name.ToLowerInvariant() + " · " + _selectedExploit.Name.ToLowerInvariant();
     public string Status { get => _status; private set => Set(ref _status, value); }
     /// <summary>Le seul message affiché dans la colonne « Générateur » : un refus, une annulation ou une erreur (le reste est silencieux).</summary>
     public string Problem { get => _problem; private set { if (Set(ref _problem, value)) Raise(nameof(HasProblem)); } }
@@ -290,6 +368,7 @@ public sealed class GeneratorViewModel : ViewModelBase
     {
         Raise(nameof(FixedText));
         GenerateCommand.RaiseCanExecuteChanged();
+        ShowCurrentResult();
         Status = Fixed.Count == 0 ? "Choisis 1 à 4 cartes, puis lance la génération."
             : Fixed.Count == Deck.MaxCards ? "4 ingrédients imposés : le Cuisinier choisira les talents et l'ordre."
             : Fixed.Count == 1 && !OwnedOnly && _coordinator.Opponents == OpponentSource.Synthetic && _coordinator.Synthetic.OneCard is not null
@@ -307,10 +386,13 @@ public sealed class GeneratorViewModel : ViewModelBase
             Warn($"Il faut au moins {Deck.MaxCards} cartes possédées pour cuisiner un deck (tu en as {owned.Count}). Importe tes cartes (« Importer ») ou passe sur « Toutes les cartes et talents ».");
             return;
         }
-        var scope = _collection?.Scope ?? "";
+        var focus = Focus;
+        var exploit = Exploit;
+        var scope = CurrentScope();
         var selection = Fixed.Select(f => new FixedCard(f.Card.Card.Id, f.Talent.Id)).ToList();
         var asSlots = selection.Select(f => new DuelSlot(f.CardId, f.TalentId)).ToList();
         Problem = "";
+        SelectedResultTab = 0;
         // Même demande déjà calculée : on la reprend en mémoire, sans attendre (les moteurs sont reproductibles).
         if (_history?.FindGeneration(asSlots, SelectedEffort.Value, scope) is { Proposals: { Count: > 0 } kept } hit)
         {
@@ -321,7 +403,7 @@ public sealed class GeneratorViewModel : ViewModelBase
         var effort = SelectedEffort.Value;
         await Run("Cuisine", async (cancel, progress) =>
         {
-            var decks = await _coordinator.GenerateAsync(selection, effort, Seed(), cancel, progress, owned);
+            var decks = await _coordinator.GenerateAsync(selection, effort, Seed(), cancel, progress, owned, focus, exploit);
             ShowProposals(decks, asSlots, newBatch: true);
             if (decks.Count > 0 && decks[0].Precomputed && !decks[0].Measured)
             {
@@ -335,44 +417,27 @@ public sealed class GeneratorViewModel : ViewModelBase
             if (decks.Count == 0) Problem = "Aucune proposition.";
             Status = decks.Count == 0 ? "Aucune proposition."
                 : $"{decks.Count} proposition(s){(decks[0].Precomputed ? ", calculées à l'avance par le Studio" : "")}. " + NoteExplanation();
-            if (decks.Count > 0) _history?.AddGeneration(asSlots, effort, GenerationLabel(asSlots, effort), decks, scope);
+            if (decks.Count > 0) _history?.AddGeneration(asSlots, effort, GenerationLabel(asSlots, effort) + FocusLabel(focus), decks, scope);
         });
     }
 
-    // Les résultats s'accumulent : chaque génération ajoute ses propositions en haut de la liste (les précédentes restent) ; chacune se retire avec sa croix.
-    private readonly List<ProposalViewModel> _batch = new();
-    private int _nextRank = 1;
+    // Le Résultat montre une seule cuisine (celle des ingrédients sélectionnés) ; les autres sont dans l'Historique.
 
     private static string DeckKey(GeneratedDeck d) => string.Join("|", d.Deck.Select(s => s.CardId + ":" + s.TalentId).OrderBy(x => x, StringComparer.Ordinal));
 
-    /// <param name="newBatch">Vrai : nouveau lot, ajouté au-dessus des résultats existants. Faux : le lot précédent est remplacé (notes mesurées).</param>
+    /// <param name="newBatch">Gardé pour compatibilité : la liste est toujours remplacée par cette cuisine (numérotée de 1 à n).</param>
     private void ShowProposals(IReadOnlyList<GeneratedDeck> decks, IReadOnlyList<DuelSlot> source, bool newBatch = true)
     {
-        int firstRank;
-        if (newBatch) { _batch.Clear(); firstRank = _nextRank; }
-        else
-        {
-            firstRank = _batch.Count > 0 ? _batch.Min(b => b.Rank) : _nextRank;
-            foreach (var old in _batch) Proposals.Remove(old);
-            _batch.Clear();
-        }
-        // Un deck déjà présent dans les résultats n'est pas ajouté une deuxième fois.
+        Proposals.Clear();
         var chips = source.Where(x => _byId.ContainsKey(x.CardId))
             .Select(x => { var c = _byId[x.CardId]; return new SourceCard(c, x.TalentId is null ? c.Name : $"{c.Name} · {_kb.TalentName(x.TalentId)}"); }).ToList();
-        var existing = Proposals.Select(p => DeckKey(p.Deck)).ToHashSet();
-        var rank = firstRank - 1;
-        var insertAt = 0;
+        var seen = new HashSet<string>();
+        var rank = 0;
         foreach (var d in decks)
-        {
-            if (!existing.Add(DeckKey(d))) continue;
-            var vm = new ProposalViewModel(++rank, d, d.Deck.Select(Describe).ToList(), chips);
-            _batch.Add(vm);
-            Proposals.Insert(insertAt++, vm);
-        }
-        _nextRank = Math.Max(_nextRank, rank + 1);
+            if (seen.Add(DeckKey(d))) Proposals.Add(new ProposalViewModel(++rank, d, d.Deck.Select(Describe).ToList(), chips));
     }
 
-    private void RemoveProposal(ProposalViewModel p) { Proposals.Remove(p); _batch.Remove(p); }
+    private void RemoveProposal(ProposalViewModel p) => Proposals.Remove(p);
 
     private string NoteExplanation() =>
         DeckNote.Explanation(_coordinator.Synthetic.Meta.Count, _coordinator.Opponents == OpponentSource.Synthetic);
@@ -383,11 +448,24 @@ public sealed class GeneratorViewModel : ViewModelBase
     private static string EffortName(Effort e) => e switch { Effort.Rapide => "rapide", Effort.Precis => "précis", _ => "normal" };
 
     // ----- Historique -----
+    /// <summary>Tri de l'historique : par ordre de cuisine (la plus récente en haut) ou par meilleure note.</summary>
+    public IReadOnlyList<string> HistorySortOptions { get; }
+    private string _historySort;
+    public string SelectedHistorySort
+    {
+        get => _historySort;
+        set { if (value is not null && Set(ref _historySort, value) && _history is not null) RefreshHistory(); }
+    }
+
     private void RefreshHistory()
     {
         HistoryItems.Clear();
-        foreach (var e in _history!.Entries.Where(e => e.Kind == HistoryKind.Generation))   // les rapports et les confrontations sont dans l'onglet Tester
-            HistoryItems.Add(new HistoryItem(e, e.Label, "Cuisine · " + HistoryText.When(e.CreatedUtc)));
+        var items = _history!.Entries.Where(e => e.Kind == HistoryKind.Generation)   // les rapports et les confrontations sont dans l'onglet Tester
+            .Select(e => new HistoryItem(e, e.Label, "Cuisine · " + HistoryText.When(e.CreatedUtc)
+                + (e.Key.Contains("|own:", StringComparison.Ordinal) && !e.Key.Contains("|own:|", StringComparison.Ordinal) && !e.Key.EndsWith("|own:", StringComparison.Ordinal)
+                    ? " · cartes possédées" : " · toutes les cartes")));
+        if (_historySort == "Note") items = items.OrderByDescending(i => i.Best);
+        foreach (var i in items) HistoryItems.Add(i);
         Raise(nameof(HasHistory)); Raise(nameof(HistoryTitle));
         ClearHistoryCommand.RaiseCanExecuteChanged();
     }
@@ -406,8 +484,18 @@ public sealed class GeneratorViewModel : ViewModelBase
                     Fixed.Add(f);
                 }
             if (Enum.TryParse<Effort>(e.Effort, out var effort)) SelectedEffort = EffortOptions.First(o => o.Value == effort);
+            // Le plat et l'exploitation de cette cuisine (écrits dans sa clé).
+            var m = System.Text.RegularExpressions.Regex.Match(e.Key, @"orientation:(\w+)\|exploit:([\d.]+)");
+            if (m.Success)
+            {
+                if (Enum.TryParse<CookFocus>(m.Groups[1].Value, out var f)) _selectedFocus = FocusOptions.First(o => o.Value == f);
+                if (double.TryParse(m.Groups[2].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x))
+                    _selectedExploit = ExploitOptions.OrderBy(o => Math.Abs(o.Value - x)).First();
+                Raise(nameof(SelectedFocus)); Raise(nameof(FocusText)); Raise(nameof(SelectedExploit)); Raise(nameof(ExploitText));
+            }
             Refresh();
             ShowProposals(props, e.Slots);
+            SelectedResultTab = 0;
             Status = $"Cuisine rouverte depuis l'historique (calculée {HistoryText.When(e.CreatedUtc)}). " + NoteExplanation();
         }
     }

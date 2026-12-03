@@ -139,8 +139,8 @@ public static class ConfrontationWriter
             var a = DeckNote.From(na.Value, na.Margin95);
             var b = DeckNote.From(nb.Value, nb.Margin95);
             sb.AppendLine("NOTES CONTRE LA MÉTA");
-            sb.AppendLine($"{nameA} : Note : {a.Text} — {a.Label}");
-            sb.AppendLine($"{nameB} : Note : {b.Text} — {b.Label}");
+            sb.AppendLine($"{nameA} : Note : {a.Text} — {a.Label} ({DeckNote.WinsText(na.Value)})");
+            sb.AppendLine($"{nameB} : Note : {b.Text} — {b.Label} ({DeckNote.WinsText(nb.Value)})");
             switch (r.Leader)
             {
                 case 0 when b.Points > a.Points:

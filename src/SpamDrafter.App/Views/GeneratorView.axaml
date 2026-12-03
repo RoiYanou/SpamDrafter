@@ -28,6 +28,43 @@
     <Border Grid.Column="2" Classes="panel" Padding="14">
     <DockPanel>
       <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Cuisine" FontSize="22" Foreground="{StaticResource BrushYellow}" Margin="-24,-12,-24,-2" />
+      <!-- La recette (plat, exploitation), les boutons et l'avancement restent toujours visibles en bas de la colonne. -->
+      <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,8,0,0">
+        <TextBlock Text="Le plat" FontWeight="SemiBold" />
+        <ListBox ItemsSource="{Binding FocusOptions}" SelectedItem="{Binding SelectedFocus}" Background="Transparent" SelectionMode="Single,AlwaysSelected">
+          <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:FocusMode">
+              <TextBlock Text="{Binding Name}" HorizontalAlignment="Center" FontWeight="SemiBold" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Text="{Binding FocusText}" TextWrapping="Wrap" FontSize="12" Opacity="0.85" FontStyle="Italic" />
+        <TextBlock Text="Gagner ou exploiter la carte" FontWeight="SemiBold" Margin="0,4,0,0" />
+        <ListBox ItemsSource="{Binding ExploitOptions}" SelectedItem="{Binding SelectedExploit}" Background="Transparent" SelectionMode="Single,AlwaysSelected">
+          <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ExploitMode">
+              <TextBlock Text="{Binding Name}" HorizontalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Text="{Binding ExploitText}" TextWrapping="Wrap" FontSize="12" Opacity="0.85" FontStyle="Italic" />
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+          <Button Content="Lancer la cuisine" Command="{Binding GenerateCommand}" Classes="primary" Padding="16,8" />
+          <Button Content="Annuler" Command="{Binding CancelCommand}" Classes="danger" />
+        </StackPanel>
+        <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" IsVisible="{Binding IsBusy}" Height="6" />
+        <StackPanel Orientation="Horizontal" IsVisible="{Binding IsBusy}" Opacity="0.85">
+          <TextBlock Text="{Binding CookStage}" FontSize="12" />
+          <!-- Largeur réservée : les points apparaissent un à un sans faire bouger le pourcentage. -->
+          <TextBlock Text="{Binding CookDots}" FontSize="12" Width="18" />
+          <TextBlock Text="{Binding CookPercent}" FontSize="12" />
+        </StackPanel>
+        <TextBlock Text="{Binding Problem}" Classes="warn" TextWrapping="Wrap" IsVisible="{Binding HasProblem}" />
+        <TextBlock Text="{Binding Tip, StringFormat='Astuce : {0}'}" IsVisible="{Binding IsBusy}" TextWrapping="Wrap" FontSize="12"
+                   Foreground="{StaticResource BrushYellow}" />
+      </StackPanel>
       <ScrollViewer>
       <StackPanel Spacing="8" Margin="0,0,8,0">
         <v:Collapse Header="Comment ça marche ?" HorizontalAlignment="Stretch">
@@ -55,35 +92,23 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Content="Lancer la cuisine" Command="{Binding GenerateCommand}" Classes="primary" Padding="16,8" />
-          <Button Content="Annuler" Command="{Binding CancelCommand}" Classes="danger" />
-        </StackPanel>
-        <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" IsVisible="{Binding IsBusy}" Height="6" />
-        <StackPanel Orientation="Horizontal" IsVisible="{Binding IsBusy}" Opacity="0.85">
-          <TextBlock Text="{Binding CookStage}" FontSize="12" />
-          <!-- Largeur réservée : les points apparaissent un à un sans faire bouger le pourcentage. -->
-          <TextBlock Text="{Binding CookDots}" FontSize="12" Width="18" />
-          <TextBlock Text="{Binding CookPercent}" FontSize="12" />
-        </StackPanel>
-        <TextBlock Text="{Binding Problem}" Classes="warn" TextWrapping="Wrap" IsVisible="{Binding HasProblem}" />
-        <TextBlock Text="{Binding Tip, StringFormat='Astuce : {0}'}" IsVisible="{Binding IsBusy}" TextWrapping="Wrap" FontSize="12"
-                   Foreground="{StaticResource BrushYellow}" />
       </StackPanel>
       </ScrollViewer>
     </DockPanel>
     </Border>
     <GridSplitter Classes="vgrip" Grid.Column="3" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" ToolTip.Tip="Tirer pour régler la largeur des colonnes" />
 
-    <!-- Résultat de la génération : les decks proposés -->
+    <!-- À droite : le résultat des ingrédients sélectionnés, et l'historique des cuisines. -->
     <Border Grid.Column="4" Classes="panel" Padding="14">
-    <DockPanel>
-      <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Résultat" FontSize="22" Foreground="{StaticResource BrushYellow}" Margin="-24,-12,-24,-2" />
-      <TextBlock DockPanel.Dock="Top" IsVisible="{Binding !HasProposals}" Margin="0,12,0,0" TextWrapping="Wrap" Opacity="0.8"
-                 Text="Les decks proposés par le Grand Cuisinier apparaîtront ici, avec leur note sur 100." />
-      <ScrollViewer IsVisible="{Binding HasProposals}" Margin="0,8,0,0">
-        <ItemsControl ItemsSource="{Binding Proposals}" Grid.IsSharedSizeScope="True">
-          <ItemsControl.ItemTemplate>
+    <TabControl SelectedIndex="{Binding SelectedResultTab}">
+      <TabItem Header="Résultat" FontSize="18">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Text="{Binding ResultMode}" FontSize="13" Opacity="0.85" Margin="0,4,0,0" />
+          <TextBlock DockPanel.Dock="Top" IsVisible="{Binding !HasProposals}" Margin="0,12,0,0" TextWrapping="Wrap" Opacity="0.8" FontSize="14"
+                     Text="Les decks proposés par le Grand Cuisinier pour les ingrédients sélectionnés apparaîtront ici, avec leur note sur 100. Les autres cuisines sont dans l'onglet Historique." />
+          <ScrollViewer IsVisible="{Binding HasProposals}" Margin="0,8,0,0">
+            <ItemsControl ItemsSource="{Binding Proposals}" Grid.IsSharedSizeScope="True">
+              <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ProposalViewModel">
               <!-- Toutes les propositions ont la même hauteur (groupe de taille partagé : celle de la plus haute, sans espace perdu) : titre, cartes, puis jauge et boutons calés en bas. -->
               <Grid RowDefinitions="Auto"><Grid.RowDefinitions><RowDefinition Height="Auto" SharedSizeGroup="ProposalBox" /></Grid.RowDefinitions>
@@ -97,6 +122,7 @@
                     <TextBlock Text="{Binding Title}" Classes="title" FontSize="18" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding NoteText}" Classes="value" FontSize="18" VerticalAlignment="Center" Foreground="{Binding NoteBrush}" />
                     <TextBlock Text="{Binding NoteLabel}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{Binding NoteBrush}" />
+                    <TextBlock Text="{Binding WinsText}" Opacity="0.75" FontSize="13" VerticalAlignment="Center" IsVisible="{Binding HasWinsText}" />
                     <TextBlock Text="{Binding NoteHint}" Opacity="0.6" FontSize="12" VerticalAlignment="Center" IsVisible="{Binding HasNoteHint}" />
                   </WrapPanel>
                   <!-- Les 4 cartes du deck ; à leur droite, quand il y a la place, les cartes imposées pour la génération (nom + talent utilisé), en texte souligné cliquable. -->
@@ -131,10 +157,43 @@
               </Border>
               </Grid>
             </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </ScrollViewer>
-    </DockPanel>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </TabItem>
+      <TabItem Header="Historique" FontSize="18">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,6,0,6">
+            <TextBlock Text="Trier par" VerticalAlignment="Center" FontSize="13" Margin="0,0,8,0" />
+            <ComboBox Grid.Column="1" ItemsSource="{Binding HistorySortOptions}" SelectedItem="{Binding SelectedHistorySort}" MinWidth="160" FontSize="13" />
+            <Button Grid.Column="2" Content="Tout effacer" Command="{Binding ClearHistoryCommand}" Classes="danger" Padding="10,4" FontSize="13" Margin="8,0,0,0" />
+          </Grid>
+          <TextBlock DockPanel.Dock="Top" IsVisible="{Binding !HasHistory}" Text="Aucune cuisine pour l'instant." Opacity="0.8" FontSize="14" />
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding HistoryItems}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:HistoryItem">
+                  <Border BorderBrush="{StaticResource BrushControlBorder}" Background="#22000000" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,4,10,4">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding BestText}" FontSize="13" Foreground="{StaticResource BrushYellow}" />
+                        <TextBlock Text="{Binding Subtitle}" FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
+                      </StackPanel>
+                      <Button Grid.Column="1" Content="Ouvrir" Classes="info" Padding="10,4" VerticalAlignment="Center" FontSize="13"
+                              Command="{Binding $parent[UserControl].((vm:GeneratorViewModel)DataContext).OpenHistoryCommand}" CommandParameter="{Binding}" />
+                      <Button Grid.Column="2" Content="✕" Classes="danger" Padding="8,3" VerticalAlignment="Center" ToolTip.Tip="Retirer de l'historique"
+                              Command="{Binding $parent[UserControl].((vm:GeneratorViewModel)DataContext).RemoveHistoryCommand}" CommandParameter="{Binding}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </TabItem>
+    </TabControl>
     </Border>
     <Button x:Name="ResetLayout" Grid.ColumnSpan="5" Content="Réinitialiser les dimensions" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top"
             Margin="0,16,22,0" Padding="10,4" FontSize="12" Classes="info" ZIndex="20" ToolTip.Tip="Remet les colonnes à leur largeur d'origine" />

@@ -131,6 +131,7 @@ public sealed class MainViewModel : ViewModelBase
             Home.Refresh();
             // Nom de l'illustrateur cliqué dans une fiche : l'artiste s'ouvre dans la Bibliothèque (la fiche rapide d'un autre onglet est fermée).
             Library.OpenArtistRequested += id => { LibraryTabs.ShowArtist(id); SelectedTab = 0; };
+            Home.OpenArtistRequested += id => { LibraryTabs.ShowArtist(id); SelectedTab = 0; };
             QuickDetail.OpenArtistRequested += id => { QuickDetail.CloseOverlayCommand.Execute(null); LibraryTabs.ShowArtist(id); SelectedTab = 0; };
             // Noms colorés de l'astuce : carte, talent et Tox ouvrent leur fiche ; une compétence ouvre la première carte qui l'a (c'est là qu'elle est décrite).
             Home.OpenTipTarget = seg =>

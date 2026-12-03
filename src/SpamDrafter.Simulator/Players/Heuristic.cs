@@ -291,7 +291,6 @@ public sealed class HeuristicPlayer : IDuelPlayer
     internal HeuristicWeights WeightsFor(SimKnowledge kb) => _explicit ?? kb.PlayerWeights ?? HeuristicWeights.Default;
     private readonly HeuristicWeights? _explicit;
     private readonly int _samples;
-
     /// <param name="samples">Nombre d'essais par action (hasards différents) : plus = plus juste, mais plus lent.</param>
     public HeuristicPlayer(ulong seed, HeuristicWeights? weights = null, int samples = 2)
     {
@@ -301,6 +300,12 @@ public sealed class HeuristicPlayer : IDuelPlayer
         _samples = Math.Max(1, samples);
     }
 
+    /// <summary>Note de la position pour <paramref name="me"/> (note écrite à la main, <see cref="Evaluator"/>).</summary>
+    internal double Value(Duel duel, int me) => Evaluator.Score(duel, me, WeightsFor(duel.Knowledge));
+
+    /// <summary>Tolérance d'un lancer, sur l'échelle de la note.</summary>
+    internal double CastTolerance(SimKnowledge kb) => WeightsFor(kb).CastTolerance;
+
     /// <summary>Classement des actions par la note d'un coup à l'avance (utilisé aussi par le joueur par recherche).</summary>
     internal sealed record Ranking(double Baseline, double[] Scores, Plan?[] Plans, Dictionary<int, List<int>> HiddenGroups,
         bool[] Playable);
@@ -308,8 +313,8 @@ public sealed class HeuristicPlayer : IDuelPlayer
     internal Ranking Rank(Duel duel, IReadOnlyList<DuelAction> options)
     {
         var me = duel.CurrentPlayer;
-        var w = WeightsFor(duel.Knowledge);
-        var baseline = Evaluator.Score(duel, me, w);
+        var baseline = Value(duel, me);
+        var tolerance = CastTolerance(duel.Knowledge);
 
         var scores = new double[options.Count];
         var plans = new Plan?[options.Count];
@@ -332,7 +337,7 @@ public sealed class HeuristicPlayer : IDuelPlayer
         var playable = new bool[options.Count];
         for (var i = 0; i < options.Count; i++)
         {
-            var threshold = options[i].Kind == ActionKind.Cast ? baseline - w.CastTolerance - 1e-6 : baseline + 1e-6;
+            var threshold = options[i].Kind == ActionKind.Cast ? baseline - tolerance - 1e-6 : baseline + 1e-6;
             playable[i] = scores[i] >= threshold;
         }
         return new Ranking(baseline, scores, plans, hiddenGroup, playable);
@@ -359,6 +364,11 @@ public sealed class HeuristicPlayer : IDuelPlayer
     }
 
     internal void ClearPlan() => _plan = null;
+
+    /// <summary>Phase 18, lot D : meilleure réponse à la 1ʳᵉ question que pose cette action (null = aucune question).</summary>
+    internal Plan? PlanFor(Duel duel, DuelAction action, int me) => Evaluate(duel, action, me).Plan;
+
+    internal void SetPlan(Plan? plan) => _plan = plan;
 
     /// <summary>Réponse prévue à la 1ʳᵉ question posée pendant le lancer choisi (null = règles simples).</summary>
     internal sealed record Plan(int Index, bool Hidden);
@@ -393,7 +403,6 @@ public sealed class HeuristicPlayer : IDuelPlayer
     private (double Score, Question? First) Try(Duel duel, DuelAction action, int me, int? forced)
     {
         var total = 0.0;
-        var w = WeightsFor(duel.Knowledge);
         Question? first = null;
         for (var s = 0; s < _samples; s++)
         {
@@ -402,7 +411,7 @@ public sealed class HeuristicPlayer : IDuelPlayer
             copy.Deciders[me] = script;
             copy.Deciders[1 - me] = _rules;
             copy.Apply(copy.Resolve(duel.RefOf(action)));
-            total += Evaluator.Score(copy, me, w);
+            total += Value(copy, me);
             first ??= script.First;
         }
         return (total / _samples, first);

@@ -119,7 +119,7 @@ public static class DeckEvaluator
         ReferenceField field, EvaluationSettings? settings = null, CancellationToken cancel = default, IProgress<int>? progress = null)
     {
         var s = settings ?? new EvaluationSettings();
-        var factory = PlayerCatalog.Factory(s.Player) ?? throw new ArgumentException($"Joueur inconnu : {s.Player}.");
+        var factory = SpamDrafter.Engines.Planning.EnginePlayers.Factory(s.Player) ?? throw new ArgumentException($"Joueur inconnu : {s.Player}.");
         var perDeck = field.Decks.Count * s.PairsPerOpponent * 2;
         var records = new GameRecord[decks.Count * perDeck];
         var done = 0;

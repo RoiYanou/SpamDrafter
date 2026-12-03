@@ -62,9 +62,6 @@ public static class ThemeManager
         Set(app, "ComboBoxDropDownBorderBrush", edge);
         Set(app, "FlyoutPresenterBackground", panel);
         Set(app, "FlyoutBorderThemeBrush", edge);
-        Set(app, "ComboBoxItemBackgroundPointerOver", violet);
-        Set(app, "ComboBoxItemBackgroundSelected", Mix(violet, Colors.White, 0.15));
-        Set(app, "ComboBoxItemBackgroundSelectedPointerOver", Mix(violet, Colors.White, 0.25));
         Set(app, "ComboBoxBackground", Color.FromArgb(0xA0, control.R, control.G, control.B));
         Set(app, "ComboBoxBorderBrush", edge);
         Set(app, "ScrollBarThumbFill", edge);
@@ -96,6 +93,25 @@ public static class ThemeManager
         Set(app, "BrushAccentLight", Mix(acc, Colors.White, 0.4));
         Set(app, "BrushAccentGlow", WithAlpha(acc, 0x66));
         Set(app, "ComboBoxBorderBrushPointerOver", acc);
+        // Survol des listes déroulantes (talents d'une carte, paramètres…) et des menus : la couleur secondaire du thème.
+        Set(app, "ComboBoxItemBackgroundPointerOver", WithAlpha(Mix(acc, Colors.Black, 0.25), 0xB0));
+        Set(app, "ComboBoxItemBackgroundSelected", WithAlpha(Mix(acc, Colors.Black, 0.4), 0xB0));
+        Set(app, "ComboBoxItemBackgroundSelectedPointerOver", WithAlpha(Mix(acc, Colors.Black, 0.15), 0xC8));
+        // Survol et focus des listes déroulantes, cases à cocher, barres de défilement : la couleur secondaire (plus aucun violet fixe).
+        Set(app, "ComboBoxBackgroundPointerOver", WithAlpha(Mix(acc, Colors.Black, 0.45), 0xC0));
+        Set(app, "ComboBoxBackgroundPressed", WithAlpha(Mix(acc, Colors.Black, 0.35), 0xC8));
+        Set(app, "ComboBoxBackgroundFocused", WithAlpha(Mix(acc, Colors.Black, 0.55), 0xB0));
+        Set(app, "ComboBoxItemBackgroundPressed", WithAlpha(Mix(acc, Colors.Black, 0.35), 0xC8));
+        Set(app, "ComboBoxItemBackgroundSelectedPressed", WithAlpha(Mix(acc, Colors.Black, 0.15), 0xC8));
+        Set(app, "CheckBoxCheckBackgroundStrokeUnchecked", acc);
+        Set(app, "CheckBoxCheckBackgroundFillUnchecked", WithAlpha(Mix(acc, Colors.Black, 0.6), 0xA0));
+        Set(app, "ScrollBarThumbFill", Mix(acc, Colors.Black, 0.15));
+        Set(app, "ScrollBarPanningThumbBackground", Mix(acc, Colors.Black, 0.15));
+        Set(app, "ScrollBarThumbFillDisabled", Mix(acc, Colors.Black, 0.5));
+        Set(app, "MenuFlyoutItemBackgroundPointerOver", WithAlpha(Mix(acc, Colors.Black, 0.25), 0xB0));
+        Set(app, "MenuFlyoutItemBackgroundPressed", WithAlpha(Mix(acc, Colors.Black, 0.4), 0xC8));
+        Set(app, "MenuFlyoutSubItemBackgroundPointerOver", WithAlpha(Mix(acc, Colors.Black, 0.25), 0xB0));
+        Set(app, "MenuFlyoutSubItemBackgroundOpen", WithAlpha(Mix(acc, Colors.Black, 0.25), 0xB0));
         Set(app, "ComboBoxBorderBrushPressed", acc);
         Set(app, "ToolTipBorderBrush", acc);
         Set(app, "ScrollBarThumbFillPointerOver", acc);

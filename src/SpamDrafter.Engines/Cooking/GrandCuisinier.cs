@@ -68,6 +68,30 @@ public sealed record CookSettings
     /// différente mais beaucoup plus faible n'est pas montrée (réglage de présentation).
     /// </summary>
     public double ProposalGap { get; init; } = 0.20;
+    /// <summary>
+    /// D-098 : oracle de deck utilisé pour le TRI à la place des duels de <see cref="ScreenPlayer"/> (quelques microsecondes par
+    /// deck au lieu de dizaines de duels). La confirmation reste faite par de vrais duels. Null = tri par duels (comme avant).
+    /// </summary>
+    public SpamDrafter.Engines.Oracle.DeckOracle? Oracle { get; init; }
+    /// <summary>
+    /// Étape 6 B (D-118) : poids de la cohérence (<see cref="IdeaCook.JudgedCoherence"/>, 0 à 1) ajouté à la note de victoire, au
+    /// tri comme au choix des propositions : note = victoires + poids × (cohérence − 0,5). 0 = victoires seules (comme avant).
+    /// </summary>
+    public double CoherenceWeight { get; init; } = 0;
+    /// <summary>
+    /// Orientation du levier du Générateur (<see cref="CookFocus"/>, 02/12/2026). Null = sans priorités (comme avant). Les cartes
+    /// essayées sont choisies selon les priorités, et le tri ajoute <see cref="PriorityWeight"/> × (note des priorités − 0,5).
+    /// Le choix final reste victoires + cohérence.
+    /// </summary>
+    public CookFocus? Focus { get; init; }
+    public double PriorityWeight { get; init; } = 1;
+    /// <summary>
+    /// Levier « meilleur deck » (0) ↔ « exploiter les ingrédients imposés » (1), 02/12/2026 : à 1, tous les dons des cartes imposées
+    /// doivent servir à une autre carte (note des priorités, plus une pénalité de (1 − part des dons qui servent) × ce réglage).
+    /// </summary>
+    public double Exploit { get; init; }
+    /// <summary>Recherche d'une orientation à l'intérieur de « Tout » (pas de nouveau partage).</summary>
+    internal bool SubRun { get; init; }
 
     public static CookSettings Default { get; } = new();
     /// <summary>Environ 4 fois moins de duels que le réglage par défaut.</summary>
@@ -85,7 +109,7 @@ public sealed record CookProgress(CookStage Stage, double Fraction);
 /// Un deck proposé : dernière note du tri, et évaluation de confirmation (joueur plus fin, contre d'autres adversaires
 /// au hasard et contre les autres candidats).
 /// </summary>
-public sealed record CookProposal(IReadOnlyList<DuelSlot> Deck, double ScreenScore, DeckEvaluation Confirmation);
+public sealed record CookProposal(IReadOnlyList<DuelSlot> Deck, double ScreenScore, DeckEvaluation Confirmation, CookFocus? Focus = null);
 
 /// <param name="RandomOpponents">Adversaires de la confirmation autres que les candidats : decks au hasard, ou decks de référence.</param>
 /// <param name="UsesMeta">Les adversaires sont les decks de référence (sinon, des decks tirés au hasard).</param>
@@ -112,6 +136,12 @@ public static class GrandCuisinier
         var s = settings ?? CookSettings.Default;
         var size = kb.Settings.CardsPerDeck;
         Validate(kb, selection, size, s.Owned);
+        if (s.Focus is { } wanted && !s.SubRun)
+        {
+            // Précision sans carte choisie qui rate : comme Tout.
+            if (wanted == CookFocus.Precision && !CookPriorities.SelectionMisses(kb, selection)) wanted = CookFocus.All;
+            if (wanted == CookFocus.All) return CookAll(kb, selection, s, cancel, progress);
+        }
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var rng = new Rng(s.Seed);
         var owned = s.Owned;
@@ -119,7 +149,28 @@ public static class GrandCuisinier
         if (owned is not null && allIds.Length < size)
             throw new ArgumentException($"Il faut au moins {size} cartes possédées pour cuisiner un deck (tu en as {allIds.Length}).");
         var free = size - selection.Count;
-        var guide = s.Guided > 0 ? new Guide(CardProfiles.For(kb), s.Guided) : null;
+        var focus = s.Focus;
+        var precisionAvailable = focus is null || CookPriorities.PrecisionAvailable(kb, owned);
+        var selectedIds = selection.Select(f => f.CardId).ToHashSet();
+        // Mémoire de la note des priorités (02/12/2026, vitesse) : un même deck (ou début de deck) n'est noté qu'une fois.
+        var prioMemo = new System.Collections.Concurrent.ConcurrentDictionary<string, double>();
+        var giftMemo = new System.Collections.Concurrent.ConcurrentDictionary<string, double>();
+        double Prio(IReadOnlyList<DuelSlot> d, CookFocus f) =>
+            prioMemo.GetOrAdd((int)f + "#" + Key(d), _ => CookPriorities.Score(kb, d, f, precisionAvailable, selectedIds, s.Exploit));
+        double Gifts(IReadOnlyList<DuelSlot> d) => giftMemo.GetOrAdd(Key(d), _ => CookPriorities.ImposedGiftsUsed(kb, d, selectedIds));
+        // Avec une orientation : la carte essayée est choisie selon ce qu'elle ajoute à la note des priorités.
+        Func<IReadOnlyList<string>, string, double>? gain = focus is not { } fc ? null : (present, cand) =>
+        {
+            var before = present.Select(id => new DuelSlot(id, null)).ToList();
+            var after = before.Append(new DuelSlot(cand, null)).ToList();
+            return Math.Max(0, Prio(after, fc) - (before.Count < 2 ? 0 : Prio(before, fc)));
+        };
+        // Avec une orientation : le talent d'une carte est choisi pour la synergie (celui qui monte le plus la note des priorités).
+        Func<IReadOnlyList<DuelSlot>, int, string?>? talentPick = focus is not { } ft ? null : (d, i) =>
+            Allowed(kb, d[i].CardId, owned).Prepend(null)
+                .Select(t => (t, v: Prio(d.Select((x, k) => k == i ? x with { TalentId = t } : x).ToList(), ft)))
+                .OrderByDescending(x => x.v).ThenBy(x => x.t, StringComparer.Ordinal).First().t;
+        var guide = s.Guided > 0 ? new Guide(CardProfiles.For(kb), s.Guided, gain, talentPick) : null;
 
         var useMeta = s.Meta is { Count: > 0 };
         var randomScreen = useMeta
@@ -135,17 +186,42 @@ public static class GrandCuisinier
         var generations = !scale ? s.Generations : free == 2 ? Math.Max(Math.Min(6, s.Generations), (int)Math.Round(s.Generations * 0.4)) : Math.Min(6, s.Generations);
         var confirmCount = !scale ? s.ConfirmCandidates : Math.Min(s.ConfirmCandidates, Math.Max(s.Proposals, free == 2 ? 6 : 5));
         var avgScreenField = randomScreen.Decks.Count + (s.ChampionEvery > 0 ? s.Champions * 0.75 : 0);
-        var plannedScreen = (s.Population + generations * s.Elites * (s.MutantsPerElite + 0.5)) * avgScreenField * s.ScreenPairs * 2;
+        var plannedScreen = s.Oracle is not null ? 0 : (s.Population + generations * s.Elites * (s.MutantsPerElite + 0.5)) * avgScreenField * s.ScreenPairs * 2;
         var plannedConfirm = 20.0 * confirmCount * (randomConfirm.Decks.Count + confirmCount) * s.ConfirmPairs * 2;
         var duels = 0;
 
         // Notes de l'« époque » en cours (même groupe d'adversaires, donc comparables), decks déjà vus, dernière note connue.
+        var coherence = new System.Collections.Concurrent.ConcurrentDictionary<string, double>();
+        // Orientation Précision : un deck qui laisse une carte choisie rater sans aide est écarté (fortement pénalisé).
+        // Exploiter les ingrédients imposés : pénalité selon la part de leurs dons qui ne sert à personne.
+        double Penalty(IReadOnlyList<DuelSlot> d) => (s.Exploit > 0 ? -s.Exploit * (1 - Gifts(d)) : 0)
+            + (focus == CookFocus.Precision && !CookPriorities.PrecisionMet(kb, d, selectedIds, precisionAvailable) ? -2 : 0);
+        // Note du tri et note finale (02/12/2026) : victoires + cohérence + priorités (un deck qui ignore la carte imposée ne passe
+        // plus en tête).
+        double Bonus(IReadOnlyList<DuelSlot> d) => Penalty(d) + (s.CoherenceWeight == 0 ? 0
+            : s.CoherenceWeight * (coherence.GetOrAdd(Key(d), _ => IdeaCook.JudgedCoherence(kb, d)) - 0.5))
+            + (focus is { } f ? s.PriorityWeight * (Prio(d, f) - 0.5) : 0);
         var scores = new Dictionary<string, (IReadOnlyList<DuelSlot> Deck, double Score)>();
         var seen = new HashSet<string>();
         var lastScore = new Dictionary<string, double>();
         void Screen(List<IReadOnlyList<DuelSlot>> batch)
         {
             if (batch.Count == 0) return;
+            if (s.Oracle is { } oracle)
+            {
+                // Tri par l'oracle : aucune partie jouée, même groupe d'adversaires que le tri par duels.
+                var values = new double[batch.Count];
+                var opponents = screenField.Decks;
+                Parallel.For(0, batch.Count, new ParallelOptions { CancellationToken = cancel }, i => values[i] = oracle.Score(batch[i], opponents) + Bonus(batch[i]));
+                for (var i = 0; i < batch.Count; i++)
+                {
+                    var k = Key(batch[i]);
+                    scores[k] = (batch[i], values[i]);
+                    seen.Add(k);
+                    lastScore[k] = values[i];
+                }
+                return;
+            }
             var baseDone = duels;
             var p = progress is null ? null : new SyncProgress(n =>
                 progress.Report(new CookProgress(CookStage.Screening, Math.Min(0.99, (baseDone + n) / (plannedScreen + plannedConfirm)))));
@@ -154,9 +230,10 @@ public static class GrandCuisinier
             foreach (var e in evals)
             {
                 var k = Key(e.Deck);
-                scores[k] = (e.Deck, e.Score);
+                var v = e.Score + Bonus(e.Deck);
+                scores[k] = (e.Deck, v);
                 seen.Add(k);
-                lastScore[k] = e.Score;
+                lastScore[k] = v;
             }
         }
 
@@ -218,9 +295,9 @@ public static class GrandCuisinier
         duels += candidates.Count * confirmField.Decks.Count * s.ConfirmPairs * 2;
 
         // 4. Propositions : meilleurs confirmés, différents les uns des autres.
-        var byConfirm = confirmed.OrderByDescending(e => e.Score).ThenBy(e => Key(e.Deck), StringComparer.Ordinal).ToList();
+        var byConfirm = confirmed.OrderByDescending(e => e.Score + Bonus(e.Deck)).ThenBy(e => Key(e.Deck), StringComparer.Ordinal).ToList();
         var chosen = PickDiverse(byConfirm.Select(e => e.Deck).ToList(), selection, s.Proposals, MinDifference(free, strict: true), fill: false);
-        var proposals = chosen.Select(d => new CookProposal(d, lastScore[Key(d)], byConfirm.First(e => Key(e.Deck) == Key(d)))).ToList();
+        var proposals = chosen.Select(d => new CookProposal(d, lastScore[Key(d)], byConfirm.First(e => Key(e.Deck) == Key(d)), focus)).ToList();
         if (proposals.Count > 1)
         {
             var bestScore = proposals[0].Confirmation.Score;
@@ -228,6 +305,68 @@ public static class GrandCuisinier
         }
         progress?.Report(new CookProgress(CookStage.Done, 1));
         return new CookResult(proposals, seen.Count, duels, watch.Elapsed, randomConfirm.Decks.Count, useMeta, screenTime, watch.Elapsed - screenTime);
+    }
+
+    /// <summary>
+    /// Orientation « Tout » : une recherche par orientation (Précision, Critique, Autre), chacune avec un tiers des générations,
+    /// puis leurs propositions rejouent ensemble (même joueur, mêmes adversaires) et sont classées par victoires + cohérence.
+    /// </summary>
+    private static CookResult CookAll(SimKnowledge kb, IReadOnlyList<FixedCard> selection, CookSettings s,
+        CancellationToken cancel, IProgress<CookProgress>? progress)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var foci = new[] { CookFocus.Precision, CookFocus.Crit, CookFocus.Other };
+        var subs = new List<CookResult>();
+        for (var k = 0; k < foci.Length; k++)
+        {
+            var part = k;
+            var p = progress is null ? null : new CookRelay(c => progress.Report(new CookProgress(CookStage.Screening, Math.Min(0.99, 0.85 * (part + c.Fraction) / foci.Length))));
+            subs.Add(Cook(kb, selection, s with
+            {
+                Focus = foci[k], SubRun = true, Seed = s.Seed * 3 + (ulong)k,
+                Generations = Math.Max(2, s.Generations / 3), Population = Math.Max(8, s.Population / 3),
+                ConfirmCandidates = Math.Max(s.Proposals + 1, s.ConfirmCandidates / 2),
+            }, cancel, p));
+        }
+        var found = subs.SelectMany(r => r.Proposals).GroupBy(x => Key(x.Deck)).Select(g => g.First()).ToList();
+        var useMeta = s.Meta is { Count: > 0 };
+        var randomConfirm = useMeta ? ReferenceField.Of(s.Meta!) : ReferenceField.Random(kb, s.ConfirmOpponents, s.Seed ^ 0xC0F1A3DUL);
+        var decks = found.Select(x => x.Deck).ToList();
+        var field = ReferenceField.Of(randomConfirm.Decks.Concat(decks));
+        var confirmSettings = new EvaluationSettings { Player = s.ConfirmPlayer, PairsPerOpponent = s.ConfirmPairs, Seed = s.Seed * 37 + 13 };
+        var screenTime = watch.Elapsed;
+        var cp = progress is null ? null : new SyncProgress(n =>
+            progress.Report(new CookProgress(CookStage.Confirming, Math.Min(0.99, 0.85 + 0.15 * n / Math.Max(1.0, decks.Count * field.Decks.Count * s.ConfirmPairs * 2)))));
+        var confirmed = DeckEvaluator.EvaluateMany(kb, decks, field, confirmSettings, cancel, cp);
+        var duels = subs.Sum(r => r.Duels) + decks.Count * field.Decks.Count * s.ConfirmPairs * 2;
+        // Victoires + cohérence + priorités de l'orientation qui a trouvé le deck (cartes imposées d'abord).
+        var precisionAvailable = CookPriorities.PrecisionAvailable(kb, s.Owned);
+        var selectedIds = selection.Select(f => f.CardId).ToHashSet();
+        var origin = found.ToDictionary(x => Key(x.Deck), x => x.Focus ?? CookFocus.Other);
+        double Coh(IReadOnlyList<DuelSlot> d) => s.CoherenceWeight * (IdeaCook.JudgedCoherence(kb, d) - 0.5)
+            + s.PriorityWeight * (CookPriorities.Score(kb, d, origin[Key(d)], precisionAvailable, selectedIds, s.Exploit) - 0.5)
+            - s.Exploit * (1 - CookPriorities.ImposedGiftsUsed(kb, d, selectedIds));
+        var byConfirm = confirmed.OrderByDescending(e => e.Score + Coh(e.Deck)).ThenBy(e => Key(e.Deck), StringComparer.Ordinal).ToList();
+        var free = kb.Settings.CardsPerDeck - selection.Count;
+        var chosen = PickDiverse(byConfirm.Select(e => e.Deck).ToList(), selection, s.Proposals, MinDifference(free, strict: true), fill: false);
+        var proposals = chosen.Select(d =>
+        {
+            var from = found.First(x => Key(x.Deck) == Key(d));
+            return new CookProposal(d, from.ScreenScore, byConfirm.First(e => Key(e.Deck) == Key(d)), from.Focus);
+        }).ToList();
+        if (proposals.Count > 1)
+        {
+            var bestScore = proposals[0].Confirmation.Score;
+            proposals = proposals.Where((p, k) => k == 0 || p.Confirmation.Score >= bestScore - s.ProposalGap).ToList();
+        }
+        progress?.Report(new CookProgress(CookStage.Done, 1));
+        return new CookResult(proposals, subs.Sum(r => r.DecksScreened), duels, watch.Elapsed, randomConfirm.Decks.Count, useMeta,
+            subs.Aggregate(TimeSpan.Zero, (t, r) => t + r.ScreenTime), watch.Elapsed - screenTime);
+    }
+
+    private sealed class CookRelay(Action<CookProgress> report) : IProgress<CookProgress>
+    {
+        public void Report(CookProgress value) => report(value);
     }
 
     /// <summary>Clé d'un deck (ordre des cartes compris : la place change le jeu, §1.2).</summary>
@@ -291,7 +430,13 @@ public static class GrandCuisinier
             if (used.Add(id)) deck.Add(new DuelSlot(id, RandomTalent(kb, id, rng, owned)));
         }
         // Place des cartes au hasard (les cartes imposées n'ont pas de place imposée).
-        return deck.OrderBy(_ => rng.NextULong()).ToList();
+        var placed = deck.OrderBy(_ => rng.NextULong()).ToList();
+        // Talents choisis pour la synergie (sauf talents imposés), une partie du temps.
+        if (guide?.TalentPick is { } pick)
+            for (var i = 0; i < placed.Count; i++)
+                if (selection.FirstOrDefault(f => f.CardId == placed[i].CardId)?.TalentId is null && rng.NextDouble() < guide.Share)
+                    placed[i] = placed[i] with { TalentId = pick(placed, i) };
+        return placed;
     }
 
     /// <summary>Une variante : changer une carte libre (avec un talent au hasard), changer un talent libre, ou échanger deux places.</summary>
@@ -321,7 +466,8 @@ public static class GrandCuisinier
             var options = new List<string?> { null };
             options.AddRange(talents);
             options.Remove(d[i].TalentId);
-            d[i] = d[i] with { TalentId = options[rng.Next(0, options.Count)] };
+            var picked = guide?.TalentPick is { } pick && rng.NextDouble() < guide.Share ? pick(d, i) : d[i].TalentId;
+            d[i] = d[i] with { TalentId = picked != d[i].TalentId ? picked : options[rng.Next(0, options.Count)] };
         }
         else
         {
@@ -371,14 +517,19 @@ public static class GrandCuisinier
     /// avec les cartes déjà présentes ; sinon null (l'appelant tire au hasard). Le hasard reste nécessaire : les profils
     /// ne voient pas tout (Tox, talents, effets rares), seule la simulation tranche.
     /// </summary>
-    internal sealed class Guide(CardProfiles profiles, double share)
+    internal sealed class Guide(CardProfiles profiles, double share, Func<IReadOnlyList<string>, string, double>? gain = null,
+        Func<IReadOnlyList<DuelSlot>, int, string?>? talentPick = null)
     {
+        public double Share => share;
+        /// <summary>Choix du talent d'une place pour la synergie (avec une orientation), sinon null.</summary>
+        public Func<IReadOnlyList<DuelSlot>, int, string?>? TalentPick => talentPick;
         private const double Floor = 0.02;   // toute carte garde une petite chance
         public string? Pick(IReadOnlyList<string> present, string[] allIds, HashSet<string> used, Rng rng)
         {
             if (present.Count == 0 || rng.NextDouble() >= share) return null;
             var candidates = allIds.Where(id => !used.Contains(id)).ToArray();
-            var weights = candidates.Select(c => Floor + present.Sum(p => profiles.Pair(c, p))).ToArray();
+            // Avec priorités : poids selon le gain de la note des priorités (au carré : les meilleures aides passent nettement devant).
+            var weights = candidates.Select(c => Floor + (gain is null ? present.Sum(p => profiles.Pair(c, p)) : 20 * Math.Pow(gain(present, c), 2))).ToArray();
             var x = rng.NextDouble() * weights.Sum();
             for (var k = 0; k < candidates.Length; k++)
             {

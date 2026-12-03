@@ -326,9 +326,25 @@ public sealed partial class Duel
     /// </summary>
     private void ResolveOnCard(Ctx ctx, CardState target, bool setLastTarget = true)
     {
+        // 🔒 GameLogic.ResolveEffectTarget : la cible devient le centre des éclaboussures AoE qui dissipent la Fumée
+        // (pas pour un talent), le temps de résoudre les actions.
+        var center = _splashRevealCenter;
+        _splashRevealCenter = ctx.Ability.IsTalent || ctx.Main?.IsTalent == true ? null : target;
+        try { ResolveActionsOnCard(ctx, target, setLastTarget); }
+        finally { _splashRevealCenter = center; }
+    }
+
+    private void ResolveActionsOnCard(Ctx ctx, CardState target, bool setLastTarget)
+    {
         var def = ctx.Ability;
         var palier = def.Trigger == "OnHPPalierChange";
         var pct = ctx.Caster.HpMax > 0 ? (float)ctx.Caster.Hp * 100f / ctx.Caster.HpMax : 0f;
+        // 🔒 EffectExecutor.Execute (dispelSmokeOnHit) : une cible enfumée perd sa Fumée quand la capacité la touche
+        // (dégâts, soin ou tout autre effet) : tout de suite si aucune action n'a de jet de raté, sinon à la première action
+        // à jet de raté réussie, ou à la fin si aucune action n'a raté.
+        var smoke = target.Has(StatusKind.Smoked);
+        if (smoke && !def.Actions.Any(a => a.UseMissRoll)) { DispelSmoke(ctx, target); smoke = false; }
+        var missed = false;
         for (var i = 0; i < def.Actions.Count; i++)
         {
             var action = def.Actions[i];
@@ -344,11 +360,13 @@ public sealed partial class Duel
                 inverse = !active;
             }
             if (!ActionConditionMet(ctx.Caster, def, action, target, null)) continue;
-            if (MissRoll(ctx, action)) { Log.Add(Round, $"  Raté sur {Name(target)}."); continue; }
+            if (MissRoll(ctx, action)) { Log.Add(Round, $"  Raté sur {Name(target)}."); missed = true; continue; }
             if (!proceed) continue;
             if (key is not null) ctx.Caster.HpPalierLines[key] = active;
+            if (smoke && action.UseMissRoll) { DispelSmoke(ctx, target); smoke = false; }
             ApplyEffectOnCard(inverse == ctx.Inverse ? ctx : ctx with { Inverse = inverse }, i, target);
         }
+        if (smoke && !missed) DispelSmoke(ctx, target);
         // 🔒 EffectExecutor.Execute : les statuts Provocation et Silence de la capacité sont posés sur la cible
         // (pour la durée de la capacité), même si les actions ont raté.
         foreach (var tox in def.Passives.Select(_kb.Tox).OfType<ToxDef>())
@@ -374,6 +392,8 @@ public sealed partial class Duel
     private void AfterResolved(Ctx ctx)
     {
         var (def, caster, main, _) = ctx;
+        // 🔒 DispelSmokeOnHit(ctx, caster) : le lanceur enfumé perd sa Fumée après son lancer (sauf s'il a raté).
+        if (caster.Runtime(def.Id) is not { WasMiss: true }) DispelSmoke(ctx, caster);
         caster.Exhausted |= def.Exhaust;
         if (caster.Runtime(def.Id) is { } rt)                    // AfterAbilityResolve
         {
@@ -400,6 +420,27 @@ public sealed partial class Duel
         if (MustManageCooldown(ctx) || chainOnSilence)
             ApplyCooldown(ctx);
         // Combos : aucune capacité atteignable n'en a en 1.30 (vérifié par un test).
+    }
+
+    /// <summary>
+    /// 🔒 GameLogic.DispelSmoke : la Fumée est retirée (Card.RemoveStatus : une Fumée « gardée » perd seulement sa garde) ;
+    /// pour un talent, seule la garde est dépensée (la carte reste enfumée).
+    /// </summary>
+    private void DispelSmoke(Ctx ctx, CardState card)
+    {
+        if (!card.Has(StatusKind.Smoked)) return;
+        var talent = ctx.Ability.IsTalent || ctx.Main?.IsTalent == true;
+        for (var i = card.Statuses.Count - 1; i >= 0; i--)
+        {
+            var s = card.Statuses[i];
+            if (s.Kind != StatusKind.Smoked) continue;
+            if (talent || s.KeepForSmoke) s.KeepForSmoke = false;
+            else
+            {
+                card.Statuses.RemoveAt(i);
+                Log.Add(Round, $"  {Name(card)} : la Fumée se dissipe.");
+            }
+        }
     }
 
     /// <summary>🔒 GameLogic.MustManageCooldown : quand la recharge de la capacité principale est-elle remise ?</summary>
@@ -525,6 +566,8 @@ public sealed partial class Duel
         var reference = ctx.Main ?? ctx.Ability;
         var rt = ctx.Caster.Runtime(reference.Id);
         var roll = _rng.NextDouble();
+        // 🔒 1.32 (EffectExecutor) : une attaque sur tout le plateau ne rate jamais (le jet est quand même tiré).
+        if (_kb.Rules132 && _kb.Effect(action.Effect)?.Class == "EffectDamageAll") return false;
         var miss = !(reference.ChanceOfMiss + (rt?.BonusMiss ?? 0) < roll * 100.0) && action.UseMissRoll;
         if (miss)
         {

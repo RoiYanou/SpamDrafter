@@ -109,7 +109,50 @@ public sealed class RichReport : SelectableTextBlock
     private void AddLine(string line, Regex? names)
     {
         if (line.StartsWith("• ")) { Inlines!.Add(new Run("• ") { Foreground = Cyan, FontWeight = FontWeight.Bold }); line = line[2..]; }
+        if (Markup.IsMatch(line)) { AddMarkup(line); return; }
         AddSegments(line, names, AddTokens);
+    }
+
+    // ----- Mise en forme légère (fiche du deck, 02/12/2026) : **gras**, __souligné__, //italique//, [vert]…[/] (couleurs : vert,
+    // rouge, cyan, jaune, orange, rose, gris, blanc). Le texte sans marque garde la mise en couleur automatique.
+    private static readonly Regex Markup = new(@"\*\*|__|//|\[(?:vert|rouge|cyan|jaune|orange|rose|gris|blanc|/)\]");
+
+    private static IBrush? ColorOf(string name) => name switch
+    {
+        "vert" => Green, "rouge" => Red, "cyan" => Cyan, "jaune" => Yellow, "orange" => Orange, "rose" => Pink,
+        "gris" => new SolidColorBrush(Color.Parse("#B8B8C8")), "blanc" => White, _ => null,
+    };
+
+    private void AddMarkup(string line)
+    {
+        bool bold = false, underline = false, italic = false;
+        var colors = new Stack<IBrush>();
+        var pos = 0;
+        void Emit(string text)
+        {
+            if (text.Length == 0) return;
+            if (!bold && !underline && !italic && colors.Count == 0) { AddTokens(text); return; }
+            var run = new Run(text);
+            if (bold) run.FontWeight = FontWeight.Bold;
+            if (italic) run.FontStyle = FontStyle.Italic;
+            if (underline) run.TextDecorations = Avalonia.Media.TextDecorations.Underline;
+            if (colors.Count > 0) run.Foreground = colors.Peek();
+            Inlines!.Add(run);
+        }
+        foreach (Match m in Markup.Matches(line))
+        {
+            Emit(line[pos..m.Index]);
+            switch (m.Value)
+            {
+                case "**": bold = !bold; break;
+                case "__": underline = !underline; break;
+                case "//": italic = !italic; break;
+                case "[/]": if (colors.Count > 0) colors.Pop(); break;
+                default: if (ColorOf(m.Value[1..^1]) is { } c) colors.Push(c); break;
+            }
+            pos = m.Index + m.Length;
+        }
+        Emit(line[pos..]);
     }
 
     private void AddTokens(string line)

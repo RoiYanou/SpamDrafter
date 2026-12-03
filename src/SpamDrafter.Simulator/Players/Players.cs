@@ -73,7 +73,7 @@ public static class DuelRunner
 /// <summary>Joueurs disponibles par leur nom (commande de duel, banc d'essai).</summary>
 public static class PlayerCatalog
 {
-    public static IReadOnlyList<string> Names { get; } = ["hasard", "heuristique", "recherche", "rapide", "planificateur"];
+    public static IReadOnlyList<string> Names { get; } = ["hasard", "heuristique", "recherche", "rapide"];
 
     /// <summary>Fabrique du joueur nommé (null si le nom est inconnu).</summary>
     public static Func<ulong, IDuelPlayer>? Factory(string name) => name.ToLowerInvariant() switch
@@ -82,7 +82,6 @@ public static class PlayerCatalog
         "heuristique" or "heuristic" => seed => new HeuristicPlayer(seed),
         "recherche" or "search" => seed => new SearchPlayer(seed),
         "rapide" or "fast" => seed => new FastPlayer(seed),
-        "planificateur" or "planner" => seed => new TurnPlanner(seed),
         // Versions d'avant le lot H de la phase 8, gardées pour comparer.
         // Poids intégrés au programme, même si les données en livrent d'autres (meta/joueur.json, phase 11, lot E).
         "heuristique-integre" or "heuristique-intégré" => seed => new HeuristicPlayer(seed, HeuristicWeights.Default),
@@ -92,6 +91,20 @@ public static class PlayerCatalog
                && double.TryParse(name[18..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x)
             => seed => new HeuristicPlayer(seed, HeuristicWeights.Default with { ElementUse = x, CritUse = x }),
         "rapide-v1" => seed => new FastPlayer(seed) { BuffFirst = false },
+        // Phase 18, lot C : politique apprise, sans recherche (« politique:C:\…\politique.bin »).
+        _ when name.StartsWith("politique:", StringComparison.OrdinalIgnoreCase)
+            => Policy(name["politique:".Length..].Trim('"')) is var pol ? seed => new PolicyPlayer(seed, pol) : null,
+        // Phase 18, lot D : recherche guidée (« guide:C:\…\politique.bin;sims=48;topk=6 »).
+        _ when name.StartsWith("guide:", StringComparison.OrdinalIgnoreCase) => Guided(name["guide:".Length..].Trim('"').Split(';')),
         _ => null,
     };
+
+    private static Func<ulong, IDuelPlayer> Guided(string[] parts)
+    {
+        var policy = Policy(parts[0]);
+        var settings = GuidedSettings.Parse(parts.Skip(1));
+        return seed => new GuidedPlayer(seed, policy, settings);
+    }
+
+    private static Learning.PolicyNetwork Policy(string path) => Learning.PolicyNetwork.Load(path);
 }

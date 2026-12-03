@@ -14,6 +14,7 @@ public sealed partial class Duel
         _decks = o._decks;
         _steps.AddRange(o._steps);
         _choices.AddRange(o._choices);
+        CastsDuringShop = o.CastsDuringShop;
         Log.Enabled = false;
 
         // Cartes : d'abord les copies, puis les liens entre cartes.
@@ -65,5 +66,24 @@ public sealed partial class Duel
         var copy = new Duel(this);
         if (reseed is { } s) copy.Reseed(s);
         return copy;
+    }
+
+    /// <summary>
+    /// Phase 18, lot D : sur une copie, range au hasard les cartes adverses <b>cachées par la Fumée</b> dans leurs emplacements,
+    /// pour que le joueur imagine une disposition possible sans connaître la vraie (KI-030). La copie ne peut plus être rejouée
+    /// (<see cref="Copy"/>). Renvoie le nombre de cartes cachées.
+    /// </summary>
+    internal int ShuffleHidden(int viewer, Rng rng)
+    {
+        var hidden = Players[1 - viewer].Board.Where(c => c.IsAlive && c.IsSmokeHidden).ToList();
+        if (hidden.Count < 2) return hidden.Count;
+        var slots = hidden.Select(c => c.Slot).ToList();
+        for (var k = slots.Count - 1; k > 0; k--)
+        {
+            var j = rng.Next(0, k + 1);
+            (slots[k], slots[j]) = (slots[j], slots[k]);
+        }
+        for (var k = 0; k < hidden.Count; k++) hidden[k].Slot = slots[k];
+        return hidden.Count;
     }
 }

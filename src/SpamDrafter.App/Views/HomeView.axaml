@@ -32,7 +32,7 @@
               <TextBlock Text="✦" FontSize="16" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" IsHitTestVisible="False" />
             </StackPanel>
             <Border x:Name="CardOfDayBox" Width="280" Height="412" Cursor="Hand" Background="Transparent" ToolTip.Tip="Cliquer pour voir la carte en grand">
-              <v:CardFace Item="{Binding CardOfDay}" ImageOverride="{Binding CardOfDayImage}" Credit="{Binding CardOfDayCredit}"
+              <v:CardFace Item="{Binding CardOfDay}" ImageOverride="{Binding CardOfDayImage}" Credit="{Binding CardOfDayCredit}" CreditCommand="{Binding OpenArtistCommand}"
                           ShowName="True" ShowElement="False" ShowIncome="False" ShowRarity="True" HoverZoom="False" Holo="True" />
             </Border>
           </StackPanel>
@@ -101,7 +101,7 @@
       <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
         <TextBlock Text="Carte du jour" Classes="title glow" FontSize="24" Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" />
         <Border x:Name="ZoomBox" Width="400" Height="590" Background="Transparent">
-          <v:CardFace Item="{Binding CardOfDay}" ImageOverride="{Binding CardOfDayImage}" Credit="{Binding CardOfDayCredit}" ShowName="True" ShowElement="False"
+          <v:CardFace Item="{Binding CardOfDay}" ImageOverride="{Binding CardOfDayImage}" Credit="{Binding CardOfDayCredit}" CreditCommand="{Binding OpenArtistCommand}" ShowName="True" ShowElement="False"
                       ShowIncome="False" ShowRarity="True" HoverZoom="False" Holo="True" />
         </Border>
         <WrapPanel ItemSpacing="10" HorizontalAlignment="Center">

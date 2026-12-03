@@ -27,12 +27,19 @@ public sealed partial class Duel
 
     public PlayerState[] Players { get; }
     public int Round { get; private set; }
+    /// <summary>Carte qui subit le poison du début de tour en ce moment (🔒 1.32, GameLogic._poisonTickTarget).</summary>
+    private CardState? _poisonTickTarget;
     public int CurrentPlayer { get; private set; }
     public int FirstPlayer { get; private set; }
     public DuelPhase Phase { get; private set; } = DuelPhase.NotStarted;
     /// <summary>Gagnant : 0 ou 1 ; −1 = égalité ; null = partie en cours.</summary>
     public int? Winner { get; private set; }
     public DuelLog Log { get; } = new();
+    /// <summary>
+    /// Ancienne règle du simulateur (avant le 29/11/2026) : capacités lançables alors que la boutique est ouverte. Le jeu les refuse
+    /// (🔒 GameServer.ReceiveCastCardAbility : « shopIsOn ») ; ne sert qu'à rejouer les parties enregistrées avant la correction.
+    /// </summary>
+    public bool CastsDuringShop { get; set; }
     /// <summary>Statistiques du duel (phase 8) ; null = non relevées (cas des copies de l'IA).</summary>
     public DuelStats? Stats { get; set; }
     public SimKnowledge Knowledge => _kb;
@@ -223,12 +230,17 @@ public sealed partial class Duel
             Revanche(target, killer);
             _insertNext = false;
         }
-        ManageReset(killer, target, ability);
+        // 🔒 1.32 : une carte tuée par le poison (début de tour) ne déclenche pas Reset, et Vengeur exclut la carte morte au lieu
+        // du tueur (GameLogic, _poisonTickTarget).
+        var poisonDeath = _kb.Rules132 && _poisonTickTarget == target;
+        if (poisonDeath) _poisonTickTarget = null;
+        if (!poisonDeath) ManageReset(killer, target, ability);
+        var excluded = poisonDeath ? target : killer;
         foreach (var c in AllCards.ToList())
         {
             if (ToxSum(c, "Cimetierre") is { Count: > 0 } grave)
                 AddElementLevel(Players[c.Owner], null, (int)grave.Total, source: c);
-            if (c.HasTox("Vengeur") && c != killer)
+            if (c.HasTox("Vengeur") && c != excluded)
             {
                 MakeAllAvailable(c);
                 if (c == _castCaster) _vengeurKiller = killer;

@@ -5,6 +5,11 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="SpamDrafter.Simulator.Tests" />
+    <!-- Phase R3 (D-113) : le planificateur raisonné réutilise le classement des coups du joueur heuristique. -->
+    <InternalsVisibleTo Include="SpamDrafter.Engines" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\SpamDrafter.Core\SpamDrafter.Core.csproj" />
   </ItemGroup>
 </Project>

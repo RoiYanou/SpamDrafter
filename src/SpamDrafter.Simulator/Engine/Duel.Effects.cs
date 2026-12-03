@@ -325,7 +325,10 @@ public sealed partial class Duel
                 {
                     if (MissRoll(ctx, action)) { Log.Add(Round, $"  Raté sur {Name(c)}."); continue; }
                     var dmg = ComputeDamage(ctx, i, new DamageOptions(), out var element);
-                    DamageCard(caster, c, def, element, dmg, canProcDeath: false);
+                    var center = _splashRevealCenter;
+                    _splashRevealCenter = c;
+                    try { DamageCard(caster, c, def, element, dmg, canProcDeath: false); }
+                    finally { _splashRevealCenter = center; }
                     c.Remove(StatusKind.Smoked);
                 }
                 foreach (var c in target.Board.Where(c => !c.IsAlive).ToList()) KillCard(caster, c, def);
@@ -387,6 +390,19 @@ public sealed partial class Duel
         if (integer && action.Max > action.Min && action.Min == Math.Floor(action.Min) && action.Max == Math.Floor(action.Max))
             return (int)action.Min + (int)(r * ((int)action.Max - (int)action.Min + 1));
         return action.Min + r * (action.Max - action.Min);
+    }
+
+    /// <summary>
+    /// 🔒 Élément gagné grâce à une carte. 1.31 (<c>Card.GetGainElement</c>) : son élément actuel s'il est un élément de joueur,
+    /// sinon son élément de départ s'il en est un, sinon un élément au hasard (sans changer le « dernier élément tiré »).
+    /// 1.30 : <paramref name="legacy"/> (ce qu'utilisait le code de la 1.30 à cet endroit).
+    /// </summary>
+    private string? GainElement(CardState card, string? legacy)
+    {
+        if (!_kb.GainFollowsCurrentElement) return legacy;
+        if (_s.RandomElements.Contains(card.Element)) return card.Element;
+        if (card.Def.Element is { } start && _s.RandomElements.Contains(start)) return start;
+        return _s.RandomElements[_rng.Next(0, _s.RandomElements.Count)];
     }
 
     private string RandomElement()
@@ -503,7 +519,7 @@ public sealed partial class Duel
             var pct = total > 0 ? Math.Min(total, 100) : 100;
             var maxLoss = RoundToInt(value * pct / 100.0);
             var damageBefore = target.Damage;
-            if (value > 0) DoDamage(attacker, target, ability, value, canProcAoe);
+            if (value > 0) DoDamage(attacker, target, ability, value, canProcAoe, SplashRevealsSmoke(useAllStatus, target));
             var hpAfterHit = target.Hp;
             target.Damage = damageBefore + RoundToInt(value * (1 - pct / 100.0));
             target.HpMax = hpBefore - maxLoss + damageBefore;
@@ -512,7 +528,7 @@ public sealed partial class Duel
         }
         else
         {
-            DoDamage(attacker, target, ability, value, canProcAoe);
+            DoDamage(attacker, target, ability, value, canProcAoe, SplashRevealsSmoke(useAllStatus, target));
             Log.Add(Round, $"  {Name(target)} subit {value} dégâts{(element is null ? "" : $" ({element})")} → {target.Hp}/{target.HpMax} PV.");
         }
 
@@ -536,9 +552,10 @@ public sealed partial class Duel
 
     /// <summary>
     /// 🔒 Card.DoDamage : dégâts (valeur positive) ou soin (négative), jamais au-dessus des PV max.
-    /// Ténacité : un coup mortel laisse la carte à 1 PV (sauf si elle y est déjà). AoE : X % aux voisins (x ± 1).
+    /// Ténacité : un coup mortel laisse la carte à 1 PV (sauf si elle y est déjà). AoE : X % aux voisins (x ± 1) ;
+    /// 🔒 Card.DoAoeSplash : si <paramref name="revealSmoke"/>, chaque voisine touchée (éclaboussure non nulle) perd sa Fumée.
     /// </summary>
-    private void DoDamage(CardState source, CardState target, AbilityDef? ability, int value, bool mustProcAoe)
+    private void DoDamage(CardState source, CardState target, AbilityDef? ability, int value, bool mustProcAoe, bool revealSmoke = false)
     {
         if (!target.IsAlive) return;
         var hpBefore = target.Hp;
@@ -562,11 +579,24 @@ public sealed partial class Duel
             var before = n.Hp;
             DoDamage(source, n, ability, splash, mustProcAoe: false);
             Log.Add(Round, $"  AoE : {Name(n)} {(splash >= 0 ? "subit" : "récupère")} {Math.Abs(splash)} → {n.Hp}/{n.HpMax} PV.");
+            if (revealSmoke && splash != 0 && n.Has(StatusKind.Smoked))
+            {
+                n.Remove(StatusKind.Smoked);
+                if (!n.Has(StatusKind.Smoked)) Log.Add(Round, $"  AoE : la Fumée de {Name(n)} se dissipe.");
+            }
             if (splash != 0 && n.IsAlive && n.Has(StatusKind.Frozen) && (splash > 0 || _s.FrozenBrokenByHeal))
                 BreakIce(n, source, thaw: true);
             if (n.Hp != before) CheckHpPalier(n);
         }
     }
+
+    /// <summary>
+    /// 🔒 GameLogic.SetSplashRevealCenter / SplashRevealsSmoke : la carte touchée directement par la capacité en cours (pas par
+    /// un talent). Ses éclaboussures AoE dissipent la Fumée des voisines, si les dégâts ou le soin utilisent tous les statuts.
+    /// </summary>
+    private CardState? _splashRevealCenter;
+
+    private bool SplashRevealsSmoke(bool useAllStatus, CardState target) => useAllStatus && target == _splashRevealCenter;
 
     /// <summary>Changement de PV sans effet secondaire (coûts, effets directs).</summary>
     private void ApplyHpChange(CardState source, CardState target, int value)
@@ -605,7 +635,7 @@ public sealed partial class Duel
         var wasFrozen = target.Has(StatusKind.Frozen);
         var before = target.Hp;
         ProcStatus(caster, target, ability, value, isHeal: true, useAllStatus, canTriggerTalents, targetWasFrozen: false);
-        DoDamage(caster, target, ability, -value, mustProcAoe: true);
+        DoDamage(caster, target, ability, -value, mustProcAoe: true, SplashRevealsSmoke(useAllStatus, target));
         Log.Add(Round, $"  {Name(target)} est soignée de {target.Hp - before} → {target.Hp}/{target.HpMax} PV.");
         if (target.Hp != before) CheckHpPalier(target);
         if (canTriggerTalents && value > 0) Trigger("OnHealTaken", target, caster);
@@ -768,7 +798,7 @@ public sealed partial class Duel
         {
             case 1:   // niveau d'élément
             {
-                string? element = e.Bool("useCardTypeForDamage") ? caster.Element
+                string? element = e.Bool("useCardTypeForDamage") ? GainElement(caster, caster.Element)
                     : e.Bool("randomTeam") ? RandomElement() : team;
                 AddElementLevel(target, element, (int)value, source: caster);
                 break;
@@ -838,7 +868,14 @@ public sealed partial class Duel
         var num = value;
         var element = def.Actions[i].Element;
         if (element is not null)
-            num += Players[card.Owner].Level(element) * (1 + ToxSum(caster, "Multiplicator", def).Total) * 0.1 * value;
+        {
+            var mult = ToxSum(caster, "Multiplicator", def);
+            // 🔒 1.32 : le Multiplicateur remplace le facteur (somme des Multiplicateurs s'il y en a, sinon 1), niveau × facteur ≥ 0 ;
+            // avant 1.32 : 1 + somme des Multiplicateurs.
+            num += _kb.Rules132
+                ? Math.Max(Players[card.Owner].Level(element) * (mult.Count > 0 ? mult.Total : 1), 0) * 0.1 * value
+                : Players[card.Owner].Level(element) * (1 + mult.Total) * 0.1 * value;
+        }
         AddHpMax(caster, card, (int)num);
     }
 

@@ -12,6 +12,85 @@ namespace SpamDrafter.App.Views;
 
 public partial class DeckBuilderView : UserControl
 {
+    // ----- Glisser-déposer dans « Deck en cours » (02/12/2026) -----
+    private SlotViewModel? _pressedSlot;
+    private Point _pressedAt;
+    private bool _dragging;
+
+    private void WireSlotDrag()
+    {
+        SlotsList.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (DataContext is not DeckBuilderViewModel vm) return;
+            var props = e.GetCurrentPoint(SlotsList).Properties;
+            // Clic droit pendant un déplacement : on annule, la carte revient à sa place.
+            if (_dragging && props.IsRightButtonPressed)
+            {
+                vm.CancelDrag();
+                _dragging = false; _pressedSlot = null;
+                e.Pointer.Capture(null);
+                e.Handled = true;
+                return;
+            }
+            if (!props.IsLeftButtonPressed) return;
+            var source = e.Source as Visual;
+            if (source?.FindAncestorOfType<Button>() is not null || source?.FindAncestorOfType<ComboBox>() is not null) return;   // ✕ et talent : leur clic habituel
+            _pressedSlot = SlotAt(e.GetPosition(SlotsList));
+            _pressedAt = e.GetPosition(SlotsList);
+        }, RoutingStrategies.Tunnel);
+
+        SlotsList.AddHandler(PointerMovedEvent, (_, e) =>
+        {
+            if (DataContext is not DeckBuilderViewModel vm || _pressedSlot is null) return;
+            var at = e.GetPosition(SlotsList);
+            if (!_dragging)
+            {
+                if (Math.Abs(at.X - _pressedAt.X) + Math.Abs(at.Y - _pressedAt.Y) < 8) return;   // un simple clic ne déplace rien
+                if (!vm.BeginDrag(_pressedSlot)) { _pressedSlot = null; return; }
+                _dragging = true;
+                e.Pointer.Capture(SlotsList);
+            }
+            if (IndexAt(at) is int target) vm.DragTo(target);
+        }, RoutingStrategies.Tunnel);
+
+        SlotsList.AddHandler(PointerReleasedEvent, (_, e) =>
+        {
+            if (e.InitialPressMouseButton != MouseButton.Left) return;
+            if (_dragging && DataContext is DeckBuilderViewModel vm) vm.EndDrag();
+            if (_dragging) e.Pointer.Capture(null);
+            _dragging = false; _pressedSlot = null;
+        }, RoutingStrategies.Tunnel);
+
+        SlotsList.AddHandler(PointerCaptureLostEvent, (_, _) =>
+        {
+            if (_dragging && DataContext is DeckBuilderViewModel vm) vm.EndDrag();
+            _dragging = false; _pressedSlot = null;
+        });
+    }
+
+    /// <summary>La case (et sa carte) sous ce point de la liste, ou null.</summary>
+    private SlotViewModel? SlotAt(Point p) => IndexAt(p) is int i && DataContext is DeckBuilderViewModel vm && i < vm.Slots.Count ? vm.Slots[i] : null;
+
+    /// <summary>Numéro de la case sous ce point (la plus proche si le point tombe entre deux cases).</summary>
+    private int? IndexAt(Point p)
+    {
+        int? best = null; var bestDistance = double.MaxValue;
+        var index = 0;
+        foreach (var container in SlotsList.GetRealizedContainers())
+        {
+            var i = SlotsList.IndexFromContainer(container);
+            if (container.TranslatePoint(new Point(0, 0), SlotsList) is { } origin)
+            {
+                var rect = new Rect(origin, container.Bounds.Size);
+                if (rect.Contains(p)) return i;
+                var d = Math.Abs(rect.Center.X - p.X) + Math.Abs(rect.Center.Y - p.Y);
+                if (d < bestDistance) { bestDistance = d; best = i; }
+            }
+            index++;
+        }
+        return _dragging ? best : null;
+    }
+
     private DeckBuilderViewModel? _wired;
 
     public DeckBuilderView()
@@ -19,6 +98,7 @@ public partial class DeckBuilderView : UserControl
         InitializeComponent();
         PanelLayout.Attach(RootGrid, "builder", ResetLayout);
         Picker.CardActivated += (_, _) => (DataContext as DeckBuilderViewModel)?.AddCommand.Execute(null);
+        WireSlotDrag();
         // Un clic droit sur un deck l'ouvre directement dans « Deck en cours » ; un clic sur le deck déjà présélectionné le désélectionne.
         DeckList.AddHandler(PointerPressedEvent, (_, e) =>
         {

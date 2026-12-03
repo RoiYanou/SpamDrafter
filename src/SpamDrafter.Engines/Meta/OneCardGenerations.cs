@@ -27,10 +27,13 @@ public static class OneCardGenerations
     public sealed record FileProposal(IReadOnlyList<FileSlot> Cards, double Score, double Margin95, int Games, int Opponents);
     public sealed record FileCard(string Card, double Seconds, IReadOnlyList<FileProposal> Proposals);
     /// <param name="MetaSha256">Empreinte du fichier de méta synthétique utilisé : si la méta change, tout est à refaire.</param>
+    /// <param name="OracleSha256">Empreinte de l'oracle de deck utilisé par le Cuisinier (null = tri par duels, sans oracle) : s'il
+    /// change, tout est à refaire (D-098).</param>
     /// <param name="PlayerSha256">Empreinte des poids du Grand Joueur des données (null = poids intégrés) : s'ils changent,
     /// tout est à refaire (phase 11, lot E).</param>
     public sealed record FileContent(int FormatVersion, string GameVersion, string Effort, ulong Seed, string MetaSha256,
-        double Minutes, IReadOnlyList<FileCard> Cards, string? PlayerSha256 = null);
+        double Minutes, IReadOnlyList<FileCard> Cards, string? PlayerSha256 = null, string? OracleSha256 = null,
+        string? IntuitionSha256 = null);
 
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -56,9 +59,12 @@ public static class OneCardGenerations
     /// <returns>Le contenu final et le nombre de cartes calculées pendant cet appel.</returns>
     public static (FileContent Content, int Computed) Build(SimKnowledge kb, string metaPath, string path,
         Effort effort = Effort.Normal, ulong seed = 1, IReadOnlyList<string>? cards = null,
-        IProgress<PrecomputeProgress>? progress = null, CancellationToken cancel = default, CookSettings? cookOverride = null)
+        IProgress<PrecomputeProgress>? progress = null, CancellationToken cancel = default, CookSettings? cookOverride = null,
+        SpamDrafter.Engines.Oracle.DeckOracle? oracle = null, SpamDrafter.Engines.Oracle.Intuition? intuition = null)
     {
-        var meta = SyntheticMeta.Load(metaPath, kb).Select(m => m.Deck).ToList();
+        var oracleSha = oracle?.Sha256;
+        var intuitionSha = intuition?.Sha256;
+        var meta = SyntheticMeta.CookOpponents(SyntheticMeta.Load(metaPath, kb));
         var metaSha = FileSha256(metaPath);
         var playerSha = PlayerWeightsFile.Fingerprint(kb.PlayerWeights);
         var effortName = effort.ToString().ToLowerInvariant();
@@ -66,13 +72,13 @@ public static class OneCardGenerations
 
         var previous = File.Exists(path) ? Read(path) : null;
         var done = previous is not null && previous.GameVersion == kb.GameVersion && previous.MetaSha256 == metaSha &&
-                   previous.PlayerSha256 == playerSha &&
+                   previous.PlayerSha256 == playerSha && previous.OracleSha256 == oracleSha && previous.IntuitionSha256 == intuitionSha &&
                    previous.Effort == effortName && previous.Seed == seed && previous.FormatVersion == FormatVersion
             ? previous.Cards.ToDictionary(c => c.Card)
             : new Dictionary<string, FileCard>();
         var minutes = done.Count > 0 ? previous!.Minutes : 0;
 
-        var settings = (cookOverride ?? Coordinator.CookSettingsFor(effort)) with { Seed = seed, Meta = meta };
+        var settings = (cookOverride ?? Coordinator.CookSettingsFor(effort, oracle, intuition)) with { Seed = seed, Meta = meta };
         var computed = 0;
         var total = Stopwatch.StartNew();
         foreach (var id in targets)
@@ -88,10 +94,10 @@ public static class OneCardGenerations
                 res.RandomOpponents)).ToList());
             computed++;
             Save(path, new FileContent(FormatVersion, kb.GameVersion, effortName, seed, metaSha,
-                Math.Round(minutes + total.Elapsed.TotalMinutes, 1), Ordered(done), playerSha));
+                Math.Round(minutes + total.Elapsed.TotalMinutes, 1), Ordered(done), playerSha, oracleSha, intuitionSha));
         }
         var content = new FileContent(FormatVersion, kb.GameVersion, effortName, seed, metaSha,
-            Math.Round(minutes + total.Elapsed.TotalMinutes, 1), Ordered(done), playerSha);
+            Math.Round(minutes + total.Elapsed.TotalMinutes, 1), Ordered(done), playerSha, oracleSha, intuitionSha);
         if (computed > 0 || !File.Exists(path)) Save(path, content);
         return (content, computed);
     }

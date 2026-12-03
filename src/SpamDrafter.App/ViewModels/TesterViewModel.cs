@@ -181,6 +181,10 @@ public sealed class TesterViewModel : ViewModelBase
     public string NoteText { get => _noteText; private set => Set(ref _noteText, value); }
     /// <summary>Intankable, Faible, Passable, Bon, Excellent ou Parfait.</summary>
     public string NoteLabel { get => _noteLabel; private set => Set(ref _noteLabel, value); }
+    /// <summary>« 58 % de victoires » : visible à côté de la note (distingue deux decks à 100 / 100).</summary>
+    public string WinsText { get => _winsText; private set { if (Set(ref _winsText, value)) Raise(nameof(HasWinsText)); } }
+    private string _winsText = "";
+    public bool HasWinsText => _winsText.Length > 0;
     /// <summary>Couleur du niveau de la note.</summary>
     public Avalonia.Media.IBrush NoteBrush { get => _noteBrush; private set => Set(ref _noteBrush, value); }
     private Avalonia.Media.IBrush _noteBrush = Avalonia.Media.Brushes.White;
@@ -212,7 +216,7 @@ public sealed class TesterViewModel : ViewModelBase
     {
         _reportKey = null; _reportComplete = false;
         _sheet = ""; _detail = ""; ShowDetail = false; ReportTitle = ""; Status = "";
-        NoteText = ""; NoteLabel = ""; NoteHint = ""; NoteDetail = ""; Gauge = 0;
+        NoteText = ""; NoteLabel = ""; WinsText = ""; NoteHint = ""; NoteDetail = ""; Gauge = 0;
         NotifyReport();
     }
 
@@ -225,7 +229,7 @@ public sealed class TesterViewModel : ViewModelBase
     private void ShowNote(double score, double margin95, int games)
     {
         var n = DeckNote.From(score, margin95);
-        NoteText = n.Text; NoteLabel = n.Label; NoteBrush = SpamDrafter.App.Views.NoteColors.For(n.Label);
+        NoteText = n.Text; NoteLabel = n.Label; WinsText = DeckNote.WinsText(score); NoteBrush = SpamDrafter.App.Views.NoteColors.For(n.Label);
         NoteHint = n.NeedsConfirmation ? "à confirmer : peu de duels" : "";
         NoteDetail = $"Mesuré sur {games} duels simulés : {100 * score:0} % de victoires (marge d'erreur ± {100 * margin95:0} points). " +
                      "La note va de 0 à 100 ; 100 = niveau d'un deck de la méta.";

@@ -19,6 +19,21 @@ public sealed class SimKnowledge
     private readonly Dictionary<string, string> _texts;
 
     public string GameVersion { get; }
+
+    /// <summary>
+    /// Vrai à partir de SPAM 1.31 (règle 🔒 du code du jeu, pas une donnée) : l'élément GAGNÉ grâce à une carte (Cœur d'élément,
+    /// Sac de frappe, bonus « élément du type de la carte ») suit son élément ACTUEL ; une carte sans élément de joueur (carte
+    /// divine) donne un élément au hasard (<c>Card.GetGainElement</c>, 1.31). En 1.30 : l'élément de départ de la carte.
+    /// </summary>
+    public bool GainFollowsCurrentElement => System.Version.TryParse(GameVersion, out var v) && v >= new System.Version(1, 31);
+
+    /// <summary>
+    /// Vrai à partir de SPAM 1.32 (règles 🔒 du code du jeu, comparaison du code décompilé 1.31 → 1.32) : une attaque sur tout le
+    /// plateau (EffectDamageAll) ne rate jamais ; le Multiplicateur d'un gain de PV max selon l'élément remplace le facteur (au lieu
+    /// de s'y ajouter) ; une carte tuée par le poison ne déclenche pas Reset chez l'empoisonneur, et Vengeur exclut la carte morte
+    /// (au lieu du tueur).
+    /// </summary>
+    public bool Rules132 => System.Version.TryParse(GameVersion, out var v) && v >= new System.Version(1, 32);
     public DuelSettings Settings { get; }
     public IReadOnlyCollection<CardDef> Cards => _cards.Values;
     /// <summary>
@@ -142,7 +157,8 @@ public sealed class SimKnowledge
                 SkipPerCardAlive: s.TryGetProperty("skipPerCardAlive", out var skip) && skip.ValueKind == JsonValueKind.Array
                     ? skip.EnumerateArray().Select(x => (int)x.GetDouble()).ToList()
                     : throw new InvalidDataException("settings.json : réglage « skipPerCardAlive » absent."),
-                BanPerPlayer: (int)Num("banGlobalPerPlayer")));
+                BanPerPlayer: (int)Num("banGlobalPerPlayer")),
+            BombaDamagePerTurn: s.TryGetProperty("bombaDamagePerTurn", out var bomba) && bomba.ValueKind == JsonValueKind.Number ? (int)bomba.GetDouble() : 0);
     }
 
     private static List<CurveKey> Curve(JsonElement s, string key)

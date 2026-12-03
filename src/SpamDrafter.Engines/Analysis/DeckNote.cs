@@ -21,6 +21,12 @@ public sealed record DeckNote(int Points, string Label, bool NeedsConfirmation)
 
     public string Text => $"{Points} / 100";
 
+    /// <summary>
+    /// Pourcentage de victoires affiché à côté de la note, par exemple « 58 % de victoires ». Au-dessus de 50 %, la note reste
+    /// à 100 : ce pourcentage montre alors l'écart entre deux decks « Parfait » (demande de l'utilisateur, 22/11/2026).
+    /// </summary>
+    public static string WinsText(double score) => $"{(int)Math.Round(100 * score, MidpointRounding.AwayFromZero)} % de victoires";
+
     /// <summary>Note (0 à 100, non arrondie) d'un taux de victoires.</summary>
     public static double Scale(double score) => 100 * Math.Clamp((score - Floor) / (Ceiling - Floor), 0, 1);
 

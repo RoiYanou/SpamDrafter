@@ -302,9 +302,13 @@
                       <Border Background="#22000000" BorderBrush="{StaticResource BrushYellow}" BorderThickness="1.5" CornerRadius="10" Padding="16" VerticalAlignment="Top">
                         <StackPanel Spacing="12">
                           <TextBlock Text="{Binding QuestionText}" FontSize="20" TextWrapping="Wrap" LineHeight="28" />
-                          <Border IsVisible="{Binding HasCardImage}" HorizontalAlignment="Center" CornerRadius="10" ClipToBounds="True" BorderBrush="{StaticResource BrushYellow}" BorderThickness="1.5">
-                            <Image Source="{Binding CardImage}" Height="190" Stretch="Uniform" />
-                          </Border>
+                          <!-- Contour dessiné par-dessus l'image (les angles jaunes ne sont plus coupés) ; l'image est arrondie juste à l'intérieur. -->
+                          <Panel IsVisible="{Binding HasCardImage}" HorizontalAlignment="Center">
+                            <Border CornerRadius="10" ClipToBounds="True" Margin="1">
+                              <Image Source="{Binding CardImage}" Height="190" Stretch="Uniform" />
+                            </Border>
+                            <Border CornerRadius="10" BorderBrush="{StaticResource BrushYellow}" BorderThickness="1.5" IsHitTestVisible="False" />
+                          </Panel>
                         </StackPanel>
                       </Border>
                       <ItemsControl Grid.Column="2" ItemsSource="{Binding Options}" VerticalAlignment="Top">

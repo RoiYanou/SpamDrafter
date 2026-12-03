@@ -7,7 +7,7 @@ namespace SpamDrafter.App.Views;
 /// <summary>
 /// Reflet métallique de l'icône d'élément d'une carte, animé en permanence : un seul pinceau dégradé est partagé par toutes les icônes
 /// (une icône sert de masque à un rectangle peint de ce pinceau). Un minuteur le fait glisser en diagonale : un éclat clair, bordé d'une ombre,
-/// traverse l'icône, puis une courte pause. Immobile si « Désactiver les animations » est coché.
+/// traverse l'icône, puis une courte pause. Absent si « Désactiver les animations » est coché.
 /// </summary>
 public static class ElementSheen
 {
@@ -60,8 +60,9 @@ public static class ElementSheen
         if (Environment.TickCount64 - _lastScroll < 250) { State.On = false; return; }
         if (Motion.Reduce)
         {
-            Place(0.5);   // reflet fixe, au milieu de l'icône
-            State.On = true;
+            // Animations désactivées : plus de reflet du tout (et non un reflet figé au milieu de l'icône).
+            Place(1.0);
+            State.On = false;
             return;
         }
         var t = ((DateTime.UtcNow - Origin).TotalSeconds % CycleSeconds) / CycleSeconds;

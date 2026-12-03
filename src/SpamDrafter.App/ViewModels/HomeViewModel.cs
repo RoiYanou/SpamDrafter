@@ -211,6 +211,17 @@ public sealed class HomeViewModel : ViewModelBase
     public bool ZoomOpen { get; private set; }
     public RelayCommand OpenZoomCommand => _openZoom ??= new RelayCommand(_ => SetZoom(true), _ => CardOfDay is not null);
     public RelayCommand CloseZoomCommand => _closeZoom ??= new RelayCommand(_ => SetZoom(false));
+    /// <summary>Clic sur le nom de l'illustrateur de la carte du jour (petite ou en grand) : ouvre cet artiste.</summary>
+    public event Action<string>? OpenArtistRequested;
+    private RelayCommand? _openArtist;
+    public RelayCommand OpenArtistCommand => _openArtist ??= new RelayCommand(_ =>
+    {
+        if (CardOfDay is not { } c) return;
+        var id = c.SelectedSkin is { } sk ? sk.Artist ?? c.Card.Artist : c.Card.Artist;
+        if (id is null) return;
+        SetZoom(false);
+        OpenArtistRequested?.Invoke(id);
+    });
     private RelayCommand? _openZoom, _closeZoom;
     private void SetZoom(bool open) { ZoomOpen = open; Raise(nameof(ZoomOpen)); }
     /// <summary>L'astuce du bandeau : tirée au hasard à chaque démarrage de l'application.</summary>

@@ -76,7 +76,7 @@
           <TextBox Grid.Column="1" x:Name="NameBox" Text="{Binding Name}" PlaceholderText="Nom du deck" FontSize="16" MinWidth="90" RenderTransformOrigin="50%,50%" Padding="22,5,6,5" />
           <!-- Barre de la couleur de repère choisie pour ce deck (la même que dans « Mes decks »). -->
           <Border Grid.Column="1" Width="5" Margin="9,8" CornerRadius="3" HorizontalAlignment="Left" IsHitTestVisible="False" Background="{Binding DeckColorBrush}" />
-          <Button Grid.Column="2" Content="Sauvegarder" Command="{Binding SaveCommand}" Classes="primary" Padding="9,6" FontSize="13" ToolTip.Tip="Ctrl+S" />
+          <Button Grid.Column="2" Content="{Binding SaveButtonText}" Command="{Binding SaveCommand}" Classes="primary" Padding="9,6" FontSize="13" ToolTip.Tip="Ctrl+S" />
         </Grid>
       </StackPanel>
       <!-- Boutons du deck au-dessus des cartes (gain de place en bas) ; le compteur « 4 / 4 cartes » et la liste d'erreurs n'existent plus ici. -->
@@ -97,12 +97,19 @@
       <Grid Grid.Row="4" Margin="0,8,0,8">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
         <!-- Les 4 cartes occupent toute la hauteur restante ; boutons et messages sont au-dessus, donc les ✕ ne bougent jamais. -->
-        <ItemsControl ItemsSource="{Binding Slots}" Margin="0,0,6,0" VerticalAlignment="Top">
+        <!-- Glisser-déposer : maintenir le clic gauche sur une carte et la déplacer (fantôme à la place visée) ; clic droit = annuler. -->
+        <ItemsControl x:Name="SlotsList" ItemsSource="{Binding Slots}" Margin="0,0,6,0" VerticalAlignment="Top" Background="Transparent">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:SlotViewModel">
-              <Border BorderBrush="{StaticResource BrushControlBorder}" Background="#22000000" BorderThickness="1" CornerRadius="10" Padding="10,12,10,8" Margin="4">
+              <Border BorderBrush="{StaticResource BrushControlBorder}" Background="#22000000" BorderThickness="1" CornerRadius="10" Padding="10,12,10,8" Margin="4"
+                      Opacity="{Binding DragOpacity}" Cursor="SizeAll" ToolTip.Tip="Maintenir le clic gauche pour déplacer la carte (clic droit : annuler)">
                 <Grid RowDefinitions="Auto,Auto" RowSpacing="8">
+                  <!-- Place de la carte dans le deck (1 à 4). -->
+                  <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-8,-8,0,0" ZIndex="5" Width="26" Height="26" CornerRadius="13"
+                          Background="{StaticResource BrushYellow}" IsHitTestVisible="False">
+                    <TextBlock Text="{Binding Number}" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushOnYellow}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
                   <!-- La même carte qu'en Bibliothèque, sans agrandissement au survol. Le ✕ est dans le coin haut droit de la case, jamais sur la carte. -->
                   <ContentControl Width="112" Height="165" HorizontalAlignment="Center" Content="{Binding Card}" ContentTemplate="{StaticResource CardThumbFlat}" />
                   <Button Content="✕" Classes="danger" ClickMode="Press" MinWidth="34" MinHeight="30" HorizontalContentAlignment="Center" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-8,-8,0" Padding="8,3" FontSize="13" ZIndex="5"
@@ -154,6 +161,19 @@
             </StackPanel>
           </Border>
           <TextBox Text="{Binding TagsText}" PlaceholderText="Tags, séparés par des virgules (ex. ranked, essai)" FontSize="13" />
+          <!-- Tags déjà utilisés par mes decks : un clic les ajoute au deck en cours. -->
+          <WrapPanel IsVisible="{Binding HasSuggestedTags}" ItemSpacing="4" LineSpacing="4">
+            <TextBlock Text="Tags existants :" FontSize="12" Opacity="0.75" VerticalAlignment="Center" Margin="0,0,4,0" />
+            <ItemsControl ItemsSource="{Binding SuggestedTags}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="4" LineSpacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <Button Content="{Binding StringFormat='# {0}'}" Classes="soft" FontSize="12" Padding="8,2" ToolTip.Tip="Ajouter ce tag au deck"
+                          Command="{Binding $parent[UserControl].((vm:DeckBuilderViewModel)DataContext).AddTagCommand}" CommandParameter="{Binding}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </WrapPanel>
           <!-- Repères du deck : emoji à choisir dans une liste, et couleur de sa barre dans « Mes decks ». -->
           <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Text="Repères :" VerticalAlignment="Center" Classes="hot" />

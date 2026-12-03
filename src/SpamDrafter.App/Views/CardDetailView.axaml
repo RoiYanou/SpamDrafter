@@ -28,10 +28,10 @@
       <Setter Property="BorderBrush" Value="#FFD35A" />
       <Setter Property="Background" Value="Transparent" />
     </Style>
-    <!-- Talents : le survol reste dans les violets de la carte (jamais jaune) ; un talent non possédé ne change pas de couleur mais reste cliquable. -->
+    <!-- Talents : le survol prend la couleur secondaire du thème ; un talent non possédé ne change pas de couleur mais reste cliquable. -->
     <Style Selector="Button.talentbtn:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.talentbtn:pressed /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#5E4AA6" />
-      <Setter Property="BorderBrush" Value="#B9A6F0" />
+      <Setter Property="Background" Value="{StaticResource BrushActionHover}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BrushYellow}" />
     </Style>
     <Style Selector="Button.talentbtn.dim:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.talentbtn.dim:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{StaticResource BrushCardFill}" />

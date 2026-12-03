@@ -1,5 +1,6 @@
 using SpamDrafter.Engines.Analysis;
 using SpamDrafter.Engines.Cooking;
+using SpamDrafter.Engines.Evaluation;
 using SpamDrafter.Engines.Meta;
 using SpamDrafter.Simulator.Data;
 using SpamDrafter.Simulator.Engine;
@@ -23,6 +24,17 @@ public sealed record SyntheticData(IReadOnlyList<NamedDeck> Meta, IReadOnlyDicti
 {
     public static SyntheticData None { get; } = new([], null, null);
 
+    /// <summary>Oracle de deck livré avec les données (<c>meta/oracle.bin</c>, D-098) : il trie les decks du Cuisinier à la
+    /// place des duels du joueur rapide. Null = absent ou inutilisable (tri par duels, comme avant).</summary>
+    public SpamDrafter.Engines.Oracle.DeckOracle? Oracle { get; init; }
+
+    /// <summary>Intuition du Grand Joueur livrée avec les données (<c>meta/politique.bin</c>, phase 20) : elle confirme les
+    /// meilleurs candidats du Cuisinier à la place du joueur heuristique. Null = absente ou inutilisable (heuristique).</summary>
+    public SpamDrafter.Engines.Oracle.Intuition? Intuition { get; init; }
+
+    /// <summary>Adversaires du Cuisinier : la méta, chaque deck répété selon sa part si la méta en a (phase 21). Null = <see cref="Meta"/> tel quel.</summary>
+    public IReadOnlyList<IReadOnlyList<DuelSlot>>? CookMeta { get; init; }
+
     /// <summary>
     /// Lit <c>meta/synthetique.json</c> et <c>meta/generations-1-carte.json</c>. Absents : rien (adversaires au hasard).
     /// Le pré-calcul n'est gardé que s'il a été fait contre ce fichier de méta exactement (empreinte), au réglage normal
@@ -30,27 +42,44 @@ public sealed record SyntheticData(IReadOnlyList<NamedDeck> Meta, IReadOnlyDicti
     /// </summary>
     public static SyntheticData Load(string knowledgeDir, SimKnowledge kb)
     {
+        var (oracle, oracleWarning) = SpamDrafter.Engines.Oracle.DeckOracle.TryLoad(kb, knowledgeDir);
+        var (intuition, intuitionWarning) = SpamDrafter.Engines.Oracle.Intuition.TryLoad(kb, knowledgeDir);
+        var data = LoadMeta(knowledgeDir, kb, oracle, intuition);
+        return data with { Oracle = oracle, Intuition = intuition, Warning = data.Warning ?? oracleWarning ?? intuitionWarning };
+    }
+
+    private static SyntheticData LoadMeta(string knowledgeDir, SimKnowledge kb, SpamDrafter.Engines.Oracle.DeckOracle? oracle,
+        SpamDrafter.Engines.Oracle.Intuition? intuition)
+    {
         var metaPath = SyntheticMeta.DefaultPath(knowledgeDir);
         if (!File.Exists(metaPath)) return None;
         // Nom affiché : numéro dans la méta et les 4 cartes (le joueur reconnaît le deck à craindre).
-        var meta = SyntheticMeta.Load(metaPath, kb).Select((m, i) => new NamedDeck(
-            $"Méta {i + 1} ({string.Join(", ", m.Deck.Select(s => kb.CardName(kb.Card(s.CardId))))})", m.Deck)).ToList();
+        var loaded = SyntheticMeta.Load(metaPath, kb);
+        // Une combinaison de 4 cartes = un deck de la méta pour la note et les analyses (sa version la plus jouée) ;
+        // le Cuisinier garde toutes les versions, pondérées (CookMeta).
+        var meta = SyntheticMeta.Groups(loaded).Select((g, i) => new NamedDeck(
+            $"Méta {i + 1} ({string.Join(", ", g.Main.Deck.Select(s => kb.CardName(kb.Card(s.CardId))))})", g.Main.Deck)).ToList();
+        var cookMeta = SyntheticMeta.CookOpponents(loaded);
         var genPath = OneCardGenerations.DefaultPath(knowledgeDir);
-        if (!File.Exists(genPath)) return new(meta, null, null);
+        if (!File.Exists(genPath)) return new(meta, null, null) { CookMeta = cookMeta };
         try
         {
             var head = OneCardGenerations.Read(genPath);
             if (head.MetaSha256 != OneCardGenerations.FileSha256(metaPath))
-                return new(meta, null, "pré-calcul fait contre une autre méta : ignoré");
+                return new(meta, null, "pré-calcul fait contre une autre méta : ignoré") { CookMeta = cookMeta };
             if (head.PlayerSha256 != SpamDrafter.Simulator.Players.PlayerWeightsFile.Fingerprint(kb.PlayerWeights))
-                return new(meta, null, "pré-calcul fait avec d'autres poids du Grand Joueur : ignoré");
+                return new(meta, null, "pré-calcul fait avec d'autres poids du Grand Joueur : ignoré") { CookMeta = cookMeta };
+            if (head.OracleSha256 != oracle?.Sha256)
+                return new(meta, null, head.OracleSha256 is null ? "pré-calcul fait sans l'oracle de deck : ignoré" : "pré-calcul fait avec un autre oracle de deck : ignoré");
+            if (head.IntuitionSha256 != intuition?.Sha256)
+                return new(meta, null, "pré-calcul fait avec une autre confirmation du Cuisinier : ignoré") { CookMeta = cookMeta };
             if (head.Effort != Effort.Normal.ToString().ToLowerInvariant() || head.Seed != Coordinator.AppSeed)
-                return new(meta, null, "pré-calcul fait avec d'autres réglages : ignoré");
-            return new(meta, OneCardGenerations.Load(genPath, kb), null);
+                return new(meta, null, "pré-calcul fait avec d'autres réglages : ignoré") { CookMeta = cookMeta };
+            return new(meta, OneCardGenerations.Load(genPath, kb), null) { CookMeta = cookMeta };
         }
         catch (Exception e) when (e is InvalidDataException or IOException or System.Text.Json.JsonException)
         {
-            return new(meta, null, "pré-calcul illisible : " + e.Message);
+            return new(meta, null, "pré-calcul illisible : " + e.Message) { CookMeta = cookMeta };
         }
     }
 }
@@ -85,7 +114,7 @@ public sealed class Coordinator
     /// À changer quand un moteur change de façon à modifier ses résultats : les résultats gardés en mémoire (phase 12, lot B)
     /// d'une autre version des moteurs ne sont alors plus réutilisés.
     /// </summary>
-    public const int EngineVersion = 4;   // 2 : note sur 100 mesurée de la même façon partout (D-074) ; 3 : nouveaux libellés de note (Parfait… Intankable) ; 4 : plus aucun nom de deck de la méta dans les analyses
+    public const int EngineVersion = 10;   // 10 : fiche mise en forme, bonus d'une capacité visée vers une seule carte ; 9 : Cuisinier par orientation (plats), priorités, dons et liens ; fiche avec description, liens et Tox conseillés ; 8 : versions d'une même combinaison de 4 cartes regroupées pour la note et les analyses ; 7 : note, analyses et confrontation jouées par l'intuition du Grand Joueur si elle est livrée ; 6 : confirmation du Cuisinier par l'intuition du Grand Joueur si elle est livrée (phase 20) ; 5 : tri du Cuisinier par l'oracle de deck s'il est livré (D-098) ; 2 : note sur 100 mesurée de la même façon partout (D-074) ; 3 : nouveaux libellés de note (Parfait… Intankable) ; 4 : plus aucun nom de deck de la méta dans les analyses
 
     /// <summary>
     /// Ce dont dépendent les résultats d'un moteur en dehors de la demande : version de SPAM, adversaires (méta), poids du
@@ -96,8 +125,9 @@ public sealed class Coordinator
     {
         get
         {
-            var meta = string.Join(";", Synthetic.Meta.Select(m => string.Join(",", m.Deck.Select(s => $"{s.CardId}:{s.TalentId}"))));
-            var text = $"{_kb.GameVersion}|{Opponents}|{meta}|{SpamDrafter.Simulator.Players.PlayerWeightsFile.Fingerprint(_kb.PlayerWeights)}|e{EngineVersion}";
+            var meta = string.Join(";", Synthetic.Meta.Select(m => string.Join(",", m.Deck.Select(s => $"{s.CardId}:{s.TalentId}"))))
+                       + "|" + string.Join(";", (Synthetic.CookMeta ?? []).Select(m => string.Join(",", m.Select(s => $"{s.CardId}:{s.TalentId}"))));
+            var text = $"{_kb.GameVersion}|{Opponents}|{meta}|{SpamDrafter.Simulator.Players.PlayerWeightsFile.Fingerprint(_kb.PlayerWeights)}|o{Synthetic.Oracle?.Sha256 ?? "-"}|i{Synthetic.Intuition?.Sha256 ?? "-"}|e{EngineVersion}";
             return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..24];
         }
     }
@@ -107,7 +137,24 @@ public sealed class Coordinator
     public bool UsesMeta => Opponents != OpponentSource.Random;
     private IReadOnlyList<NamedDeck>? ActiveMeta => Opponents == OpponentSource.Synthetic ? Synthetic.Meta : null;
     private AnalysisSettings WithOpponents(AnalysisSettings s) =>
-        s with { Meta = ActiveMeta, MetaIsSynthetic = Opponents == OpponentSource.Synthetic };
+        s with
+        {
+            Meta = ActiveMeta, MetaIsSynthetic = Opponents == OpponentSource.Synthetic, Player = MainPlayer(s.Player),
+            Pairs = Synthetic.Intuition is null ? s.Pairs : s.Pairs * IntuitionDuelFactor,
+        };
+
+    /// <summary>
+    /// L'intuition joue ≈ 3 fois plus vite que le joueur heuristique (mesuré le 24/11/2026 : 10,6 s contre 31,4 s pour 5 notes) :
+    /// les mesures jouent 3 fois plus de duels pour le même temps, donc des notes plus précises (marge ≈ ± 6 au lieu de ± 10).
+    /// Réglage de l'outil, pas du jeu.
+    /// </summary>
+    public const int IntuitionDuelFactor = 3;
+
+    /// <summary>
+    /// Joueur des mesures (note sur 100, analyses, confrontation) : l'intuition du Grand Joueur si elle est livrée avec les
+    /// données (phase 20, demande de l'utilisateur du 24/11/2026 : même mesure partout, méta à parts égales), sinon le joueur prévu.
+    /// </summary>
+    private string MainPlayer(string planned) => Synthetic.Intuition?.Player ?? planned;
 
     /// <summary>
     /// Propositions pré-calculées (lot D) : une seule carte, talent au choix, adversaires = méta synthétique, réglage
@@ -127,12 +174,34 @@ public sealed class Coordinator
     /// <summary>Tests automatiques seulement : réglages miniatures de la confrontation.</summary>
     public ConfrontationSettings? ConfrontationOverride { get; init; }
 
+    /// <summary>Poids de la cohérence jugée dans les propositions du Générateur (D-118). Essai sur 12 cartes (02/12/2026) :
+    /// poids 0 → 67 % de victoires, 33 % de cohérence calculée ; poids 1 → 67 %, 90 % ; poids 3 → 62,5 %, 95 %.</summary>
+    public const double AppCoherenceWeight = 1;
+
     public static CookSettings CookSettingsFor(Effort e) => e switch
     {
         Effort.Rapide => CookSettings.Fast,
         Effort.Precis => CookSettings.Precise,
         _ => CookSettings.Default,
     };
+
+    /// <summary>
+    /// Réglages du Cuisinier pour un effort, avec l'oracle de deck s'il y en a un (D-098) : le tri ne coûte alors presque
+    /// rien, le Cuisinier explore beaucoup plus de decks (population, variantes, générations) ; la confirmation par de vrais
+    /// duels est celle de l'effort choisi.
+    /// </summary>
+    public static CookSettings CookSettingsFor(Effort e, SpamDrafter.Engines.Oracle.DeckOracle? oracle,
+        SpamDrafter.Engines.Oracle.Intuition? intuition = null)
+    {
+        var s = oracle is null ? CookSettingsFor(e) : e switch
+        {
+            Effort.Rapide => CookSettings.Fast with { Oracle = oracle, Population = 100, Elites = 12, MutantsPerElite = 6, Generations = 20 },
+            Effort.Precis => CookSettings.Precise with { Oracle = oracle, Population = 300, Elites = 24, MutantsPerElite = 10, Generations = 60 },
+            _ => CookSettings.Default with { Oracle = oracle, Population = 200, Elites = 20, MutantsPerElite = 8, Generations = 40 },
+        };
+        // Phase 20 : l'intuition du Grand Joueur classe les bons decks bien mieux que l'heuristique, et plus vite.
+        return intuition is null ? s : s with { ConfirmPlayer = intuition.Player };
+    }
 
     public static AnalysisSettings AnalysisSettingsFor(Effort e) => e switch
     {
@@ -173,22 +242,48 @@ public sealed class Coordinator
     /// <summary>Complète une sélection de 1 à 4 cartes (talent null = au choix du Cuisinier).</summary>
     /// <param name="owned">Collection du joueur (carte → niveau de talent, phase 15) : seuls ses cartes et talents sont proposés.
     /// Les propositions pré-calculées (toutes les cartes du jeu) ne servent alors pas.</param>
+    /// <param name="focus">Orientation du levier (02/12/2026). Null : sans priorités, propositions pré-calculées possibles (faites
+    /// sans priorités, elles ne servent pas avec une orientation).</param>
     public Task<IReadOnlyList<GeneratedDeck>> GenerateAsync(IReadOnlyList<FixedCard> selection, Effort effort, ulong seed = 1,
-        CancellationToken cancel = default, IProgress<WorkProgress>? progress = null, IReadOnlyDictionary<string, int>? owned = null) =>
-        owned is null && Precomputed(selection, effort, seed) is { } ready ? Task.FromResult(ready) : RunExclusive(() =>
+        CancellationToken cancel = default, IProgress<WorkProgress>? progress = null, IReadOnlyDictionary<string, int>? owned = null,
+        CookFocus? focus = null, double exploit = 0) =>
+        owned is null && focus is null && Precomputed(selection, effort, seed) is { } ready ? Task.FromResult(ready) : RunExclusive(() =>
         {
             // 90 % du temps pour la recherche, 10 % pour la mesure de la note de chaque proposition (D-074).
             var p = progress is null ? null : new Relay<CookProgress>(c => progress.Report(new WorkProgress(c.Stage switch
             {
-                CookStage.Screening => "Tri de nombreux decks (joueur rapide)…",
-                CookStage.Confirming => "Confirmation des meilleurs (joueur heuristique)…",
+                CookStage.Screening => Synthetic.Oracle is null ? "Tri de nombreux decks (joueur rapide)…" : "Tri de nombreux decks (estimation instantanée)…",
+                CookStage.Confirming => Synthetic.Intuition is null ? "Confirmation des meilleurs (joueur heuristique)…" : "Confirmation des meilleurs (intuition du Grand Joueur)…",
                 _ => "Mesure de la note…",
             }, 0.9 * c.Fraction)));
-            var meta = ActiveMeta?.Select(m => m.Deck).ToList();
-            var res = GrandCuisinier.Cook(_kb, selection, (CookOverride ?? CookSettingsFor(effort)) with { Seed = seed, Meta = meta, Owned = owned }, cancel, p);
+            var meta = ActiveMeta is null ? null : Synthetic.CookMeta ?? ActiveMeta.Select(m => m.Deck).ToList();
+            var res = GrandCuisinier.Cook(_kb, selection, (CookOverride ?? CookSettingsFor(effort, Synthetic.Oracle, Synthetic.Intuition) with { CoherenceWeight = AppCoherenceWeight }) with { Seed = seed, Meta = meta, Owned = owned, Focus = focus, Exploit = exploit }, cancel, p);
             var proposals = res.Proposals.Select(x => new GeneratedDeck(x.Deck, x.Confirmation.Score,
                 x.Confirmation.Margin95, x.Confirmation.Counted, res.RandomOpponents, res.UsesMeta)).ToList();
             return MeasureNotes(proposals, seed, cancel, progress, 0.9, 1.0);
+        }, cancel);
+
+    /// <summary>
+    /// Étape 4 (essai, plan P-034) : le Cuisinier <b>par idée</b> (<see cref="IdeaCook"/>) : un deck par idée de victoire, choisi par
+    /// une course contre la méta ; puis la note de référence (D-074), comme pour le Cuisinier actuel, pour pouvoir comparer.
+    /// </summary>
+    public Task<IReadOnlyList<GeneratedDeck>> GenerateByIdeaAsync(IReadOnlyList<FixedCard> selection, Effort effort, ulong seed = 1,
+        CancellationToken cancel = default, IProgress<WorkProgress>? progress = null, IReadOnlyDictionary<string, int>? owned = null) =>
+        RunExclusive(() =>
+        {
+            var meta = Synthetic.CookMeta ?? ActiveMeta?.Select(m => m.Deck).ToList() ?? ReferenceField.Random(_kb, 30, seed ^ 0x1DEAUL).Decks;
+            var player = Synthetic.Intuition is { } i ? "idee:" + i.Player : "idee:rapide";
+            var s = new IdeaCookSettings { Player = player, Seed = seed, Owned = owned };
+            s = effort switch
+            {
+                Effort.Rapide => s with { PerIdea = 4, Rounds = 2 },
+                Effort.Precis => s with { Ideas = 4, PerIdea = 8, Rounds = 4 },
+                _ => s,
+            };
+            var p = progress is null ? null : new Relay<(string Stage, double Fraction)>(x => progress.Report(new WorkProgress(x.Stage, 0.8 * x.Fraction)));
+            var res = IdeaCook.Cook(_kb, selection, meta, s, cancel, p);
+            var proposals = res.Best.Select(b => new GeneratedDeck(b.Deck, b.Score, 0, b.Games, meta.Count, ActiveMeta is not null)).ToList();
+            return MeasureNotes(proposals, seed, cancel, progress, 0.8, 1.0);
         }, cancel);
 
     /// <summary>
@@ -231,7 +326,12 @@ public sealed class Coordinator
         Measured? knownNoteB = null, ulong seed = 1, CancellationToken cancel = default, IProgress<WorkProgress>? progress = null) =>
         RunExclusive(() =>
         {
-            var settings = (ConfrontationOverride ?? ConfrontationSettings.Default) with { Seed = seed };
+            var baseSettings = ConfrontationOverride ?? ConfrontationSettings.Default;
+            var settings = baseSettings with
+            {
+                Seed = seed, Player = MainPlayer(baseSettings.Player),
+                Pairs = Synthetic.Intuition is null ? baseSettings.Pairs : baseSettings.Pairs * IntuitionDuelFactor,
+            };
             var needed = (knownNoteA is null ? 1 : 0) + (knownNoteB is null ? 1 : 0);
             var share = needed == 0 ? 1.0 : 0.7;   // part de la barre pour la confrontation ; le reste pour les notes
             var total = settings.Pairs * 2;

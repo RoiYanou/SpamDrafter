@@ -103,17 +103,7 @@ public sealed class SearchPlayer : IDuelPlayer
         _h.ClearPlan();
         if (options.Count == 0) return null;
         var r = _h.Rank(duel, options);
-        var playable = Enumerable.Range(0, options.Count).Where(i => r.Playable[i])
-            .OrderByDescending(i => r.Scores[i]).ToList();
-        // Fumée : une seule action par groupe « carte cachée » (elles ont la même note).
-        var seen = new HashSet<int>();
-        var candidates = new List<int>();
-        foreach (var i in playable)
-        {
-            if (r.HiddenGroups.TryGetValue(i, out var g) && !seen.Add(g[0])) continue;
-            candidates.Add(i);
-            if (candidates.Count == _s.TopK) break;
-        }
+        var candidates = Candidates(r, options.Count);
         if (candidates.Count == 0) return null;
         if (candidates.Count == 1 && !_s.ConsiderEndTurn) return _h.Commit(options, r, candidates[0]);
 
@@ -128,6 +118,40 @@ public sealed class SearchPlayer : IDuelPlayer
         }
         if (_s.ConsiderEndTurn && seeds.Average(seed => Rollout(duel, null, null, me, seed)) > bestValue) return null;
         return _h.Commit(options, r, best);
+    }
+
+    /// <summary>Les meilleures actions jouables selon le classement (une seule par groupe « carte cachée » : même note).</summary>
+    private List<int> Candidates(HeuristicPlayer.Ranking r, int count)
+    {
+        var playable = Enumerable.Range(0, count).Where(i => r.Playable[i]).OrderByDescending(i => r.Scores[i]).ToList();
+        var seen = new HashSet<int>();
+        var candidates = new List<int>();
+        foreach (var i in playable)
+        {
+            if (r.HiddenGroups.TryGetValue(i, out var g) && !seen.Add(g[0])) continue;
+            candidates.Add(i);
+            if (candidates.Count == _s.TopK) break;
+        }
+        return candidates;
+    }
+
+    /// <summary>
+    /// Phase 17 (D-097) : valeur de la position pour le joueur dont c'est le tour, telle que la recherche la calcule : la meilleure
+    /// moyenne des suites imaginées parmi ses actions candidates et « finir le tour ». Même échelle que la note utilisée en fin de
+    /// suite (note à la main par défaut). Ne joue aucun coup (rien n'est retenu pour un prochain choix).
+    /// </summary>
+    public double Value(Duel duel)
+    {
+        if (duel.Phase != DuelPhase.Main) return _h.Value(duel, duel.CurrentPlayer);
+        var me = duel.CurrentPlayer;
+        var options = duel.LegalActions();
+        var seeds = Enumerable.Range(0, _s.Rollouts).Select(_ => _rng.NextULong()).ToArray();
+        var best = seeds.Average(seed => Rollout(duel, null, null, me, seed));
+        if (options.Count == 0) return best;
+        var r = _h.Rank(duel, options);
+        foreach (var i in Candidates(r, options.Count))
+            best = Math.Max(best, seeds.Average(seed => Rollout(duel, options[i], r.Plans[i], me, seed)));
+        return best;
     }
 
     /// <summary>Une suite imaginée : l'action (null = finir le tour), le reste de mon tour, puis les tours adverses.</summary>
@@ -158,7 +182,7 @@ public sealed class SearchPlayer : IDuelPlayer
                 if (copy.Phase == DuelPhase.Main) copy.EndTurn();
             }
         }
-        return Evaluator.Score(copy, me, _h.WeightsFor(copy.Knowledge));
+        return _h.Value(copy, me);
     }
 
     private void PlayTurn(Duel copy, IDuelPlayer? policy = null)

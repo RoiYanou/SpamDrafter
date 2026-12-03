@@ -27,6 +27,8 @@ public sealed class TestWorld
     private readonly List<CardDef> _cards = new();
     private readonly List<AbilityDef> _abilities = new();
     public DuelSettings Settings { get; set; } = Settings130;
+    /// <summary>Version de SPAM du monde d'essai (« test » = règles de la 1.30 ; « 1.31 » = règles de la 1.31).</summary>
+    public string GameVersion { get; set; } = "test";
 
     private static BrickDef Brick(string id, string cls, object parameters) =>
         new(id, cls, JsonSerializer.SerializeToElement(parameters).EnumerateObject()
@@ -207,7 +209,7 @@ public sealed class TestWorld
     }
 
     public SimKnowledge Build() =>
-        new("test", Settings, _cards, _abilities, Effects, Conditions, Costs, Filters, null,
+        new(GameVersion, Settings, _cards, _abilities, Effects, Conditions, Costs, Filters, null,
             Toxes.Concat(_extraTox).DistinctBy(t => t.Uuid), _talents);
 
     /// <summary>Crée et lance un duel (J1 commence, réglage playerIDFirstPlayer = 0 du monde d'essai).</summary>

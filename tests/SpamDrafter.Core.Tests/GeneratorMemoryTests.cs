@@ -68,6 +68,9 @@ public class GeneratorMemoryTests : IDisposable
             Assert.Contains(p.NoteLabel, new[] { "Intankable", "Faible", "Passable", "Bon", "Excellent", "Parfait" });
             Assert.DoesNotContain("duels de confirmation", p.NoteText + p.NoteLabel + p.NoteHint);
             Assert.DoesNotContain("±", p.NoteText + p.NoteLabel + p.NoteHint);
+            // Le pourcentage de victoires est visible à côté de la note (deux decks à 100 / 100 restent distincts).
+            Assert.Matches(@"^\d{1,3} % de victoires$", p.WinsText);
+            Assert.Equal(SpamDrafter.Engines.Analysis.DeckNote.WinsText(p.Deck.Score), p.WinsText);
         }
         Assert.Contains("0 à 100", w.Vm.Status);
         Assert.DoesNotContain("Score =", w.Vm.Status);

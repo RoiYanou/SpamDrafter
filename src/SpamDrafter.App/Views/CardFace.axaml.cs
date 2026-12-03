@@ -231,6 +231,12 @@ public partial class CardFace : UserControl
                 foreach (var (hex, at) in new[] { ("#FF5A5A", 0.0), ("#FFC93C", 0.17), ("#7BE08A", 0.34), ("#5BC0F0", 0.5), ("#9A7BFF", 0.67), ("#FF70D0", 0.84), ("#FF5A5A", 1.0) })
                     stops.Add(new GradientStop(Color.Parse(hex), at));
                 break;
+            case CardFrameMode.Element:
+                // Couleur de l'élément de la carte (la même que dans les textes de capacités).
+                var e = (ViewModels.AbilityRichText.ElementBrush(Item!.Card.Element) as SolidColorBrush)?.Color ?? c;
+                stops.Add(new GradientStop(e, 0)); stops.Add(new GradientStop(Mix(e, Colors.White, 0.6), 0.2)); stops.Add(new GradientStop(e, 0.38));
+                stops.Add(new GradientStop(Mix(e, Colors.Black, 0.35), 0.62)); stops.Add(new GradientStop(Mix(e, Colors.White, 0.3), 0.82)); stops.Add(new GradientStop(e, 1));
+                break;
             case CardFrameMode.Theme:
                 var t = ThemeManager.Accent;   // couleur secondaire du thème en cours
                 stops.Add(new GradientStop(t, 0)); stops.Add(new GradientStop(Mix(t, Colors.White, 0.6), 0.2)); stops.Add(new GradientStop(t, 0.38));

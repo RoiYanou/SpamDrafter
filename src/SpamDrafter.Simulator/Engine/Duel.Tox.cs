@@ -48,11 +48,11 @@ public sealed partial class Duel
         caster.Owner != target.Owner && target.HasTox("ImunityStatus");
 
     /// <summary>🔒 Card.AddStatus(game, caster…) : statut posé, sauf si la cible est immunisée.</summary>
-    private void ApplyStatus(CardState target, CardState caster, StatusKind kind, int value, int duration)
+    private void ApplyStatus(CardState target, CardState caster, StatusKind kind, int value, int duration, bool keepForSmoke = false)
     {
         if (ImmuneTo(target, caster)) { Log.Add(Round, $"  {Name(target)} est immunisée."); return; }
         if (kind == StatusKind.Smoked && target.IsCamouflaged) return;
-        target.AddStatus(kind, value, duration, caster);
+        target.AddStatus(kind, value, duration, caster, keepForSmoke);
         Log.Add(Round, $"  {Name(target)} : {kind}{(duration == 0 ? " (permanent)" : $" ({duration} fins de tour)")}.");
     }
 
@@ -262,7 +262,7 @@ public sealed partial class Duel
             if (!sameSide)
             {
                 var bag = ToxSum(target, "SacDeFrappe");
-                if (bag.Count > 0) AddElementLevel(Players[target.Owner], target.Def.Element, (int)bag.Total, source: target);
+                if (bag.Count > 0) AddElementLevel(Players[target.Owner], GainElement(target, target.Def.Element), (int)bag.Total, source: target);
             }
             if (target.HasTalentStatus("CoeurAcier"))
             {
@@ -324,7 +324,7 @@ public sealed partial class Duel
         for (var r = 0; r < n; r++) slots[order[r]] = r + 1;
         for (var k = 0; k < n; k++)
         {
-            ApplyStatus(cards[k], caster, StatusKind.Smoked, 2, 0);
+            ApplyStatus(cards[k], caster, StatusKind.Smoked, 2, 0, keepForSmoke: cards[k] == caster);   // 🔒 Player.ShuffleBoard
             cards[k].Slot = slots[k];
         }
         Log.Add(Round, $"  Fumée : les cartes de J{p.Id + 1} changent de place.");
@@ -352,8 +352,10 @@ public sealed partial class Duel
         foreach (var poison in c.Statuses.Where(s => s.Kind == StatusKind.Poisoned).ToList())
         {
             Log.Add(Round, $"Poison : {Name(c)} subit {poison.Value}.");
+            _poisonTickTarget = c;   // 🔒 1.32 : GameLogic._poisonTickTarget
             DamageCard(poison.Caster ?? c, c, null, null, poison.Value, origin: DamageOrigin.Poison,
                 canProcAoe: false, canTriggerTalents: false, useAllStatus: false);
+            _poisonTickTarget = null;
         }
         var heal = ToxSum(c, "SoinPrimitif");
         if (heal.Count > 0 && (int)(c.HpMax * heal.Total / 100.0) is var h and > 0)
@@ -362,7 +364,7 @@ public sealed partial class Duel
         if (land.Count > 0) AddSpamtons(p, (int)land.Total, null);
         if (c.IsAlive && ToxSum(c, "CoeurVital") is { Count: > 0 } vital) AddHpMax(c, c, (int)vital.Total);
         foreach (var heart in c.Toxes.Where(t => t.Def.StatusType == "CoeurElement").ToList())
-            AddElementLevel(p, heart.Def.Element ?? c.Def.Element, (int)heart.Def.Value, source: c);
+            AddElementLevel(p, heart.Def.Element ?? GainElement(c, c.Def.Element), (int)heart.Def.Value, source: c);
         var res = ToxSum(c, "CoeurResistance");
         if (res.Count > 0)
             foreach (var ally in p.Board.ToList()) AddResistance(ally, c, null, (int)res.Total);
@@ -420,7 +422,8 @@ public sealed partial class Duel
             if (foes.Count == 0) return;
             var victim = foes[_rng.Next(0, foes.Count)];
             Log.Add(Round, $"  Bomba de {Name(target)} sur {Name(victim)} !");
-            DamageCard(target, victim, null, null, (int)b.Value, useAllStatus: false, canTriggerTalents: false);
+            // 🔒 1.32 : StatusData.BombaDamage(turn_count) = valeur + bombaDamagePerTurn × numéro du tour (0 avant 1.32).
+            DamageCard(target, victim, null, null, (int)b.Value + _s.BombaDamagePerTurn * Math.Max(Round, 0), useAllStatus: false, canTriggerTalents: false);
             victim.Remove(StatusKind.Smoked);
         }
     }

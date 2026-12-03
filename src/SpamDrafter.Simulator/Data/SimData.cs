@@ -118,7 +118,9 @@ public sealed record DuelSettings(
     int FrozenOwnerTurns,
     IReadOnlyList<string> MysteryPool,      // uuid des Tox du « Mystère »
     IReadOnlyList<string> HeartPool,        // uuid des Tox « cœur » (Cœur corrompu)
-    ShopSettings Shop);
+    ShopSettings Shop,
+    // 📊 bombaDamagePerTurn (SPAM 1.32) : dégâts de Bomba = valeur du Tox + ce réglage × numéro du tour. Absent avant 1.32 : 0.
+    int BombaDamagePerTurn = 0);
 
 /// <summary>Point d'une courbe d'animation Unity (temps, valeur, tangentes).</summary>
 public sealed record CurveKey(float Time, float Value, float InTangent, float OutTangent);

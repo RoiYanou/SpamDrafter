@@ -32,6 +32,11 @@ public sealed class Status
     public bool Permanent { get; set; }
     /// <summary>Carte qui a posé le statut (poison, gel) ; null = la carte elle-même.</summary>
     public CardState? Caster { get; }
+    /// <summary>
+    /// 🔒 CardStatus.mustKeepForSmoke : Fumée posée sur le lanceur lui-même (Player.ShuffleBoard) ; elle résiste à la
+    /// première dissipation (celle qui suit son propre lancer).
+    /// </summary>
+    public bool KeepForSmoke { get; set; }
 
     public Status(StatusKind kind, int value, int duration, CardState? caster = null)
     {
@@ -204,7 +209,7 @@ public sealed class CardState
         for (var i = 0; i < Statuses.Count; i++)
         {
             var s = Statuses[i];
-            Statuses[i] = new Status(s.Kind, s.Value, s.Duration, map(s.Caster)) { Permanent = s.Permanent };
+            Statuses[i] = new Status(s.Kind, s.Value, s.Duration, map(s.Caster)) { Permanent = s.Permanent, KeepForSmoke = s.KeepForSmoke };
         }
         Killer = map(Killer);
     }
@@ -229,23 +234,34 @@ public sealed class CardState
     public bool Has(StatusKind kind) => Statuses.Any(s => s.Kind == kind);
     public Status? Get(StatusKind kind) => Statuses.FirstOrDefault(s => s.Kind == kind);
     public int StatusValue(StatusKind kind) => Statuses.Where(s => s.Kind == kind).Sum(s => s.Value);
-    public void Remove(StatusKind kind) => Statuses.RemoveAll(s => s.Kind == kind);
+    /// <summary>🔒 Card.RemoveStatus : retire le statut ; une Fumée « gardée » perd seulement sa garde (elle reste).</summary>
+    public void Remove(StatusKind kind)
+    {
+        for (var i = Statuses.Count - 1; i >= 0; i--)
+        {
+            var s = Statuses[i];
+            if (s.Kind != kind) continue;
+            if (kind == StatusKind.Smoked && s.KeepForSmoke) s.KeepForSmoke = false;
+            else Statuses.RemoveAt(i);
+        }
+    }
 
     /// <summary>
     /// Ajoute un statut (🔒 §6.4) : un statut déjà présent cumule sa valeur et garde la durée la plus longue,
     /// sauf le Poison, qui s'empile (une entrée par application).
     /// </summary>
-    public void AddStatus(StatusKind kind, int value, int duration, CardState? caster = null)
+    public void AddStatus(StatusKind kind, int value, int duration, CardState? caster = null, bool keepForSmoke = false)
     {
         var existing = kind == StatusKind.Poisoned ? null : Get(kind);
         if (existing is null)
         {
-            Statuses.Add(new Status(kind, value, duration, caster));
+            Statuses.Add(new Status(kind, value, duration, caster) { KeepForSmoke = keepForSmoke });
             return;
         }
         existing.Value += value;
         existing.Duration = Math.Max(existing.Duration, duration);
         existing.Permanent = existing.Permanent || duration == 0;
+        existing.KeepForSmoke = keepForSmoke;                     // 🔒 Card.AddStatus
     }
 
     /// <summary>🔒 Card.IsCamouflaged : Tox Camouflage, pas révélée, et ne provoque pas.</summary>

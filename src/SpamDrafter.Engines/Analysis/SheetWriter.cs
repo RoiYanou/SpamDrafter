@@ -47,54 +47,40 @@ public static class SheetWriter
         }
         sb.AppendLine();
 
-        // Pourquoi ça marche (lot G) : mesures de simulation + profils lus dans les données.
-        var why = Why(kb, r);
-        if (why.Count > 0)
+        // Description (02/12/2026, demande de l'utilisateur) : comment le deck fonctionne, en quelques phrases.
+        var description = Cooking.CookPriorities.Describe(kb, r.Deck);
+        if (description.Count > 0)
         {
-            sb.AppendLine("POURQUOI ÇA MARCHE");
-            foreach (var line in why) sb.AppendLine("• " + line);
+            sb.AppendLine("DESCRIPTION");
+            foreach (var line in description)
+                sb.AppendLine(line.StartsWith("À savoir : ", StringComparison.Ordinal)
+                    ? "[orange]**À savoir :**[/] //" + Names(kb, r.Deck, line["À savoir : ".Length..]) + "//"
+                    : Names(kb, r.Deck, line));
             sb.AppendLine();
         }
 
-        // Cartes
-        sb.AppendLine("LES CARTES");
-        var key = r.Roles.OrderByDescending(x => x.Contribution.Value).First();
-        if (key.Contribution.ClearlyPositive)
+        // Liens entre les cartes (02/12/2026, demande de l'utilisateur ; remplace « pourquoi ça marche », « les cartes » et
+        // « talents ») : ce dont chaque carte a besoin, ce qu'elle reçoit et de qui, ce qu'elle donne et à qui, ce qui ne sert à personne.
+        sb.AppendLine("LIENS ENTRE LES CARTES");
+        var links = Cooking.CookPriorities.Links(kb, r.Deck);
+        foreach (var l in links)
         {
-            // Son rôle chiffré seulement s'il est marqué (au moins un quart des dégâts ou des soins du deck).
-            var role = key.DamageShare >= 0.25 ? $" ; elle fait {Pct(key.DamageShare)} des dégâts"
-                : key.HealingShare >= 0.25 ? $" ; elle fait {Pct(key.HealingShare)} des soins" : "";
-            sb.AppendLine($"• Carte clé : {Card(key.Index)} — sans elle, le deck perd {Pts(key.Contribution.Value).TrimStart('+')}{role}. Protège-la.");
-        }
-        var weak = r.Roles.OrderBy(x => x.Contribution.Value).First();
-        if (weak.Index != key.Index && !weak.Contribution.ClearlyPositive)
-            sb.AppendLine($"• Carte la plus faible : {Card(weak.Index)} — une carte au hasard ferait " +
-                          (weak.Contribution.ClearlyNegative ? $"mieux ({Pts(-weak.Contribution.Value)}). À remplacer." : "aussi bien. À remplacer si tu as mieux."));
-        var tank = r.Roles.OrderByDescending(x => x.DamageTakenShare).First();
-        if (tank.Index != key.Index)
-            sb.AppendLine($"• Carte qui encaisse : {Card(tank.Index)} ({Pct(tank.DamageTakenShare)} des coups reçus).");
-        sb.AppendLine();
-
-        // Talents
-        sb.AppendLine("TALENTS");
-        var changes = r.Talents.Where(t => t.ClearlyBetter is not null).ToList();
-        foreach (var t in r.Talents)
-        {
-            var better = t.ClearlyBetter;
-            var current = t.Current is null ? "sans talent" : kb.AbilityName(t.Current);
-            sb.AppendLine(better is not null
-                ? $"• {ReportWriter.CardName(kb, t.CardId)} : prends {Talent(kb, better.TalentId)} au lieu de « {current} » ({Pts(better.Difference.Value)})."
-                : $"• {ReportWriter.CardName(kb, t.CardId)} : « {current} »" + (t.Options.Count == 0 ? "." : " — aucun autre talent ne fait nettement mieux."));
+            // Mise en forme (02/12/2026) : nom en gras et en couleur, talent en italique, besoins en gris, reçoit en vert, donne en
+            // cyan, ce qui ne sert à personne en rouge.
+            var talent = r.Deck[l.Index].TalentId is { } tid ? $" //talent {Talent(kb, tid)}//" : "";
+            sb.AppendLine($"• [jaune]**{l.Name}**[/]{talent}" + (l.Needs.Count > 0 ? " — [gris]" + string.Join(", ", l.Needs) + "[/]" : ""));
+            if (l.Receives.Count == 0) sb.AppendLine("   [gris]//← ne reçoit l'aide d'aucune carte//[/]");
+            foreach (var g in l.Receives)
+                sb.AppendLine(g.From == g.To ? $"   [vert]← {g.Text}[/]" : $"   [vert]← reçoit de[/] **{links[g.From].Name}** : {g.Text}");
+            foreach (var g in l.Gives) sb.AppendLine($"   [cyan]→ donne à[/] **{links[g.To].Name}** : {g.Text}");
+            if (l.Unused.Count > 0) sb.AppendLine($"   [rouge]✗ ne sert à personne :[/] //{string.Join(", ", l.Unused)}//");
         }
         sb.AppendLine();
 
-        // Tox
-        sb.AppendLine("TOX À ACHETER");
-        var tox = r.Tox.Where(t => t.ScoreWith - t.ScoreWithout >= Math.Max(ToxMinGap, GapMargin(t))).Take(3).ToList();
-        if (tox.Count == 0) sb.AppendLine("• Aucun Tox ne ressort nettement dans les mesures : achète selon la partie.");
-        foreach (var t in tox)
-            sb.AppendLine($"• {ReportWriter.ToxLabel(kb, t.ToxUuid)}, surtout sur {Card(t.MostOftenOn)} " +
-                          $"(gagne {Pct(t.ScoreWith)} quand il est acheté, {Pct(t.ScoreWithout)} sinon ; {t.GamesWith} duels).");
+        // Tox conseillés (02/12/2026, remplace « Tox à acheter ») : selon les besoins du deck lus dans les fiches (à quoi sert
+        // chaque Tox de la boutique sur chaque carte), le meilleur porteur pour chaque sorte de Tox.
+        sb.AppendLine("TOX CONSEILLÉS");
+        foreach (var line in ToxAdvice(kb, r.Deck)) sb.AppendLine("• " + line);
         sb.AppendLine();
 
         // Adversaires : avec la méta, rien n'est dit des decks qui la composent (ni leur nom, ni leurs cartes) ;
@@ -159,6 +145,40 @@ public static class SheetWriter
                 lines.Add($"{Card(b.I)} donne du critique à {Card(b.J)}, dont les critiques sont ×{user.CritRatio.ToString("0.#", Fr)}.");
         }
         return lines;
+    }
+
+    /// <summary>
+    /// Au plus 3 Tox conseillés selon les besoins du deck : pour chaque Tox vendu en boutique et chaque carte, son utilité lue
+    /// dans les fiches (<see cref="ToxProfiles.Fit"/>) ; le meilleur porteur de chaque sorte de Tox, sans Tox nuisible.
+    /// </summary>
+    public static List<string> ToxAdvice(SimKnowledge kb, IReadOnlyList<Simulator.Engine.DuelSlot> deck)
+    {
+        var team = deck.Select(d => CardSheet.Of(kb, d.CardId, d.TalentId)).ToList();
+        string Name(CardSheet s) => ReportWriter.CardName(kb, s.CardId);
+        string El(string e) => ReportWriter.ElementName(kb, e).ToLowerInvariant();
+        var best = kb.AllTox.Where(t => t.ShopPool is not null)
+            .SelectMany(t => team.Select(h => (t, h, fit: ToxProfiles.Fit(team, h, t, Name, El))))
+            .Where(x => x.fit.Useful == true && !x.fit.Harmful && x.fit.Score >= 0.4)
+            .GroupBy(x => x.t.StatusType + "|" + x.t.Element)
+            .Select(g => g.OrderByDescending(x => x.fit.Score).ThenBy(x => x.t.Cost).First())
+            .OrderByDescending(x => x.fit.Score).ThenBy(x => x.t.Cost)
+            .ToList();
+        var lines = new List<string>();
+        var holders = new HashSet<string>();
+        // Variété : d'abord un Tox par carte, puis les suivants.
+        foreach (var x in best.Where(x => holders.Add(x.h.CardId)).Concat(best).Distinct().Take(3))
+            lines.Add($"[cyan]**{ToxProfiles.Name(kb, x.t)}**[/] sur **{Name(x.h)}** : //{x.fit.Reason}//");
+        if (lines.Count == 0) lines.Add("Aucun Tox ne répond nettement à un besoin du deck : achète selon la partie.");
+        return lines;
+    }
+
+    /// <summary>Met en gras les noms des cartes du deck dans une phrase (les plus longs d'abord : « Keria l'ensorcelée » avant « Keria »).</summary>
+    private static string Names(SimKnowledge kb, IReadOnlyList<Simulator.Engine.DuelSlot> deck, string text)
+    {
+        var names = deck.Select(d => ReportWriter.CardName(kb, d.CardId)).Distinct().OrderByDescending(n => n.Length)
+            .Select(System.Text.RegularExpressions.Regex.Escape).ToList();
+        if (names.Count == 0) return text;
+        return System.Text.RegularExpressions.Regex.Replace(text, @"(?<![\p{L}*])(?:" + string.Join("|", names) + @")(?![\p{L}'’])", m => "**" + m.Value + "**");
     }
 
     /// <summary>Qualificatif selon le rang parmi des decks tirés au hasard (seuils de présentation, pas du jeu).</summary>

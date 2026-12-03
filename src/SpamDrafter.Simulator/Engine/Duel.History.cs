@@ -63,6 +63,32 @@ public sealed partial class Duel
     private int AskAmong(CardState card, string kind, List<string> options) =>
         Ask(() => Decide(card).ChooseAmong(this, card, kind, options), options.Count);
 
+    /// <summary>
+    /// Phase 18, lot C : rejoue une partie enregistrée. Les décisions prises PENDANT les lancers (<see cref="Choices"/> de la
+    /// partie d'origine) sont reprises dans l'ordre au lieu d'être demandées aux décideurs. Les décisions du tour (quelle
+    /// action, fin du tour) restent à donner par l'appelant (<see cref="Apply"/>, <see cref="EndTurn"/>).
+    /// </summary>
+    public void BeginReplay(IEnumerable<int> choices) => _replay = new Queue<int>(choices);
+
+    /// <summary>Décisions pendant les lancers encore à reprendre (0 à la fin d'un rejeu fidèle).</summary>
+    public int ReplayLeft => _replay?.Count ?? 0;
+
+    /// <summary>Fin du rejeu : les décisions suivantes seront de nouveau demandées aux décideurs.</summary>
+    public void EndReplay() => _replay = null;
+
+    /// <summary>
+    /// Met le rejeu en pause entre deux actions (un joueur peut alors essayer des coups sur des copies de la partie) ;
+    /// renvoie les décisions restantes, à rendre avec <see cref="ResumeReplay"/>.
+    /// </summary>
+    public int[] SuspendReplay()
+    {
+        var left = _replay?.ToArray() ?? [];
+        _replay = null;
+        return left;
+    }
+
+    public void ResumeReplay(int[] left) => _replay = new Queue<int>(left);
+
     // ================================================================ hasard de réflexion
 
     /// <summary>
@@ -85,7 +111,7 @@ public sealed partial class Duel
     /// </summary>
     public Duel Copy(ulong? reseed = null)
     {
-        var copy = new Duel(_kb, _decks[0], _decks[1], _seed);
+        var copy = new Duel(_kb, _decks[0], _decks[1], _seed) { CastsDuringShop = CastsDuringShop };
         copy.Log.Enabled = false;
         copy.Players[0].IsAi = Players[0].IsAi;
         copy.Players[1].IsAi = Players[1].IsAi;

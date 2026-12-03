@@ -456,7 +456,8 @@ public sealed class ArtistsViewModel : ViewModelBase
         HasLink = Uri.TryCreate(Link, UriKind.Absolute, out var u) && u.Scheme is "https" or "http";
         Message = "";
         var links = _items.Where(i => i.Card.Artist == _selected.Id)
-            .Select(i => new CardLink(i, "", OpenCardCommand))
+            // L'illustration de l'artiste, jamais le skin choisi par défaut pour la carte.
+            .Select(i => new CardLink(i, "", OpenCardCommand, null, BaseThumb(i)))
             .Concat(_items.SelectMany(i => i.Skins.Where(s => s.Artist == _selected.Id).Select(s => new CardLink(i, "Skin alternatif", OpenCardCommand, s, SkinThumb(s)))));
         // Par ordre alphabétique ; une carte de base avant ses skins.
         Cards = links.OrderBy(l => TextSearch.Normalize(l.Card.Name), StringComparer.Ordinal).ThenBy(l => l.IsSkin).ThenBy(l => l.Skin?.Id, StringComparer.Ordinal).ToList();
@@ -464,6 +465,14 @@ public sealed class ArtistsViewModel : ViewModelBase
             : Cards.Any(l => l.IsSkin) ? $"Cartes et skins illustrés ({Cards.Count})" : $"Cartes illustrées ({Cards.Count})";
         OpenLinkCommand.RaiseCanExecuteChanged();
         foreach (var n in new[] { nameof(HasSelection), nameof(Title), nameof(Link), nameof(HasLink), nameof(Message), nameof(CardsTitle), nameof(Cards) }) Raise(n);
+    }
+
+    private Bitmap? BaseThumb(CardItem item)
+    {
+        var path = _kb.ImagePath(item.Card.Thumbnail ?? item.Card.Image);
+        if (path is null) return null;
+        try { using var s = File.OpenRead(path); return Bitmap.DecodeToWidth(s, 260); }
+        catch (Exception) { return null; }
     }
 
     private Bitmap? SkinThumb(CardSkin skin)

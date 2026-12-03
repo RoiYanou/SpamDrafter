@@ -130,8 +130,11 @@ public sealed partial class Duel
     /// <summary>Toutes les actions possibles du joueur actif : lancers, puis actions de boutique.</summary>
     public List<DuelAction> LegalActions()
     {
-        var result = LegalCasts().Select(DuelAction.Of).ToList();
-        if (Phase != DuelPhase.Main || ShopItems.Count == 0) return result;
+        // 🔒 GameServer.ReceiveCastCardAbility : tant que la boutique propose des Tox, aucune capacité ne peut être lancée
+        // (acheter, relancer, bannir ou passer d'abord).
+        var shopOpen = Phase == DuelPhase.Main && ShopItems.Count > 0;
+        var result = shopOpen && !CastsDuringShop ? [] : LegalCasts().Select(DuelAction.Of).ToList();
+        if (!shopOpen) return result;
         var p = Active;
         foreach (var item in ShopItems.Where(t => !Banned.Contains(t.Uuid) && t.Cost <= p.Spamtons))
             foreach (var card in p.Board.Where(c => c.IsAlive))

@@ -96,7 +96,6 @@
           <WrapPanel ItemSpacing="8" LineSpacing="6">
             <Button Content="Tester ce deck" Command="{Binding TestCommand}" Classes="primary" Padding="16,8" IsVisible="{Binding CanCompute}"
                     ToolTip.Tip="Note sur 100 et Fiche rapport (quelques secondes ; instantané si déjà calculé)" />
-            <Button Content="Analyse complète (liens entre cartes, ≈ 1 min)" Command="{Binding CompleteCommand}" Classes="info" Padding="12,8" IsVisible="{Binding CanRunComplete}" />
             <Button Content="Annuler" Command="{Binding CancelCommand}" Classes="danger" Padding="12,8" IsVisible="{Binding IsBusy}" />
             <Button Content="Ouvrir dans le Deck builder" Command="{Binding OpenInBuilderCommand}" Padding="12,8" />
           </WrapPanel>
@@ -112,6 +111,7 @@
                 <TextBlock Text="Note" Classes="title" FontSize="18" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding NoteText}" Classes="value" FontSize="28" VerticalAlignment="Center" Foreground="{Binding NoteBrush}" />
                 <TextBlock Text="{Binding NoteLabel}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{Binding NoteBrush}" />
+                <TextBlock Text="{Binding WinsText}" Opacity="0.75" FontSize="14" VerticalAlignment="Center" IsVisible="{Binding HasWinsText}" />
                 <TextBlock Text="{Binding NoteHint}" Opacity="0.6" FontSize="12" VerticalAlignment="Center" IsVisible="{Binding HasNoteHint}" />
               </WrapPanel>
               <ProgressBar Classes="gauge" Minimum="0" Maximum="100" Value="{Binding Gauge}" Height="8" />

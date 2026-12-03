@@ -45,6 +45,14 @@ public sealed class SlotViewModel : ViewModelBase
 
     private Action Changed { get; }
     public CardItem Card { get; }
+
+    private int _number;
+    /// <summary>Place de la carte dans le deck (1 à 4), affichée en haut à gauche dans « Deck en cours ».</summary>
+    public int Number { get => _number; set => Set(ref _number, value); }
+    private bool _isDragged;
+    /// <summary>Carte en train d'être déplacée à la souris : elle s'affiche en « fantôme » à la place où elle irait.</summary>
+    public bool IsDragged { get => _isDragged; set { if (Set(ref _isDragged, value)) Raise(nameof(DragOpacity)); } }
+    public double DragOpacity => _isDragged ? 0.45 : 1;
     public IReadOnlyList<TalentOption> TalentOptions { get; }
     /// <summary>Faux pour un deck généré : son talent ne se change pas (la liste reste visible mais grisée).</summary>
     public bool IsEditable { get; }
@@ -135,6 +143,7 @@ public sealed class DeckBuilderViewModel : ViewModelBase
             DeckFilter = ""; FavoritesOnly = false; ImpactedOnly = false; OriginFilter = OriginOptions[0]; TagFilter = TagOptions[0];
         });
         MarkCheckedCommand = new RelayCommand(_ => MarkChecked(), _ => CanMarkChecked);
+        Slots.CollectionChanged += (_, _) => { for (var i = 0; i < Slots.Count; i++) Slots[i].Number = i + 1; };
         Slots.CollectionChanged += (_, _) => { Raise(nameof(SlotsText)); RaiseStats(); RefreshVersion(); if (_challenge is not null) ApplyChallengeFilter(); };
         library.Changed += (_, _) => RefreshDeckList();
 
@@ -269,7 +278,28 @@ public sealed class DeckBuilderViewModel : ViewModelBase
     public string Status { get => _status; private set => Set(ref _status, value); }
 
     /// <summary>Tags du deck en cours, séparées par des virgules.</summary>
-    public string TagsText { get => _tagsText; set { if (Set(ref _tagsText, value)) OnEdited(); } }
+    public string TagsText { get => _tagsText; set { if (Set(ref _tagsText, value)) { OnEdited(); Raise(nameof(SuggestedTags)); Raise(nameof(HasSuggestedTags)); } } }
+
+    /// <summary>Tags déjà utilisés par mes decks et absents du deck en cours : proposés d'un clic quand on ajoute un tag.</summary>
+    public IReadOnlyList<string> SuggestedTags
+    {
+        get
+        {
+            var mine = _tagsText.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(TextSearch.Normalize).ToHashSet();
+            return _library.Decks.SelectMany(d => d.Tags).DistinctBy(TextSearch.Normalize)
+                .Where(t => !mine.Contains(TextSearch.Normalize(t))).OrderBy(t => t, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+    }
+    public bool HasSuggestedTags => SuggestedTags.Count > 0;
+    private RelayCommand? _addTag;
+    /// <summary>Ajoute un tag proposé au deck en cours.</summary>
+    public RelayCommand AddTagCommand => _addTag ??= new RelayCommand(p =>
+    {
+        if (p is not string tag) return;
+        var parts = _tagsText.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        parts.Add(tag);
+        TagsText = string.Join(", ", parts);
+    });
     public bool Favorite { get => _favorite; private set { if (Set(ref _favorite, value)) Raise(nameof(FavoriteLabel)); } }
     public string FavoriteLabel => _favorite ? "★ Favori" : "☆ Favori";
 
@@ -447,7 +477,10 @@ public sealed class DeckBuilderViewModel : ViewModelBase
         text.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .DistinctBy(TextSearch.Normalize).ToList();
 
-    private void RaiseDirty() { Raise(nameof(IsDirty)); Raise(nameof(DirtyText)); }
+    private void RaiseDirty() { Raise(nameof(IsDirty)); Raise(nameof(DirtyText)); Raise(nameof(SaveButtonText)); }
+
+    /// <summary>« Sauvegarder le deck » pour un nouveau deck, « Enregistrer les modifications » pour un deck déjà enregistré.</summary>
+    public string SaveButtonText => _library.Decks.Any(d => d.Id == _current.Id) ? "Enregistrer les modifications" : "Sauvegarder le deck";
 
     private void RaiseUndoRedo() { UndoCommand.RaiseCanExecuteChanged(); RedoCommand.RaiseCanExecuteChanged(); }
 
@@ -462,6 +495,50 @@ public sealed class DeckBuilderViewModel : ViewModelBase
     }
 
     /// <summary>À appeler après chaque modification : met à jour l'historique, les problèmes et l'indicateur.</summary>
+    // ----- Glisser-déposer dans « Deck en cours » (02/12/2026) : la carte déplacée apparaît en fantôme à la place visée ;
+    // relâcher la place, un clic droit pendant le déplacement l'annule.
+    private SlotViewModel? _dragged;
+    private int _dragFrom;
+
+    /// <summary>Commence le déplacement d'une carte (refusé pour un deck verrouillé).</summary>
+    public bool BeginDrag(SlotViewModel slot)
+    {
+        if (!CanEditCards || !Slots.Contains(slot)) return false;
+        _dragged = slot; _dragFrom = Slots.IndexOf(slot);
+        slot.IsDragged = true;
+        return true;
+    }
+
+    /// <summary>Montre la carte déplacée à la place <paramref name="index"/> (sans encore enregistrer la modification).</summary>
+    public void DragTo(int index)
+    {
+        if (_dragged is null) return;
+        index = Math.Clamp(index, 0, Slots.Count - 1);
+        var current = Slots.IndexOf(_dragged);
+        if (current >= 0 && current != index) Slots.Move(current, index);
+    }
+
+    /// <summary>Relâché : la carte reste à sa nouvelle place (modification annulable avec Ctrl+Z).</summary>
+    public void EndDrag()
+    {
+        if (_dragged is not { } d) return;
+        d.IsDragged = false;
+        _dragged = null;
+        if (Slots.IndexOf(d) != _dragFrom) OnEdited();
+    }
+
+    /// <summary>Clic droit pendant le déplacement : la carte revient à sa place de départ.</summary>
+    public void CancelDrag()
+    {
+        if (_dragged is not { } d) return;
+        var current = Slots.IndexOf(d);
+        if (current >= 0 && current != _dragFrom) Slots.Move(current, _dragFrom);
+        d.IsDragged = false;
+        _dragged = null;
+    }
+
+    public bool IsDragging => _dragged is not null;
+
     private void OnEdited(bool nameEdit = false)
     {
         if (_loading) return;
@@ -947,6 +1024,7 @@ public sealed class DeckBuilderViewModel : ViewModelBase
             _tagFilter = TagOptions.FirstOrDefault(o => o.Id == keepTag) ?? TagOptions[0];
             Raise(nameof(TagFilter));
         }
+        Raise(nameof(SuggestedTags)); Raise(nameof(HasSuggestedTags));
 
         // Decks touchés par une mise à jour de SPAM : calculé ici pour le badge ⚠ et le filtre.
         foreach (var d in _library.Decks) d.VersionImpacted = ChangeText.ImpactOf(d, _kb).IsImpacted;

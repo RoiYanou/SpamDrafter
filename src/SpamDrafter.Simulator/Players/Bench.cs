@@ -7,6 +7,15 @@ namespace SpamDrafter.Simulator.Players;
 public sealed record BenchResult(int Games, int WinsA, int WinsB, int Draws, int Errors, int Unfinished,
     IReadOnlyList<string> ErrorSamples, TimeSpan Elapsed)
 {
+    /// <summary>
+    /// Score de A (0 ; 0,25 ; 0,5 ; 0,75 ; 1) dans chaque paire de duels (mêmes decks, même graine, places échangées), sans les
+    /// paires où un duel a échoué. La paire est l'unité indépendante : ses deux duels partagent la même chance.
+    /// </summary>
+    public IReadOnlyList<double> PairScores { get; init; } = [];
+
+    /// <summary>Score de A dans chaque paire, rangé par numéro de paire (null : un duel de la paire a échoué).</summary>
+    public IReadOnlyList<double?> PairByIndex { get; init; } = [];
+
     /// <summary>Parties comptées (sans les erreurs).</summary>
     public int Counted => Games - Errors;
 
@@ -93,6 +102,12 @@ public static class Bench
         return new BenchResult(outcomes.Length,
             ok.Count(o => o.Score == 1), ok.Count(o => o.Score == -1), ok.Count(o => o.Score == 0),
             errors.Count, ok.Count(o => !o.Finished),
-            errors.Select(o => o.Error!).Take(5).ToList(), watch.Elapsed);
+            errors.Select(o => o.Error!).Take(5).ToList(), watch.Elapsed)
+        {
+            PairScores = Enumerable.Range(0, pairs).Where(i => outcomes[2 * i].Error is null && outcomes[2 * i + 1].Error is null)
+                .Select(i => (outcomes[2 * i].Score + outcomes[2 * i + 1].Score + 2) / 4.0).ToList(),
+            PairByIndex = Enumerable.Range(0, pairs).Select(i => outcomes[2 * i].Error is null && outcomes[2 * i + 1].Error is null
+                ? (outcomes[2 * i].Score + outcomes[2 * i + 1].Score + 2) / 4.0 : (double?)null).ToList(),
+        };
     }
 }
