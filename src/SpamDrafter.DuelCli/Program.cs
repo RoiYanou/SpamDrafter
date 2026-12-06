@@ -25,6 +25,9 @@ var pairs = 2;
 ulong fieldSeed = 2026;
 string? cook = null;
 var cookTest = 0;
+var eqWide = false;
+string? cookBench = null;var cookBenchCards = 0; var cookBenchDuels = 2016;
+string? bondDir = null; string? needsDir = null; string? diagOracle = null; string? diagDep = null; string? diagPlayers = null; string? diagCards = null; string? cookBenchList = null; double? needsTolerance = null; double needsWeight = 0;
 var cookGames = 100;
 var cookPreset = "normal";
 var analyse = false;
@@ -47,6 +50,7 @@ string? reportFile = null;
 string p1Name = "hasard", p2Name = "hasard";
 var list = false;
 string? learnOutput = null;
+string? sheetLearn = null;   // 04/12/2026 : oracle « fiches » (données=duels.csv;données=duels.csv…)
 string? oracleDuels = null, oracleLearn = null;   // D-098 : duels pour l'oracle de deck, apprentissage de l'oracle
 var oracleHidden = "128x64";
 string? ranking = null, duoDeck = null;
@@ -126,12 +130,14 @@ for (var i = 0; i < args.Length; i++)
         case "--paires": fidelityPairs = int.Parse(args[++i]); break;
         case "--test-duo" or "--deck-vs-meta": duoDeck = args[++i]; break;
         case "--apprendre-oracle": oracleLearn = args[++i]; break;
+        case "--apprendre-fiches": sheetLearn = args[++i]; break;
         case "--oracle": oracleOverride = args[++i]; break;
         case "--oracle-depart": oracleStart = args[++i]; break;
         case "--decks-bons": goodDecksFile = args[++i]; break;
         case "--propositions-seules": proposalsOnly = true; break;
         case "--intuition": intuitionFile = args[++i]; break;
         case "--meta-equilibre": equilibrium = args[++i]; break;
+        case "--recherche-large": eqWide = true; break;   // D-120 : meilleures réponses par la recherche systématique (decks bien reliés)
         case "--juge-reference": judgeRef = args[++i]; break;
         case "--banc-decisions-creer": benchCreate = args[++i]; break;
         case "--banc-decisions": benchMeasure = args[++i]; break;
@@ -180,6 +186,18 @@ for (var i = 0; i < args.Length; i++)
         case "--correlation": correlation = int.Parse(args[++i]); break;
         case "--cuisiner" or "--cook": cook = args[++i]; break;
         case "--test-cuisinier" or "--cook-test": cookTest = int.Parse(args[++i]); break;
+        case "--banc-cuisinier": cookBench = args[++i]; break;   // D-120 étape 2 : point de comparaison du Cuisinier (dossier de sortie)
+        case "--liens-avis": bondDir = args[++i]; break;   // 05/12/2026 : tenue des decks jugés (dossier juger/<version>) → liens-avis.csv
+        case "--besoins": needsDir = args[++i]; break;   // D-120 étape 3 : besoins des cartes (brouillon des corrections) dans ce dossier
+        case "--banc-liste": cookBenchList = args[++i]; break;
+        case "--diag-oracle": diagOracle = args[++i]; break;
+        case "--diag-joueurs": diagPlayers = args[++i]; break;   // avec --diag-oracle : rejouer les decks avec ces joueurs (« a|b »)
+        case "--diag-cartes": diagCards = args[++i]; break;
+        case "--diag-dependance": diagDep = args[++i]; break;   // banc.jsonl : 1re proposition rejouée sans la carte imposée      // noms des cartes à rejouer (« a;b »)   // D-120 : l'oracle range-t-il les decks des bancs comme le contrôle ?   // cartes du banc lues dans une liste JSON (« Carte » = identifiant)
+        case "--besoins-poids": needsWeight = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
+        case "--besoins-tolerance": needsTolerance = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;   // D-120 : victoires d'abord, puis besoins (0.05 = 5 points)
+        case "--banc-cartes": cookBenchCards = int.Parse(args[++i]); break;   // 0 = toutes les cartes
+        case "--banc-duels": cookBenchDuels = int.Parse(args[++i]); break;   // duels par proposition (4 ordres)
         case "--duels-test": cookGames = int.Parse(args[++i]); break;
         case "--reglage" or "--preset": cookPreset = args[++i]; break;
         case "--analyser" or "--analyse": analyse = true; break;
@@ -217,6 +235,7 @@ for (var i = 0; i < args.Length; i++)
         case "--horizon": search = search with { Horizon = int.Parse(args[++i]) }; break;
         case "--greedy-rest": search = search with { GreedyRest = true }; break;
         case "-h" or "--help": PrintHelp(); return 0;
+        case "--elements": i++; break;   // orientation élémentaire du banc du Cuisinier (lu plus bas)
         default: names.Add(args[i]); break;
     }
 }
@@ -239,6 +258,242 @@ var meta = !useMeta ? new List<NamedDeck>() : new DeckStore(decksDir).LoadAll()
     .Select(d => new NamedDeck(d.Name, d.Slots.Select(x => new DuelSlot(x.CardId, x.TalentId)).ToList()))
     .ToList();
 IReadOnlyList<NamedDeck>? MetaOrNull() => meta.Count >= 2 ? meta : null;
+
+if (bondDir is not null)
+{
+    var set = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(bondDir, "situations.json"))).RootElement;
+    var ratings = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(bondDir, "avis.json"))).RootElement.GetProperty("Decks").EnumerateArray()
+        .ToDictionary(x => x.GetProperty("Id").GetInt32(), x => x.GetProperty("Rating").GetString()!);
+    var corrB = SpamDrafter.Engines.Cooking.CookNeeds.LoadCorrections(knowledgeDir);
+    var rowsB = new List<string>();
+    var detail = new List<string>();
+    foreach (var d in set.GetProperty("Decks").EnumerateArray())
+    {
+        var id = d.GetProperty("Id").GetInt32();
+        if (!ratings.TryGetValue(id, out var rating)) continue;
+        var origin = d.GetProperty("Origin").GetString() ?? "";
+        var imposedB = origin.StartsWith("carte:", StringComparison.Ordinal) ? new[] { origin[6..] } : [];
+        var deck = d.GetProperty("Deck").EnumerateArray().Select(x => new DuelSlot(x.GetProperty("CardId").GetString()!,
+            x.GetProperty("TalentId").ValueKind == System.Text.Json.JsonValueKind.Null ? null : x.GetProperty("TalentId").GetString())).ToList();
+        var r = SpamDrafter.Engines.Cooking.DeckBond.Of(kb, deck, imposedB, corrB);
+        var allIds = deck.Select(x => x.CardId).ToList();
+        string Nm(int k) => kb.CardName(kb.Card(deck[k].CardId));
+        detail.Add($"#{id} {rating} : " + string.Join(" · ", deck.Select((x, k) => Nm(k) + " (" + (x.TalentId ?? "-") + ")")));
+        detail.Add("   éléments exploités : " + string.Join(" | ", deck.Select((x, k) => Nm(k) + " " + string.Join(",", SpamDrafter.Engines.Cooking.WideCook.Exploited(kb, x.CardId).Order()))));
+        detail.AddRange(SpamDrafter.Engines.Cooking.CookNeeds.LinkParts(kb, deck, allIds, corrB).Where(x => x.From >= 0 && x.Value >= 0.005)
+            .Select(x => $"   {Nm(x.From)} -> {Nm(x.To)} : {x.Kind} {x.Value:0.00}"));
+        for (var k = 0; k < deck.Count; k++)
+            if (SpamDrafter.Engines.Profiles.CardSheet.Of(kb, deck[k].CardId, deck[k].TalentId).LevelCost.Count > 0)
+                detail.Add($"   rythme {Nm(k)} : {SpamDrafter.Engines.Cooking.CookNeeds.Satisfied(kb, deck, k, SpamDrafter.Engines.Cooking.NeedKind.Rythme, corrB):0.00} ← " + SpamDrafter.Engines.Cooking.CookNeeds.RhythmDetail(kb, deck, k));
+        detail.Add("   tenue : " + string.Join(", ", r.Parts.Select(kv => $"{kv.Key} {kv.Value:0.##}")));
+        // Signature de la carte imposée, don par don (−1 : elle n'a pas ce don).
+        var profB = deck.Select(x => SpamDrafter.Engines.Cooking.CardGifts.Of(kb, x.CardId, x.TalentId, corrB)).ToList();
+        var impB = deck.FindIndex(x => imposedB.Contains(x.CardId));
+        var gifts = Enum.GetValues<SpamDrafter.Engines.Cooking.Gift>();
+        var giftShare = gifts.Select(g => impB < 0 || !profB[impB].Gifts.Contains(g) ? -1
+            : Enumerable.Range(0, deck.Count).Where(k => k != impB).Sum(k => SpamDrafter.Engines.Cooking.CardGifts.Benefit(g, profB[impB], profB[k], SpamDrafter.Engines.Cooking.CardGifts.Levels(profB, k))) / (deck.Count - 1)).ToList();
+        if (impB >= 0) detail.Add("   dons de la carte imposée : " + string.Join(", ", gifts.Select((g, k) => (g, v: giftShare[k])).Where(x => x.v > -1).Select(x => $"{x.g} {x.v:0.00}")));
+        // Par carte : ce que chaque carte tire des dons de la carte imposée, ses niveaux fournis par le deck, sa force critique.
+        if (impB >= 0) detail.Add("   par carte : " + string.Join(" | ", Enumerable.Range(0, deck.Count).Where(k => k != impB).Select(k =>
+            $"{Nm(k)} niveaux {SpamDrafter.Engines.Cooking.CardGifts.Levels(profB, k):0.00} critique {profB[k].CritPower:0.#} " +
+            string.Join(" ", profB[impB].Gifts.Select(g => $"{g} {SpamDrafter.Engines.Cooking.CardGifts.Benefit(g, profB[impB], profB[k], SpamDrafter.Engines.Cooking.CardGifts.Levels(profB, k)):0.00}")))));
+        if (rowsB.Count == 0) rowsB.Add("id;avis;tenue;liens;lien_faible;coherence;" + string.Join(";", r.Parts.Keys) + ";" + string.Join(";", gifts.Select(g => "don_" + g)));
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        rowsB.Add($"{id};{rating};{r.Score.ToString("0.000", inv)};{SpamDrafter.Engines.Cooking.CookNeeds.Links(kb, deck, imposedB, corrB).ToString("0.000", inv)};" +
+                  $"{SpamDrafter.Engines.Cooking.CookNeeds.LinksEach(kb, deck, imposedB, corrB).Min().ToString("0.000", inv)};" +
+                  $"{SpamDrafter.Engines.Cooking.IdeaCook.JudgedCoherence(kb, deck).ToString("0.000", inv)};" + string.Join(";", r.Parts.Values.Select(v => v.ToString("0.###", inv))) + ";" + string.Join(";", giftShare.Select(v => v.ToString("0.###", inv))));
+    }
+    File.WriteAllLines(Path.Combine(bondDir, "liens-avis.csv"), rowsB);
+    Console.WriteLine("Poids des dons (rareté) : " + string.Join(", ", Enum.GetValues<SpamDrafter.Engines.Cooking.Gift>().Select(g => $"{g} {SpamDrafter.Engines.Cooking.CardGifts.RarityWeight(kb, g):0.00}")));
+    File.WriteAllLines(Path.Combine(bondDir, "liens-detail.txt"), detail);
+    Console.WriteLine($"{rowsB.Count - 1} decks : {Path.Combine(bondDir, "liens-avis.csv")}");
+    return 0;
+}
+
+if (needsDir is not null)
+{
+    // Refonte du Cuisinier, étape 3 (D-120) : besoins calculés de chaque carte (brouillon du fichier de corrections, tout « à vérifier »),
+    // en clair pour l'utilisateur ; avec --banc-cuisinier <banc.jsonl> : note des besoins des propositions du point de comparaison.
+    Directory.CreateDirectory(needsDir);
+    var corr = SpamDrafter.Engines.Cooking.CookNeeds.LoadCorrections(knowledgeDir);
+    var md = new List<string> { "| Carte | Besoins (poids 0 à 1, raison ; corrections comprises) |", "|---|---|" };
+    foreach (var c in kb.Cards.OrderBy(c => kb.CardName(c), StringComparer.CurrentCulture))
+    {
+        var needs = SpamDrafter.Engines.Cooking.CookNeeds.Of(kb, c.Id, null, corr);
+        md.Add($"| {kb.CardName(c)} | {(needs.Count == 0 ? "aucun" : string.Join(" ; ", needs.Select(n => $"{n.Kind} {n.Weight:0.##} ({n.Why})")))} |");
+    }
+    File.WriteAllLines(Path.Combine(needsDir, "besoins.md"), md);
+    Console.WriteLine($"{kb.Cards.Count} cartes ({corr.Count} corrigées) : {Path.Combine(needsDir, "besoins.md")}");
+    if (cookBench is not null && File.Exists(cookBench))
+    {
+        var lines = new List<string> { "carte;proposition;victoires;besoins;rythme_carte;detail_rythme;besoins_carte" };
+        foreach (var l in File.ReadAllLines(cookBench).Where(l => l.Length > 0))
+        {
+            var r = System.Text.Json.JsonDocument.Parse(l).RootElement;
+            var id = r.GetProperty("Carte").GetString()!;
+            var n = 0;
+            foreach (var p in r.GetProperty("Propositions").EnumerateArray())
+            {
+                n++;
+                var deck = p.GetProperty("Deck").EnumerateArray().Select(x => new DuelSlot(x.GetProperty("CardId").GetString()!,
+                    x.GetProperty("TalentId").ValueKind == System.Text.Json.JsonValueKind.Null ? null : x.GetProperty("TalentId").GetString())).ToList();
+                var score = SpamDrafter.Engines.Cooking.CookNeeds.Score(kb, deck, [id], corr);
+                var idx = deck.FindIndex(d => d.CardId == id);
+                var rhythm = SpamDrafter.Engines.Cooking.CookNeeds.Satisfied(kb, deck, idx, SpamDrafter.Engines.Cooking.NeedKind.Rythme, corr);
+                lines.Add(string.Join(";", r.GetProperty("NomCarte").GetString(), n,
+                    p.GetProperty("Independant").GetDouble().ToString("0.000", System.Globalization.CultureInfo.InvariantCulture),
+                    score.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture), rhythm.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture),
+                    SpamDrafter.Engines.Cooking.CookNeeds.RhythmDetail(kb, deck, idx),
+                    string.Join(" ", SpamDrafter.Engines.Cooking.CookNeeds.Of(kb, id, deck[idx].TalentId, corr).Select(nd =>
+                        $"{nd.Kind}:{nd.Weight:0.00}x{SpamDrafter.Engines.Cooking.CookNeeds.Satisfied(kb, deck, idx, nd.Kind, corr):0.00}"))));
+            }
+        }
+        File.WriteAllLines(Path.Combine(needsDir, "besoins-banc.csv"), lines, new System.Text.UTF8Encoding(true));
+        Console.WriteLine($"Note des besoins du point de comparaison : {Path.Combine(needsDir, "besoins-banc.csv")}");
+    }
+    Console.WriteLine("FIN");
+    return 0;
+}
+
+if (diagDep is not null)
+{
+    // Refonte (D-120) : la carte imposée sert-elle ? 1re proposition de chaque carte contre la méta, puis la même avec la carte
+    // imposée remplacée par 4 cartes témoins (sans talent) ; dépendance = victoires avec − moyenne sans.
+    var sd = SpamDrafter.Engines.SyntheticData.Load(knowledgeDir, kb);
+    var metaDecks = sd.Meta.Select(m => (IReadOnlyList<DuelSlot>)m.Deck).ToList();
+    var player = sd.Intuition!.Player;
+    var ids = kb.Cards.Select(c => c.Id).Order(StringComparer.Ordinal).ToList();
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    double Wins(IReadOnlyList<DuelSlot> d) => Enumerable.Range(0, 4).Average(r => SpamDrafter.Engines.Ranking.PlayerRanking.DeckVersusMeta(kb,
+        d.Skip(r).Concat(d.Take(r)).ToList(), metaDecks, player, Math.Max(1, cookBenchDuels / 4 / (2 * metaDecks.Count)), 11000UL + (ulong)r).Score);
+    Console.WriteLine("carte;avec;sans;dependance;deck");
+    foreach (var l in File.ReadAllLines(diagDep).Where(l => l.Length > 0))
+    {
+        var r = System.Text.Json.JsonDocument.Parse(l).RootElement;
+        var id = r.GetProperty("Carte").GetString()!;
+        var p = r.GetProperty("Propositions")[0];
+        var deck = p.GetProperty("Deck").EnumerateArray().Select(x => new DuelSlot(x.GetProperty("CardId").GetString()!,
+            x.GetProperty("TalentId").ValueKind == System.Text.Json.JsonValueKind.Null ? null : x.GetProperty("TalentId").GetString())).ToList();
+        var with = Wins(deck);
+        var probes = ids.Where(c => deck.All(x => x.CardId != c)).Where((_, k) => k % 37 == 5).Take(4).ToList();
+        var without = probes.Average(c => Wins(deck.Select(x => x.CardId == id ? new DuelSlot(c, null) : x).ToList()));
+        Console.WriteLine($"{r.GetProperty("NomCarte").GetString()};{with.ToString("0.000", inv)};{without.ToString("0.000", inv)};{(with - without).ToString("0.000", inv)};{p.GetProperty("Nom").GetString()}");
+    }
+    return 0;
+}
+
+if (diagOracle is not null)
+{
+    // Refonte (D-120) : pour chaque carte, les decks proposés dans plusieurs bancs (« a.jsonl;b.jsonl ») avec leur contrôle ; on
+    // compare l'estimation de l'oracle (contre la méta du Cuisinier) au contrôle par les duels.
+    var sd = SpamDrafter.Engines.SyntheticData.Load(knowledgeDir, kb);
+    var oracle = sd.Oracle ?? throw new InvalidOperationException("pas d'oracle");
+    var dmeta = (sd.CookMeta ?? sd.Meta.Select(m => (IReadOnlyList<DuelSlot>)m.Deck).ToList()).ToList();
+    var byCard = new Dictionary<string, Dictionary<string, (List<DuelSlot> Deck, double Control, string Name)>>();
+    foreach (var file in diagOracle.Split(';'))
+        foreach (var l in File.ReadAllLines(file).Where(l => l.Length > 0))
+        {
+            var r = System.Text.Json.JsonDocument.Parse(l).RootElement;
+            var name = r.GetProperty("NomCarte").GetString()!;
+            var map = byCard.TryGetValue(name, out var m0) ? m0 : byCard[name] = new();
+            foreach (var p in r.GetProperty("Propositions").EnumerateArray())
+            {
+                var deck = p.GetProperty("Deck").EnumerateArray().Select(x => new DuelSlot(x.GetProperty("CardId").GetString()!,
+                    x.GetProperty("TalentId").ValueKind == System.Text.Json.JsonValueKind.Null ? null : x.GetProperty("TalentId").GetString())).ToList();
+                map[string.Join("|", deck.Select(d => d.CardId + "/" + d.TalentId))] = (deck, p.GetProperty("Independant").GetDouble(), p.GetProperty("Nom").GetString()!);
+            }
+        }
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    if (diagPlayers is not null)
+    {
+        var players = diagPlayers.Split('|');   // « | » : un joueur peut contenir des « ; » (idee:astuces:…;sims=48)
+        var wanted = diagCards?.Split(';').ToHashSet();
+        var metaDecks = sd.Meta.Select(m => (IReadOnlyList<DuelSlot>)m.Deck).ToList();
+        Console.WriteLine("carte;controle;" + string.Join(";", players) + ";deck");
+        foreach (var (card, cdecks) in byCard)
+        {
+            if (wanted is not null && !wanted.Contains(card)) continue;
+            foreach (var d in cdecks.Values.OrderByDescending(v => v.Control))
+            {
+                var rots = Enumerable.Range(0, 4).Select(r => (IReadOnlyList<DuelSlot>)d.Deck.Skip(r).Concat(d.Deck.Take(r)).ToList()).ToList();
+                var vals = players.Select(pl => SpamDrafter.Engines.Evaluation.DeckEvaluator.EvaluateMany(kb, rots, SpamDrafter.Engines.Evaluation.ReferenceField.Of(metaDecks),
+                    new SpamDrafter.Engines.Evaluation.EvaluationSettings { Player = pl, PairsPerOpponent = Math.Max(1, cookBenchDuels / 4 / (2 * metaDecks.Count)), Seed = 9000UL })
+                    .Average(e => e.Score)).ToList();
+                Console.WriteLine($"{card};{d.Control.ToString("0.000", inv)};{string.Join(";", vals.Select(v => v.ToString("0.000", inv)))};{d.Name}");
+            }
+        }
+        return 0;
+    }
+    Console.WriteLine("carte;controle;oracle;deck");
+    foreach (var (card, cdecks) in byCard)
+        foreach (var d in cdecks.Values.OrderByDescending(v => v.Control))
+        {
+            // l'oracle voit l'ordre : moyenne sur les 4 ordres tournants, comme le contrôle
+            var o = Enumerable.Range(0, 4).Average(r => oracle.Score(d.Deck.Skip(r).Concat(d.Deck.Take(r)).ToList(), dmeta));
+            Console.WriteLine($"{card};{d.Control.ToString("0.000", inv)};{o.ToString("0.000", inv)};{d.Name}");
+        }
+    return 0;
+}
+
+if (cookBench is not null)
+{
+    // Refonte du Cuisinier, étape 2 (D-120) : point de comparaison. Pour chaque carte imposée seule, le Cuisinier tel que
+    // l'application le lance par défaut (Meilleur plat, Équilibré, effort Normal, graine de l'application), durée comprise
+    // (note comprise), puis une mesure indépendante de chaque proposition : 4 ordres tournants contre la méta (l'ordre pèse
+    // à cause des IA, voir REFONTE1_ORDRE.md), joués par l'intuition. Une ligne JSON par carte ; reprise possible.
+    var sd = SpamDrafter.Engines.SyntheticData.Load(knowledgeDir, kb);
+    if (sd.Intuition is null || sd.Meta.Count < 2) { Console.Error.WriteLine("Il faut l'intuition et la méta synthétique des données."); return 2; }
+    var needCorr = SpamDrafter.Engines.Cooking.CookNeeds.LoadCorrections(knowledgeDir);
+    var coord = new SpamDrafter.Engines.Coordinator(kb, sd) { UseWideCook = !args.Contains("--ancienne-recherche"), CookWithOracle = args.Contains("--avec-oracle"), NeedsTolerance = needsTolerance, NeedsWeight = needsWeight, NeedCorrections = needCorr };
+    // Orientation élémentaire (06/12/2026) : --elements water,nature
+    if (Array.IndexOf(args, "--elements") is var ei and >= 0 && ei + 1 < args.Length) coord.CookElements = args[ei + 1].Split(',', StringSplitOptions.RemoveEmptyEntries);
+    var metaDecks = sd.Meta.Select(m => (IReadOnlyList<DuelSlot>)m.Deck).ToList();
+    Directory.CreateDirectory(cookBench);
+    var outFile = Path.Combine(cookBench, "banc.jsonl");
+    var done = File.Exists(outFile)
+        ? File.ReadAllLines(outFile).Where(l => l.Length > 0).Select(l => System.Text.Json.JsonDocument.Parse(l).RootElement.GetProperty("Carte").GetString()!).ToHashSet()
+        : new HashSet<string>();
+    var ids = kb.Cards.Select(c => c.Id).Order(StringComparer.Ordinal).ToList();
+    if (cookBenchList is not null)   // liste JSON [{ "Carte": id, … }] (ex. les 30 cartes de réglage)
+        ids = System.Text.Json.JsonDocument.Parse(File.ReadAllText(cookBenchList)).RootElement.EnumerateArray().Select(e => e.GetProperty("Carte").GetString()!).ToList();
+    else if (cookBenchCards > 0) ids =ids.OrderBy(id => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(id))), StringComparer.Ordinal).Take(cookBenchCards).ToList();
+    var perOpp = Math.Max(1, cookBenchDuels / 4 / (2 * metaDecks.Count));
+    Console.WriteLine($"Banc du Cuisinier : {ids.Count} cartes ({done.Count} déjà faites), {perOpp * 2 * metaDecks.Count * 4} duels par proposition (4 ordres), joueur {sd.Intuition.Player}.");
+    var k = 0;
+    foreach (var id in ids)
+    {
+        k++;
+        if (done.Contains(id)) continue;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var props = coord.GenerateAsync([new FixedCard(id)], SpamDrafter.Engines.Effort.Normal, SpamDrafter.Engines.Coordinator.AppSeed,
+            focus: SpamDrafter.Engines.Cooking.CookFocus.All, exploit: 0.5).GetAwaiter().GetResult();
+        var cookTime = sw.Elapsed.TotalSeconds;
+        var rows = new List<object>();
+        foreach (var p in props)
+        {
+            var rot = Enumerable.Range(0, 4).Select(r => p.Deck.Skip(r).Concat(p.Deck.Take(r)).ToList()).ToList();
+            var res = rot.Select((d, r) => SpamDrafter.Engines.Ranking.PlayerRanking.DeckVersusMeta(kb, d, metaDecks, sd.Intuition.Player, perOpp, 7000UL + (ulong)r)).ToList();
+            rows.Add(new
+            {
+                Deck = p.Deck.Select(x => new { x.CardId, x.TalentId }).ToList(),
+                Nom = string.Join(" · ", p.Deck.Select(CardLabel)),
+                Appli = p.Score, AppliMarge = p.Margin95,
+                Ordres = res.Select(r => r.Score).ToList(),
+                Independant = res.Average(r => r.Score), Erreurs = res.Sum(r => r.Errors),
+                Coherence = SpamDrafter.Engines.Cooking.IdeaCook.JudgedCoherence(kb, p.Deck),
+                DonsImposes = SpamDrafter.Engines.Cooking.CookPriorities.ImposedGiftsUsed(kb, p.Deck, [id]),
+                Besoins = SpamDrafter.Engines.Cooking.CookNeeds.Score(kb, p.Deck, [id], needCorr),
+                Liens = SpamDrafter.Engines.Cooking.CookNeeds.Links(kb, p.Deck, [id], needCorr),
+                LienFaible = SpamDrafter.Engines.Cooking.CookNeeds.LinksEach(kb, p.Deck, [id], needCorr).Min(),
+            });
+        }
+        var line = System.Text.Json.JsonSerializer.Serialize(new { Carte = id, NomCarte = kb.CardName(kb.Card(id)), Duree = cookTime, Propositions = rows });
+        File.AppendAllText(outFile, line + "\n");
+        Console.WriteLine($"{k}/{ids.Count} · {kb.CardName(kb.Card(id))} : cuisine {cookTime:0.0} s, {props.Count} propositions, total {sw.Elapsed.TotalSeconds:0} s");
+    }
+    Console.WriteLine("FIN");
+    return 0;
+}
 
 if (policyCollect is not null)
 {
@@ -281,6 +536,7 @@ if (policyLearn is not null)
         UseStudied = learnTarget != "choix",         // --cible choix : imiter le coup choisi même si le journal dit ce que pense la recherche
         Strength = learnStrength,
         Notions = learnNotions,
+        OrderFree = args.Contains("--ordre-libre"),   // refonte, étape 6 : cartes rangées par carte, voisines décrites
         LearningRate = learnRate, Hidden = hidden, Epochs = passes, Seed = seed, WeightDecay = args.Contains("--frein") ? oracleDecay : 1e-4f,
         MaxThreads = collectThreads, Origin = $"politique {DateTime.Now:yyyy-MM-dd HH:mm} · {gamesRead.Count} parties · {string.Join(';', files.Select(Path.GetFileName))}",
     };
@@ -499,9 +755,16 @@ if (equilibrium is not null)
         Player = collectPlayer, Pairs = eqPairs, VerifyPairs = eqVerifyPairs, VerifyMax = eqVerifyMax, RefinePairs = eqRefinePairs, MinCoherence = eqMinCoherence, MaxIterations = eqIterations, CardsPerIteration = eqCards > 0 ? eqCards : null, Margin = eqMargin,
         Threads = collectThreads, Seed = seed,
         Cook = SpamDrafter.Engines.Coordinator.CookSettingsFor(SpamDrafter.Engines.Effort.Normal, eqOracle, eqIntuition) with { Proposals = 1, CoherenceWeight = cookCoherence, Focus = cookFocus, Exploit = cookExploit },
+        // D-120 (04/12/2026) : meilleures réponses par la recherche systématique de l'application (decks toujours bien reliés).
+        Oracle = eqWide ? eqOracle ?? throw new InvalidOperationException("--recherche-large demande l'oracle des données.") : null,
+        Wide = eqWide ? new SpamDrafter.Engines.Cooking.WideCookSettings
+        {
+            Player = eqIntuition?.Player ?? "heuristique",
+            NeedCorrections = SpamDrafter.Engines.Cooking.CookNeeds.LoadCorrections(knowledgeDir),
+        } : null,
     };
     Console.WriteLine($"Méta par équilibre · SPAM {kb.GameVersion} · dossier {equilibrium} · joueur du tableau {collectPlayer} ({eqPairs} paire(s) par face-à-face) · " +
-                      $"Cuisinier : {(eqOracle is null ? "sans oracle" : "oracle " + (eqOracle.Sha256 ?? "")[..Math.Min(12, (eqOracle.Sha256 ?? "").Length)])}, confirmation {(eqIntuition is null ? "heuristique" : "intuition")} · " +
+                      $"Cuisinier : {(eqOracle is null ? "sans oracle" : "oracle " + (eqOracle.Sha256 ?? "")[..Math.Min(12, (eqOracle.Sha256 ?? "").Length)])}, confirmation {(eqIntuition is null ? "heuristique" : "intuition")}{(eqWide ? ", recherche systématique (decks bien reliés)" : "")} · " +
                       $"{(eqCards > 0 ? eqCards : kb.Cards.Count)} cartes par tour · marge {100 * eqMargin:0.0} points · {eqIterations} tours au plus · graine {seed}");
     using var eqStop = new CancellationTokenSource();
     Console.CancelKeyPress += (_, e) => { e.Cancel = true; eqStop.Cancel(); Console.WriteLine("Arrêt demandé : l'état est enregistré, relancer la même commande pour continuer."); };
@@ -825,6 +1088,32 @@ if (oracleDuels is not null)
     Console.WriteLine($"{ores.Played} duels joués ({ores.AlreadyDone} déjà présents), {ores.Errors} erreur(s), {ores.Elapsed:hh\\:mm\\:ss}" +
                       (ores.Cancelled ? " : arrêté, relancer la même commande pour continuer." : "."));
     return ores.Errors == 0 ? 0 : 1;
+}
+
+if (sheetLearn is not null)
+{
+    // 04/12/2026 : oracle « fiches » appris sur les duels d'une ou plusieurs versions (chaque fichier lu avec ses données).
+    var sets = new List<SpamDrafter.Engines.Oracle.SheetOracle.VersionDuels>();
+    var parts = sheetLearn.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    for (var f = 0; f < parts.Length; f++)
+    {
+        var cut = parts[f].IndexOf('=');
+        var vkb = cut < 0 ? kb : SimKnowledge.Load(parts[f][..cut]);
+        var file = cut < 0 ? parts[f] : parts[f][(cut + 1)..];
+        var duels = SpamDrafter.Engines.Oracle.DeckOracle.ReadJournalDuels(file, f * 10_000_000);
+        sets.Add(new(vkb, duels));
+        Console.WriteLine($"  {duels.Count} duels de SPAM {vkb.GameVersion} ({file})");
+    }
+    var hiddenS = oracleHidden.Split('x').Select(int.Parse).ToArray();
+    var sset = new TrainerSettings { Epochs = passes, Seed = seed, Hidden = hiddenS, WeightDecay = oracleDecay,
+        Origin = $"oracle fiches, {sets.Sum(s => s.Duels.Count)} duels (SPAM {string.Join(", ", sets.Select(s => s.Kb.GameVersion))})" };
+    Console.WriteLine($"Apprentissage de l'oracle « fiches » : {SpamDrafter.Engines.Oracle.SheetOracle.DeckSize} chiffres par deck, couches {oracleHidden}, frein {oracleDecay}, {passes} passage(s), graine {seed}.");
+    var (sheetOracle, sres) = SpamDrafter.Engines.Oracle.SheetOracle.Train(kb, sets, sset, new SyncProgress<EpochReport>(r =>
+        Console.WriteLine($"  passage {r.Epoch} : erreur d'apprentissage {r.TrainLoss:0.0000} · erreur de contrôle {r.ValidationLoss:0.0000} · vainqueurs devinés (contrôle) {100 * r.ValidationAccuracy:0.0} %")));
+    var sOut = learnOutput ?? "fiches.bin";
+    sheetOracle.Save(sOut);
+    Console.WriteLine($"Meilleur passage : {sres.BestEpoch} · {sres.TrainCount} exemples appris, {sres.ValidationCount} de contrôle · oracle enregistré : {sOut}");
+    return 0;
 }
 
 if (oracleLearn is not null)
@@ -1859,7 +2148,7 @@ static void PrintHelp()
           spamdrafter-duel --duels-oracle <fichier.csv> [--duels N] [--seed N] [--threads N] [--joueur nom] [--reprendre] [--decks-bons propositions.json]
           spamdrafter-duel --apprendre-oracle <fichier.csv[;autre.csv…]> [--passages N] [--couches 128x64] [--frein 0.05] [--oracle-depart oracle.bin] [--sortie oracle.bin] [--seed N]
           spamdrafter-duel --collecter-politique <fichier> [--duels N] [--joueur recherche] [--seed N] [--threads N]
-          spamdrafter-duel --apprendre-politique <fichier[;autre…]> [--passages N] [--couches 128x64] [--frein x] [--pas 0.001] [--cible choix] [--force 100] [--depart <politique.bin>] [--sortie politique.bin]
+          spamdrafter-duel --apprendre-politique <fichier[;autre…]> [--passages N] [--couches 128x64] [--frein x] [--pas 0.001] [--cible choix] [--force 100] [--depart <politique.bin>] [--sortie politique.bin] [--ordre-libre]
           spamdrafter-duel --caler-note <journal> [--duels N]   (échelle de la note à la main, recherche guidée)
                          joueur guidé : « guide:<politique.bin>;sims=48;topk=6;prof=0;tours=1;conf=0.01;suite=politique »
           spamdrafter-duel --classement <dossier> [--joueurs a,b,c] [--duels-par-paire 400] [--seed N] [--banc [--paires-classement 1-3,2-3] [--reference <joueur>]]

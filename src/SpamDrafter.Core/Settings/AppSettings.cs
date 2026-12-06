@@ -77,6 +77,8 @@ public sealed class AppSettings
     public Dictionary<string, string> CardSkins { get; set; } = new();
     /// <summary>Filtres des listes de cartes, par nom de liste (« library », « builder », « drafter », « generator »).</summary>
     public Dictionary<string, BrowserSettings> Browsers { get; set; } = new();
+    /// <summary>Ingrédients écartés du Générateur (identifiants des cartes que le Cuisinier ne doit pas utiliser), gardés entre les sessions.</summary>
+    public List<string> CookExcluded { get; set; } = new();
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 

@@ -107,13 +107,8 @@ public sealed record HistoryItem(HistoryEntry Entry, string Title, string Subtit
 {
     public double Best => Entry.Proposals is { Count: > 0 } p ? p.Max(x => x.Score) : 0;
     public string BestText => Entry.Proposals is { Count: > 0 } p
-        ? $"Meilleure note : {DeckNote.From(p.Max(x => x.Score), p.OrderByDescending(x => x.Score).First().Margin95).Text} · {p.Count} proposition(s)" : "";
+        ? $"{p.Count} proposition(s)" : "";   // la note sur 100 ne s'affiche que dans l'onglet Tester (demande du 04/12/2026)
 }
-
-/// <summary>Une position d'un sélecteur de mode du Cuisinier (nom affiché et phrase d'explication).</summary>
-public sealed record FocusMode(CookFocus Value, string Name, string Description);
-/// <summary>Une position du sélecteur « gagner » ↔ « exploiter la carte ».</summary>
-public sealed record ExploitMode(double Value, string Name, string Description);
 
 /// <summary>
 /// Onglet Génération de deck (phase 8, lot D) : choisir 1 à 4 cartes, lancer le Grand Cuisinier, lire les propositions,
@@ -162,22 +157,13 @@ public sealed class GeneratorViewModel : ViewModelBase
         OpenHistoryCommand = new RelayCommand(p => { if (p is HistoryItem h) OpenHistory(h.Entry); }, _ => !IsBusy);
         RemoveHistoryCommand = new RelayCommand(p => { if (p is HistoryItem h) _history?.Remove(h.Entry.Id); });
         ClearHistoryCommand = new RelayCommand(_ => _history?.ClearKind(HistoryKind.Generation), _ => HistoryItems.Count > 0);
-        FocusOptions =
-        [
-            new(CookFocus.All, "Meilleur plat", "Le Chef fera de son mieux pour vous proposer son meilleur plat."),
-            new(CookFocus.Precision, "Plat assaisonné", "Le Chef ajustera autour du déficit en précision des ingrédients sélectionnés."),
-            new(CookFocus.Crit, "Plat sucré", "Le Chef préparera un plat autour du critique pour libérer votre dopamine."),
-            new(CookFocus.Other, "Plat neutre", "Le Chef ne vous juge pas si vous préférez vos pâtes natures."),
-        ];
-        _selectedFocus = FocusOptions[0];
-        ExploitOptions =
-        [
-            new(0.0, "Gagner", "Le Chef cherche le deck qui gagne le plus."),
-            new(0.5, "Équilibré", "Le Chef équilibre la victoire et ce qu'apportent vos ingrédients."),
-            new(1.0, "Exploiter la carte", "Le Chef exige que tout ce qu'apportent vos ingrédients serve, même si le deck gagne un peu moins."),
-        ];
-        _selectedExploit = ExploitOptions[1];
-        HistorySortOptions = ["Ordre de cuisine", "Note"];
+        InitExclusion();
+        // Orientation élémentaire (06/12/2026, demande de l'utilisateur) : les 6 éléments (pas l'éther), tous désélectionnés au départ.
+        ElementChoices = kb.Elements.Where(e => e.Id != "divine")
+            .Select(e => new ElementPick(e.Id, kb.ElementName(e.Id), Icons.Load(kb, e.Icon, 32), ElementsChanged)).ToList();
+        SelectAllElementsCommand = new RelayCommand(_ => { if (!IsBusy) SetAllElements(true); });
+        ClearElementsCommand = new RelayCommand(_ => { if (!IsBusy) SetAllElements(false); });
+        HistorySortOptions = ["Ordre de cuisine", "Force"];
         _historySort = HistorySortOptions[0];
         if (_history is not null) { _history.Changed += (_, _) => RefreshHistory(); RefreshHistory(); }
     }
@@ -209,10 +195,12 @@ public sealed class GeneratorViewModel : ViewModelBase
     /// <summary>Le mode des propositions affichées.</summary>
     public string ResultMode => OwnedOnly ? "Avec tes cartes et talents possédés" : "Avec toutes les cartes et tous les talents";
 
-    // ----- Résultat (02/12/2026) : seulement la cuisine des ingrédients sélectionnés, avec les réglages en cours (plat,
-    // exploitation, mode de collection). Les autres cuisines sont dans l'onglet Historique.
-    private string CurrentScope() => (_collection?.Scope ?? "") + "|orientation:" + Focus + "|exploit:" +
-        Exploit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    // ----- Résultat (02/12/2026) : seulement la cuisine des ingrédients sélectionnés, avec le mode de collection en cours. Les
+    // autres cuisines sont dans l'onglet Historique. « cuisinier:liens » (04/12/2026) : les cuisines faites avant le Cuisinier
+    // sans oracle ne sont pas reprises comme si elles venaient de lui.
+    private string CurrentScope() => (_collection?.Scope ?? "") + (_cookType == 0 ? "|cuisinier:liens3" : "|cuisinier:oracle")
+        + (Excluded.Count == 0 ? "" : "|ecartees:" + string.Join(",", Excluded.Select(c => c.Card.Id).Order(StringComparer.Ordinal)))
+        + (ChosenElements.Count == 0 ? "" : "|elements:" + string.Join(",", ChosenElements.Order(StringComparer.Ordinal)));
     private List<DuelSlot> CurrentSlots() => Fixed.Select(f => new DuelSlot(f.Card.Card.Id, f.Talent.Id)).ToList();
 
     private void ShowCurrentResult()
@@ -262,44 +250,19 @@ public sealed class GeneratorViewModel : ViewModelBase
 
     /// <summary>Explication courte, pour quelqu'un qui découvre l'onglet.</summary>
     public string HowItWorks =>
-        "• Tu choisis 1 à 4 cartes que tu veux jouer. Le Grand Cuisinier cherche les meilleures cartes et talents pour les compléter : " +
-        "il assemble des milliers de decks et les fait jouer les uns contre les autres dans un simulateur de duels, puis garde les meilleurs." +
+        "• Tu choisis 1 à 4 cartes que tu veux jouer. Le Grand Cuisinier cherche les meilleures cartes et talents pour les compléter." +
         Environment.NewLine +
-        "• La note va de 0 à 100. Elle vient du pourcentage de duels simulés que le deck gagne contre " +
-        (_coordinator.Opponents == OpponentSource.Synthetic ? $"{_coordinator.Synthetic.Meta.Count} decks forts livrés avec l'application (la « méta »)" : "des decks tirés au hasard") +
-        " : 0 = il ne gagne presque jamais, 100 = il gagne la moitié de ses duels ou plus, donc il est au niveau d'un deck de la méta. " +
-        "Intankable : 0. Faible : 1 à 34. Passable : 35 à 54. Bon : 55 à 74. Excellent : 75 à 99. Parfait : 100. La proposition et la fiche d'un même deck donnent toujours la même note." +
+        "• Il note toutes les combinaisons de cartes d'après leurs liens avec la carte imposée et entre elles, " +
+        "et propose les decks qui l'exploitent le mieux : des idées de decks où ta carte a la meilleure synergie, pas forcément les plus forts." +
         Environment.NewLine +
-        "• Ce sont des parties simulées par une intelligence artificielle, pas de vraies parties : {{prends les propositions comme des idées à essayer}}. " +
+        "• Orientation élémentaire : choisis des éléments pour que les cartes ajoutées les exploitent (aucun choisi = cuisine par défaut)." +
+        Environment.NewLine +
+        "• {{Prends les propositions comme des idées à essayer}}. " +
         "Une même demande donne toujours le même résultat, et elle est gardée en mémoire : la relancer est instantané.";
 
     public string FixedText => $"{Fixed.Count} / {Deck.MaxCards} ingrédient{(Fixed.Count > 1 ? "s" : "")} imposé{(Fixed.Count > 1 ? "s" : "")}";
     public EffortOption SelectedEffort { get => _effort; set => Set(ref _effort, value); }
 
-    /// <summary>Sélecteur du plat (orientation du Cuisinier, 02/12/2026).</summary>
-    public IReadOnlyList<FocusMode> FocusOptions { get; }
-    private FocusMode _selectedFocus;
-    public FocusMode SelectedFocus
-    {
-        get => _selectedFocus;
-        set { if (value is not null && Set(ref _selectedFocus, value)) { Raise(nameof(FocusText)); ShowCurrentResult(); } }
-    }
-    public CookFocus Focus => _selectedFocus.Value;
-    public string FocusText => _selectedFocus.Description;
-
-    /// <summary>Sélecteur « gagner » ↔ « exploiter la carte » (3 crans) : vers la droite, tous les dons des cartes imposées doivent servir.</summary>
-    public IReadOnlyList<ExploitMode> ExploitOptions { get; }
-    private ExploitMode _selectedExploit;
-    public ExploitMode SelectedExploit
-    {
-        get => _selectedExploit;
-        set { if (value is not null && Set(ref _selectedExploit, value)) { Raise(nameof(ExploitText)); ShowCurrentResult(); } }
-    }
-    public double Exploit => _selectedExploit.Value;
-    public string ExploitText => _selectedExploit.Description;
-
-    private string FocusLabel(CookFocus f) =>
-        " · " + FocusOptions.First(o => o.Value == f).Name.ToLowerInvariant() + " · " + _selectedExploit.Name.ToLowerInvariant();
     public string Status { get => _status; private set => Set(ref _status, value); }
     /// <summary>Le seul message affiché dans la colonne « Générateur » : un refus, une annulation ou une erreur (le reste est silencieux).</summary>
     public string Problem { get => _problem; private set { if (Set(ref _problem, value)) Raise(nameof(HasProblem)); } }
@@ -349,14 +312,118 @@ public sealed class GeneratorViewModel : ViewModelBase
         {
             if (!Set(ref _busy, value)) return;
             if (value) { Tip = Tips.Any(); Raise(nameof(Tip)); StartDots(); } else StopDots();
-            foreach (var c in new[] { AddCommand, GenerateCommand, CancelCommand, TestCommand, OpenHistoryCommand })
+            foreach (var c in new[] { AddCommand, GenerateCommand, CancelCommand, TestCommand, OpenHistoryCommand, ToggleExcludeModeCommand })
                 c.RaiseCanExecuteChanged();
         }
     }
+
+    // ----- Type de Cuisinier (04/12/2026, demande de l'utilisateur) : 0 = « Type 1 », sans l'oracle (tri par les liens entre
+    // les cartes) ; 1 = « Type 2 », avec l'oracle (tri par la force estimée). Les deux finissent par la même course de duels.
+    private int _cookType;
+    public int CookType
+    {
+        get => _cookType;
+        // Type 2 désactivé pour le moment (06/12/2026, demande de l'utilisateur) : le Type 1 est la cuisine principale.
+        set { if (value is 0 && !IsBusy && Set(ref _cookType, value)) { Raise(nameof(CookTypeText)); ShowCurrentResult(); } }
+    }
+    public string CookTypeText => _cookType == 0
+        ? "Synergie : le Cuisinier cherche les decks qui exploitent le mieux la carte imposée (liens entre les cartes, sans duels). Des idées de decks où elle a la meilleure synergie, pas forcément les plus forts."
+        : "Force : le Cuisinier trie les decks par leur force estimée, garde ceux dont les cartes sont bien reliées, puis les fait s'affronter contre la méta.";
+
+    // ----- Ingrédients écartés (04/12/2026, refonte du Cuisinier, étape 5 ; gardés entre les sessions depuis le 06/12/2026) :
+    // le Cuisinier ne les prend pas dans ses decks. Avant le 06/12, pendant
+    // la session seulement (non retenues à la fermeture) ; les talents ne s'écartent pas.
+    /// <summary>Cartes que le Cuisinier ne doit pas utiliser.</summary>
+    public ObservableCollection<CardItem> Excluded { get; } = [];
+    public bool HasExcluded => Excluded.Count > 0;
+    public string ExcludedText => Excluded.Count == 0 ? "" : $"{Excluded.Count} ingrédient{(Excluded.Count > 1 ? "s" : "")} écarté{(Excluded.Count > 1 ? "s" : "")}";
+    private bool _excludeMode;
+    /// <summary>Vrai : un clic sur une carte de la liste l'écarte (ou la remet) au lieu de l'imposer.</summary>
+    public bool ExcludeMode
+    {
+        get => _excludeMode;
+        set { if (Set(ref _excludeMode, value)) Raise(nameof(ExcludeModeText)); }
+    }
+    public string ExcludeModeText => _excludeMode
+        ? "Clique sur les cartes que le Cuisinier ne doit pas utiliser (un 2ᵉ clic la remet ; elles restent écartées d'une session à l'autre). Reclique sur le bouton pour finir."
+        : "";
+    public RelayCommand ToggleExcludeModeCommand { get; private set; } = null!;
+    public RelayCommand ReinstateCommand { get; private set; } = null!;
+    public RelayCommand ClearExcludedCommand { get; private set; } = null!;
+
+    private void InitExclusion()
+    {
+        ToggleExcludeModeCommand = new RelayCommand(_ => ExcludeMode = !ExcludeMode, _ => !IsBusy);
+        ReinstateCommand = new RelayCommand(p => { if (p is CardItem c && !IsBusy) { Excluded.Remove(c); } });
+        ClearExcludedCommand = new RelayCommand(_ => { if (!IsBusy) Excluded.Clear(); });
+        Excluded.CollectionChanged += (_, _) =>
+        {
+            Raise(nameof(HasExcluded)); Raise(nameof(ExcludedText)); ShowCurrentResult();
+            if (!_restoring) ExcludedChanged?.Invoke(Excluded.Select(c => c.Card.Id).ToList());
+        };
+    }
+
+    /// <summary>Les ingrédients écartés ont changé (06/12/2026 : gardés entre les sessions, dans les réglages).</summary>
+    public event Action<IReadOnlyList<string>>? ExcludedChanged;
+    private bool _restoring;
+    /// <summary>Remet les ingrédients écartés gardés de la dernière session (cartes inconnues ignorées).</summary>
+    public void RestoreExcluded(IEnumerable<string> ids)
+    {
+        _restoring = true;
+        try { foreach (var id in ids) if (_byId.TryGetValue(id, out var c) && !Excluded.Contains(c)) Excluded.Add(c); }
+        finally { _restoring = false; }
+    }
+
+    private void ToggleExcluded(CardItem item)
+    {
+        if (Excluded.Contains(item)) { Excluded.Remove(item); return; }
+        if (Fixed.Any(f => f.Card.Card.Id == item.Card.Id)) { Warn("Cette carte est imposée : retire-la des ingrédients pour l'écarter."); return; }
+        Problem = "";
+        Excluded.Add(item);
+    }
+
+    // ----- Orientation élémentaire (06/12/2026, demande de l'utilisateur) : les cartes qui complètent le deck exploitent les
+    // éléments choisis (utilisés ou générés par la carte), chacune au moins un et toutes ensemble tous ; les cartes imposées ne
+    // comptent pas. Aucun choisi : cuisine par défaut. Le tri se fait dans le Cuisinier (WideCookSettings.Elements).
+    /// <summary>Les 6 éléments à choisir (sans l'éther).</summary>
+    public IReadOnlyList<ElementPick> ElementChoices { get; }
+    private IReadOnlyList<string> ChosenElements => ElementChoices.Where(c => c.IsChecked).Select(c => c.Id).ToList();
+    public string ElementsText => ChosenElements.Count == 0
+        ? "Aucun élément choisi : cuisine par défaut."
+        : "Les cartes qui complètent le deck exploiteront (utilisent ou génèrent) : "
+          + string.Join(", ", ElementChoices.Where(c => c.IsChecked).Select(c => c.Label))
+          + ". Les cartes qui apportent des bonus sans rapport avec les éléments (critique, précision, protection…) restent permises ; le reste de la cuisine ne change pas.";
+    public RelayCommand SelectAllElementsCommand { get; }
+    public RelayCommand ClearElementsCommand { get; }
+    private void ElementsChanged()
+    {
+        Raise(nameof(ElementsText));
+        ShowCurrentResult();
+    }
+    private void SetAllElements(bool on)
+    {
+        foreach (var c in ElementChoices) c.SetSilently(on);
+        ElementsChanged();
+    }
+
+    /// <summary>Cartes permises au Cuisinier : la collection (ou toutes les cartes, tous talents), moins les cartes écartées
+    /// (les cartes imposées restent toujours permises). Null : aucune limite.</summary>
+    private IReadOnlyDictionary<string, int>? AllowedCards(IReadOnlyDictionary<string, int>? owned)
+    {
+        if (Excluded.Count == 0) return owned;
+        var map = owned is not null ? new Dictionary<string, int>(owned)
+            : _byId.Keys.ToDictionary(id => id, _ => 99);   // toutes les cartes, tous leurs talents
+        var imposed = Fixed.Select(f => f.Card.Card.Id).ToHashSet();
+        foreach (var c in Excluded) if (!imposed.Contains(c.Card.Id)) map.Remove(c.Card.Id);
+        return map;
+    }
+
     private void AddSelected()
     {
         var item = Browser.Selected;
         if (item is null) { Warn("Choisis d'abord une carte dans la liste."); return; }
+        if (ExcludeMode) { ToggleExcluded(item); return; }
+        if (Excluded.Contains(item)) Excluded.Remove(item);   // imposer une carte écartée la remet
         if (Fixed.Count >= Deck.MaxCards) { Warn($"La sélection contient déjà {Deck.MaxCards} cartes."); return; }
         if (Fixed.Any(f => f.Card.Card.Id == item.Card.Id)) { Warn("Cette carte est déjà choisie."); return; }
         Problem = "";
@@ -386,8 +453,13 @@ public sealed class GeneratorViewModel : ViewModelBase
             Warn($"Il faut au moins {Deck.MaxCards} cartes possédées pour cuisiner un deck (tu en as {owned.Count}). Importe tes cartes (« Importer ») ou passe sur « Toutes les cartes et talents ».");
             return;
         }
-        var focus = Focus;
-        var exploit = Exploit;
+        owned = AllowedCards(owned);
+        if (owned is not null && owned.Count < Deck.MaxCards)
+        {
+            Warn($"Trop d'ingrédients écartés : il en faut au moins {Deck.MaxCards} permises pour cuisiner un deck.");
+            return;
+        }
+        ExcludeMode = false;
         var scope = CurrentScope();
         var selection = Fixed.Select(f => new FixedCard(f.Card.Card.Id, f.Talent.Id)).ToList();
         var asSlots = selection.Select(f => new DuelSlot(f.CardId, f.TalentId)).ToList();
@@ -401,23 +473,27 @@ public sealed class GeneratorViewModel : ViewModelBase
             return;
         }
         var effort = SelectedEffort.Value;
+        var withOracle = _cookType == 1;
+        var elements = ChosenElements;
         await Run("Cuisine", async (cancel, progress) =>
         {
-            var decks = await _coordinator.GenerateAsync(selection, effort, Seed(), cancel, progress, owned, focus, exploit);
+            _coordinator.CookWithOracle = withOracle;
+            _coordinator.CookElements = elements.Count > 0 ? elements : null;
+            var decks = await _coordinator.GenerateAsync(selection, effort, Seed(), cancel, progress, owned);
             ShowProposals(decks, asSlots, newBatch: true);
             if (decks.Count > 0 && decks[0].Precomputed && !decks[0].Measured)
             {
                 // Propositions pré-calculées par le Studio : elles s'affichent tout de suite, puis leur note est mesurée comme
                 // celle de la fiche (D-074) en quelques secondes, et gardée en mémoire pour la prochaine fois.
-                Status = $"{decks.Count} proposition(s) calculée(s) à l'avance par le Studio. Mesure de la note…";
-                Step = "Mesure de la note…";
+                Status = $"{decks.Count} proposition(s) calculée(s) à l'avance par le Studio. Classement des propositions…";
+                Step = "Classement des propositions…";
                 decks = await _coordinator.MeasureNotesAsync(decks, Seed(), cancel, progress);
                 ShowProposals(decks, asSlots, newBatch: false);   // même lot : les notes mesurées remplacent les provisoires
             }
             if (decks.Count == 0) Problem = "Aucune proposition.";
             Status = decks.Count == 0 ? "Aucune proposition."
                 : $"{decks.Count} proposition(s){(decks[0].Precomputed ? ", calculées à l'avance par le Studio" : "")}. " + NoteExplanation();
-            if (decks.Count > 0) _history?.AddGeneration(asSlots, effort, GenerationLabel(asSlots, effort) + FocusLabel(focus), decks, scope);
+            if (decks.Count > 0) _history?.AddGeneration(asSlots, effort, GenerationLabel(asSlots, effort) + (withOracle ? " · type 2" : " · type 1"), decks, scope);
         });
     }
 
@@ -439,8 +515,9 @@ public sealed class GeneratorViewModel : ViewModelBase
 
     private void RemoveProposal(ProposalViewModel p) => Proposals.Remove(p);
 
-    private string NoteExplanation() =>
-        DeckNote.Explanation(_coordinator.Synthetic.Meta.Count, _coordinator.Opponents == OpponentSource.Synthetic);
+    private string NoteExplanation() => _cookType == 0
+        ? "Classées de la meilleure synergie avec ta carte à la moins bonne (sans duels)."
+        : DeckNote.Explanation(_coordinator.Synthetic.Meta.Count, _coordinator.Opponents == OpponentSource.Synthetic);
 
     private string GenerationLabel(IReadOnlyList<DuelSlot> slots, Effort effort) =>
         string.Join(" + ", slots.Select(s => _byId.TryGetValue(s.CardId, out var c) ? c.Name : s.CardId)) + " · " + EffortName(effort);
@@ -464,7 +541,7 @@ public sealed class GeneratorViewModel : ViewModelBase
             .Select(e => new HistoryItem(e, e.Label, "Cuisine · " + HistoryText.When(e.CreatedUtc)
                 + (e.Key.Contains("|own:", StringComparison.Ordinal) && !e.Key.Contains("|own:|", StringComparison.Ordinal) && !e.Key.EndsWith("|own:", StringComparison.Ordinal)
                     ? " · cartes possédées" : " · toutes les cartes")));
-        if (_historySort == "Note") items = items.OrderByDescending(i => i.Best);
+        if (_historySort == "Force") items = items.OrderByDescending(i => i.Best);
         foreach (var i in items) HistoryItems.Add(i);
         Raise(nameof(HasHistory)); Raise(nameof(HistoryTitle));
         ClearHistoryCommand.RaiseCanExecuteChanged();
@@ -484,15 +561,6 @@ public sealed class GeneratorViewModel : ViewModelBase
                     Fixed.Add(f);
                 }
             if (Enum.TryParse<Effort>(e.Effort, out var effort)) SelectedEffort = EffortOptions.First(o => o.Value == effort);
-            // Le plat et l'exploitation de cette cuisine (écrits dans sa clé).
-            var m = System.Text.RegularExpressions.Regex.Match(e.Key, @"orientation:(\w+)\|exploit:([\d.]+)");
-            if (m.Success)
-            {
-                if (Enum.TryParse<CookFocus>(m.Groups[1].Value, out var f)) _selectedFocus = FocusOptions.First(o => o.Value == f);
-                if (double.TryParse(m.Groups[2].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x))
-                    _selectedExploit = ExploitOptions.OrderBy(o => Math.Abs(o.Value - x)).First();
-                Raise(nameof(SelectedFocus)); Raise(nameof(FocusText)); Raise(nameof(SelectedExploit)); Raise(nameof(ExploitText));
-            }
             Refresh();
             ShowProposals(props, e.Slots);
             SelectedResultTab = 0;
@@ -575,5 +643,30 @@ public sealed class GeneratorViewModel : ViewModelBase
             }
             vm._post(() => { if (vm.IsBusy) { vm.Progress = 100 * value.Fraction; vm.Step = value.Step; } });
         }
+    }
+}
+
+/// <summary>Un élément de l'orientation élémentaire du Générateur : un clic le choisit ou le retire (logo en couleur s'il est choisi).</summary>
+public sealed class ElementPick : ViewModelBase
+{
+    private bool _checked;
+    private readonly Action _changed;
+    public ElementPick(string id, string label, Avalonia.Media.Imaging.Bitmap? icon, Action changed)
+    {
+        Id = id; Label = label; Icon = icon; IconGray = Icons.Gray(icon); _changed = changed;
+        ToggleCommand = new RelayCommand(_ => { SetSilently(!_checked); _changed(); });
+    }
+    public string Id { get; }
+    public string Label { get; }
+    public Avalonia.Media.Imaging.Bitmap? Icon { get; }
+    public Avalonia.Media.Imaging.Bitmap? IconGray { get; }
+    public bool IsChecked => _checked;
+    public Avalonia.Media.Imaging.Bitmap? ShownIcon => _checked || IconGray is null ? Icon : IconGray;
+    public string Tip => Label + (_checked ? " (choisi)" : "");
+    public System.Windows.Input.ICommand ToggleCommand { get; }
+    internal void SetSilently(bool value)
+    {
+        _checked = value;
+        Raise(nameof(IsChecked)); Raise(nameof(ShownIcon)); Raise(nameof(Tip));
     }
 }

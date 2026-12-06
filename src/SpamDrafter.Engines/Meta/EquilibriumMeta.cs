@@ -66,6 +66,16 @@ public sealed record EquilibriumSettings
     /// <summary>Étape 6 B (D-118) : une meilleure réponse n'est essayée que si sa cohérence par le plan de victoire
     /// (<see cref="Cooking.IdeaCook.JudgedCoherence"/>, chance d'être jugé cohérent) atteint ce seuil ; 0 = toutes.</summary>
     public double MinCoherence { get; init; }
+    /// <summary>
+    /// Refonte du Cuisinier (D-120, 04/12/2026) : si ces réglages et <see cref="Oracle"/> sont donnés, les meilleures réponses
+    /// sont cherchées par la recherche systématique de l'application (<see cref="WideCook"/> : toutes les combinaisons, decks
+    /// toujours bien reliés à la carte imposée, course de duels) au lieu de l'ancien Cuisinier.
+    /// </summary>
+    public WideCookSettings? Wide { get; init; }
+    public Oracle.DeckOracle? Oracle { get; init; }
+    /// <summary>Copies de la méta pondérée données à la recherche systématique (moins que <see cref="WeightedSlots"/> : la course
+    /// joue chaque copie).</summary>
+    public int WideSlots { get; init; } = 12;
 }
 
 /// <summary>Un deck du groupe : ses cartes et d'où il vient (méta d'avant, proposition, meilleure réponse du tour n).</summary>
@@ -175,10 +185,26 @@ public static class EquilibriumMeta
             var allCards = cards.Count == ids.Count;
             var known = decks.Select(GrandCuisinier.Key).ToHashSet();
             var candidates = new List<(IReadOnlyList<DuelSlot> Deck, string Card)>();
+            var wide = s.Wide is not null && s.Oracle is not null;
+            var wideMeta = wide ? Weighted(support.Select(i => (decks[i], shares[i])).ToList(), s.WideSlots) : [];
             for (var k = 0; k < cards.Count; k++)
             {
                 cancel.ThrowIfCancellationRequested();
-                var res = GrandCuisinier.Cook(kb, [new FixedCard(cards[k])], s.Cook with { Seed = Mix(s.Seed, (ulong)state.Iteration, (ulong)k), Meta = weighted, Proposals = 1 }, cancel);
+                var cardSeed = Mix(s.Seed, (ulong)state.Iteration, (ulong)k);
+                CookResult res;
+                try
+                {
+                    res = wide
+                        ? WideCook.Cook(kb, [new FixedCard(cards[k])], s.Oracle!, wideMeta, s.Wide! with { Seed = cardSeed, Proposals = 1 }, cancel)
+                        : GrandCuisinier.Cook(kb, [new FixedCard(cards[k])], s.Cook with { Seed = cardSeed, Meta = weighted, Proposals = 1 }, cancel);
+                }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    // Une carte qui fait échouer le Cuisinier ne doit pas arrêter un calcul de plusieurs heures.
+                    log?.Invoke($"   carte {cards[k]} sautée : {e.Message}");
+                    errors++;
+                    continue;
+                }
                 duels += res.Duels;
                 if (res.Proposals.Count > 0 && (s.MinCoherence <= 0 || Cooking.IdeaCook.JudgedCoherence(kb, res.Proposals[0].Deck) >= s.MinCoherence)
                     && known.Add(GrandCuisinier.Key(res.Proposals[0].Deck))) candidates.Add((res.Proposals[0].Deck, cards[k]));

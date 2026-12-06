@@ -48,6 +48,11 @@ public sealed record PolicyTrainerSettings
     public Func<PolicyGame, bool>? IsValidation { get; init; }
     /// <summary>Phase R4 : notions de plus en entrée d'une nouvelle politique (nom inscrit dans <see cref="ActionNotions"/>) ; null = aucune.</summary>
     public string? Notions { get; init; }
+    /// <summary>
+    /// Refonte, étape 6 : codage « ordre libre » (cartes rangées par carte, voisines décrites). Depuis une politique d'origine,
+    /// le réseau est repris tel quel (case k → k-ième carte) et élargi des chiffres des voisines (poids nuls au départ).
+    /// </summary>
+    public bool OrderFree { get; init; }
 }
 
 /// <summary>Bilan d'un passage : erreur (entropie croisée), et sur les parties de contrôle, part des décisions où la
@@ -82,10 +87,11 @@ public static class PolicyTrainer
             (pos, act) = start0.EncodersFor(kb);      // les codages de la politique de départ (notions comprises)
             // Phase R4 : départ sans notions, notions demandées → même réseau, élargi (les nouvelles entrées partent à zéro).
             if (act.Notions is null && s.Notions is { } add) { act = new ActionEncoder(kb, pos, ActionNotions.Create(add, kb)); widen = true; }
+            if (s.OrderFree && !pos.OrderFree) { pos = new PositionEncoder(kb, true); act = new ActionEncoder(kb, pos, act.Notions); widen = true; }
         }
         else
         {
-            pos = new PositionEncoder(kb);
+            pos = new PositionEncoder(kb, s.OrderFree);
             act = new ActionEncoder(kb, pos, s.Notions is { } nn ? ActionNotions.Create(nn, kb) : null);
         }
         var rng = new Rng(s.Seed);

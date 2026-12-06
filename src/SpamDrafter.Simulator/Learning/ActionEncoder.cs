@@ -68,7 +68,11 @@ public sealed class ActionEncoder
     private readonly Dictionary<string, int> _toxIndex;
     private readonly ConcurrentDictionary<AbilityDef, AbilityProfile> _profiles = new(ReferenceEqualityComparer.Instance);
 
-    private readonly int _kind, _caster, _target, _ability, _tox, _toxCard, _toxReplaced, _shop, _notionStart;
+    private readonly int _kind, _caster, _target, _ability, _tox, _toxCard, _toxReplaced, _shop, _notionStart, _neighbors;
+    private readonly bool _free;
+    /// <summary>Ordre libre (refonte, étape 6) : chiffres sur les voisines, à la fin du coup.</summary>
+    private static readonly string[] NeighborNames =
+        ["voisines.lanceur", "voisines.cible", "voisines.ciblePv", "voisines.cibleVoisineDuLanceur", "voisines.eclaboussure"];
     private readonly IActionNotions? _notions;
 
     /// <summary>Notions de plus (phase R4) ; null = codage d'origine.</summary>
@@ -88,7 +92,9 @@ public sealed class ActionEncoder
     {
         _kb = kb;
         _notions = notions;
-        Elements = (position ?? new PositionEncoder(kb)).Elements;
+        position ??= new PositionEncoder(kb);
+        Elements = position.Elements;
+        _free = position.OrderFree;
         _elementIndex = Elements.Select((e, i) => (e, i)).ToDictionary(x => x.e, x => x.i, StringComparer.Ordinal);
         EffectClasses = kb.Abilities.Concat(kb.Talents).SelectMany(a => a.Actions)
             .Select(a => kb.Effect(a.Effect)?.Class).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
@@ -107,10 +113,12 @@ public sealed class ActionEncoder
         _shop = names.Count; names.AddRange(["boutique.prixRelance", "boutique.spamtonsApres"]);
         _notionStart = names.Count;
         if (notions is not null) names.AddRange(notions.Features.Select(f => "notion." + f));
+        _neighbors = names.Count;
+        if (_free) names.AddRange(NeighborNames);
         FeatureNames = names;
         Size = names.Count;
         var text = $"a{LayoutVersion}|{string.Join(',', Elements)}|{string.Join(',', EffectClasses)}|{string.Join(',', ToxTypes)}|{Size}"
-                   + (notions is null ? "" : $"|n:{notions.Name}:{string.Join(',', notions.Features)}");
+                   + (notions is null ? "" : $"|n:{notions.Name}:{string.Join(',', notions.Features)}") + (_free ? "|libre" : "");
         Signature = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16].ToLowerInvariant();
     }
 
@@ -202,7 +210,7 @@ public sealed class ActionEncoder
                 EncodeTox(action.Item!, x);
                 if (action.Card is { } card)
                 {
-                    if (card.Slot is >= 1 and <= Slots) x[_toxCard + card.Slot - 1] = 1;
+                    if (Place(duel, card) is >= 1 and <= Slots and var ps) x[_toxCard + ps - 1] = 1;
                     EncodeReplaced(card, action.Origin, x);
                 }
                 x[_shop + 1] = (p.Spamtons - action.Item!.Cost) / 50f;
@@ -220,7 +228,7 @@ public sealed class ActionEncoder
     private void EncodeCast(Duel duel, int me, CastOption cast, Span<float> x)
     {
         var caster = cast.Card;
-        if (caster.Slot is >= 1 and <= Slots) x[_caster + caster.Slot - 1] = 1;
+        if (Place(duel, caster) is >= 1 and <= Slots and var cs) x[_caster + cs - 1] = 1;
         x[_caster + Slots] = caster.HpMax > 0 ? Math.Clamp(caster.Hp / (float)caster.HpMax, 0, 1) : 0;
         x[_caster + Slots + 1] = ReadyCount(caster);
 
@@ -235,7 +243,8 @@ public sealed class ActionEncoder
         x[t + 2] = ally ? 0 : 1;
         x[t + 3] = ReferenceEquals(target, caster) ? 1 : 0;
         var hidden = !ally && target.IsSmokeHidden;
-        if (!hidden && target.Slot is >= 1 and <= Slots) x[t + 4 + target.Slot - 1] = 1;
+        if (!hidden && Place(duel, target) is >= 1 and <= Slots and var ts) x[t + 4 + ts - 1] = 1;
+        if (_free) WriteNeighbors(duel, caster, target, ally, hidden, x);
         var j = t + 4 + Slots;
         x[j++] = hidden ? 1 : 0;
         x[j++] = target.Hp / 1000f;
@@ -278,6 +287,32 @@ public sealed class ActionEncoder
         x[j++] = !ally && expected > 0 && expected >= target.Hp + shield ? 1 : 0;
         x[j++] = !ally && IsWeakest(duel, target) ? 1 : 0;
         x[j++] = ally && IsMostHurt(duel, target) ? 1 : 0;
+    }
+
+    /// <summary>Place d'une carte : sa case (codage d'origine) ou, en ordre libre, son rang parmi les cartes de son camp.</summary>
+    private int Place(Duel duel, CardState c) => _free ? PositionEncoder.RankOf(duel.Players[c.Owner], c) : c.Slot;
+
+    /// <summary>
+    /// Ordre libre : ce que la place change vraiment (🔒 voisines x ± 1 : éclaboussures AoE, effets aux voisines). Pour une
+    /// cible adverse enfumée, sa place est inconnue : ses voisines ne sont pas données.
+    /// </summary>
+    private void WriteNeighbors(Duel duel, CardState caster, CardState target, bool ally, bool hidden, Span<float> x)
+    {
+        static (int Count, int Hp) Around(PlayerState p, CardState c)
+        {
+            int n = 0, hp = 0;
+            foreach (var o in p.Board)
+                if (o.IsAlive && !ReferenceEquals(o, c) && Math.Abs(o.Slot - c.Slot) == 1) { n++; hp += o.Hp; }
+            return (n, hp);
+        }
+        var j = _neighbors;
+        x[j] = Around(duel.Players[caster.Owner], caster).Count / 2f;
+        if (hidden) return;
+        var (count, hp) = Around(duel.Players[target.Owner], target);
+        x[j + 1] = count / 2f;
+        x[j + 2] = hp / 1000f;
+        x[j + 3] = ally && Math.Abs(target.Slot - caster.Slot) == 1 ? 1 : 0;
+        x[j + 4] = caster.HasTox("Aoe") ? count / 2f : 0;
     }
 
     private int AbilitySize => 18 + Elements.Count + 1 + EffectClasses.Count;

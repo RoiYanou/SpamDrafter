@@ -48,6 +48,11 @@ public sealed class CardSheet
     public double HealPerTurn { get; set; }
     /// <summary>🔒 Éléments dont le niveau compte pour elle (dégâts et soins calculés avec l'élément, PV max, coûts).</summary>
     public HashSet<string> LevelsUsed { get; } = new();
+    /// <summary>🔒 Niveaux d'élément dépensés par tour (coûts des capacités, CostDataElement) : le « rythme » de la carte.</summary>
+    public Dictionary<string, double> LevelCost { get; } = new();
+    /// <summary>🔒 Plus gros coût d'un seul lancer, par élément : il faut l'avoir <b>avant</b> de lancer (les niveaux partent de 0,
+    /// le coût est vérifié avant et payé après la résolution).</summary>
+    public Dictionary<string, double> LevelCostPerCast { get; } = new();
     /// <summary>Poids de chaque niveau d'élément pour elle : dégâts et soins par tour qui en dépendent.</summary>
     public Dictionary<string, double> LevelWeight { get; } = new();
     /// <summary>Plus forte chance de critique de base (%) et plus fort multiplicateur critique de ses attaques.</summary>
@@ -99,6 +104,12 @@ public sealed class CardSheet
     public double ProducedLevels(string el) => Generates.GetValueOrDefault(el) + HeartLevels.GetValueOrDefault(el) + (el == Element ? BagLevels : 0);
     /// <summary>Provocation, bouclier : la carte attire ou encaisse les coups.</summary>
     public bool Taunts { get; set; }
+    /// <summary>Part des tours où sa Provocation est active (1 = toujours ; 🔒 durée comptée en demi-tours : 2 = un de ses tours).
+    /// Ex. 1 tour tous les 4 tours = 0,25 (remarque de l'utilisateur du 05/12/2026 : protection faible).</summary>
+    public double TauntUptime { get; set; }
+    /// <summary>Élément de la carte pour ses effets « dans son élément » ; une carte hors des 6 éléments (divine) change d'élément au
+    /// hasard : « * » (#247, remarque de l'utilisateur du 05/12/2026).</summary>
+    private string OwnElement => Element is "fire" or "water" or "earth" or "nature" or "light" or "shadow" ? Element : "*";
     public bool Shields { get; set; }
 
     // ---------------------------------------------------------------- ce qu'elle fait à l'adversaire
@@ -114,6 +125,8 @@ public sealed class CardSheet
     private double _innatePoison;
     /// <summary>Capacité en cours de lecture : elle vise tout le plateau (« All… »), donc toutes les alliées d'un coup.</summary>
     private bool _teamWide;
+    /// <summary>Capacité en cours de lecture : elle vise une alliée tirée au hasard (filtre « au hasard »), pas une alliée choisie.</summary>
+    private bool _randomAlly;
     private string _abilityId = "";
 
     /// <summary>
@@ -126,10 +139,15 @@ public sealed class CardSheet
         public double Accuracy { get; set; }
         public double Crit { get; set; }
         public double BaseDamage { get; set; }
+        /// <summary>La carte qui reçoit est tirée au hasard parmi les alliées (🔒 filtre « au hasard ») : le joueur ne la choisit pas.</summary>
+        public bool Random { get; set; }
+        /// <summary>Lancers par tour de la capacité (un bonus qui reste s'accumule à chaque lancer).</summary>
+        public double PerTurn { get; set; }
     }
     private readonly Dictionary<string, TargetedGift> _targeted = new();
     public IReadOnlyCollection<TargetedGift> TargetedGifts => _targeted.Values;
-    private TargetedGift Package() => _targeted.TryGetValue(_abilityId, out var g) ? g : _targeted[_abilityId] = new TargetedGift { Ability = _abilityId };
+    private TargetedGift Package() => _targeted.TryGetValue(_abilityId, out var g) ? g : _targeted[_abilityId] = new TargetedGift { Ability = _abilityId, Random = _randomAlly, PerTurn = _perTurn };
+    private double _perTurn;
     /// <summary>Dégâts de poison estimés par tour (🟡 cible de 800 PV, poison entretenu tant que la recharge ne dépasse pas 6 tours).</summary>
     public double PoisonPerTurn { get; set; }
 
@@ -151,6 +169,8 @@ public sealed class CardSheet
     public const double TypicalSpamtons = 50;
     /// <summary>Elle gagne des PV max en prenant ceux d'une cible.</summary>
     public bool SelfHpGain { get; set; }
+    /// <summary>🔒 Ses dégâts augmentent avec ses PV manquants (la moitié des PV max moins les PV) : des PV max en plus l'aident.</summary>
+    public bool DamageFromMissingHp { get; set; }
 
     // ---------------------------------------------------------------- étape 2 (P-034) : notions pour l'idée de victoire
     // Champs nouveaux, lus seulement par l'idée de victoire : les rôles et le plan R3 ne changent pas.
@@ -174,6 +194,18 @@ public sealed class CardSheet
     public bool SlowsWholeBoard { get; set; }
     /// <summary>Elle peut poser l'Immunité sur une alliée.</summary>
     public bool GivesImmunity { get; set; }
+    /// <summary>Temporalité (Tox) posée sur une alliée visée : elle accélère une carte à la fois.</summary>
+    public bool GivesTempoTox { get; set; }
+    /// <summary>Une de ses attaques coûte des niveaux d'élément (le rythme compte pour ses dégâts, pas seulement pour un soin).</summary>
+    public bool CostlyAttack { get; set; }
+    /// <summary>Temporalité posée sur toute l'équipe d'un coup (ex. une remise des recharges de toutes les alliées).</summary>
+    public bool TeamTempo { get; set; }
+    /// <summary>Effet lors d'un coup critique sur une capacité qui vise tout le plateau : il profite aussi à l'adversaire.</summary>
+    public bool CritEffectBothSides { get; set; }
+    /// <summary>Lancers par tour de ce qui produit chaque élément (1 = chaque tour) : régularité de la production.</summary>
+    public Dictionary<string, double> GenerationCasts { get; } = new();
+    /// <summary>Part de <see cref="Generates"/> donnée une seule fois au début de la partie (talent) : pas une source constante.</summary>
+    public Dictionary<string, double> GenerationAtStart { get; } = new();
     /// <summary>Sortes de Tox qu'elle pose sur une carte (alliée ou non) par une capacité.</summary>
     public HashSet<string> GivesTox { get; } = new();
     /// <summary>
@@ -195,6 +227,56 @@ public sealed class CardSheet
     /// <summary>Plus grand pourcentage de PV max auquel elle peut remonter une alliée (0 = jamais).</summary>
     public double LiftsAllyTo { get; set; }
 
+    // ---------------------------------------------------------------- lecture complète des Tox (04/12/2026, demande de l'utilisateur)
+    // Champs lus seulement par le Cuisinier (besoins et liens) : les champs plus haut, lus aussi par le Grand Joueur (plans,
+    // astuces), ne changent pas. Chaque Tox de la carte compte (Tox de départ et Tox qu'un talent lui pose au début de la
+    // partie) ; un Tox peut être retiré en cours de partie, la carte garde donc aussi ce qu'elle fait sans lui.
+    /// <summary>Ses Tox : de départ, et posés sur elle-même par un talent de début de partie (sorte → valeur totale).</summary>
+    public Dictionary<string, double> OwnTox { get; } = new();
+    /// <summary>Soins par tour qui peuvent aller à une alliée (pas les soins sur elle-même seule).</summary>
+    public double AllyHealPerTurn { get; set; }
+    /// <summary>Lancers par tour des capacités qui soignent une alliée (🔒 Temporalité : chaque soin raccourcit les recharges de la carte soignée).</summary>
+    public double AllyHealCastsPerTurn { get; set; }
+    /// <summary>Soins par tour sur elle-même seule.</summary>
+    public double SelfHealPerTurn { get; set; }
+    /// <summary>Résistance donnée aux alliées (pas à elle seule), Cœur de résistance compris (🟡 sur 5 tours).</summary>
+    public double TeamResistanceGiven { get; set; }
+    /// <summary>Résistance qu'elle se donne à elle seule (ex. Blindage, talent qui vise « Self »).</summary>
+    public double SelfResistanceGiven { get; set; }
+    /// <summary>Elle pose un bouclier sur une alliée (pas sur elle seule).</summary>
+    public bool AllyShields { get; set; }
+    /// <summary>🔒 Berserk : % de dégâts <b>et de soins</b> en plus pour toutes les cartes de son joueur (elle comprise).</summary>
+    public double TeamPowerBoost { get; set; }
+    /// <summary>🔒 Fumée : après chacun de ses coups, les cartes de son joueur changent de place et sont cachées.</summary>
+    public bool HidesTeam { get; set; }
+    /// <summary>🔒 Temporalité sur elle : ses soins raccourcissent les recharges des alliées soignées (ses coups, celles des adverses).</summary>
+    public bool HealsAccelerate { get; set; }
+    /// <summary>Poison, Gel, Silence ou Éternité sur elle : ses soins font du tort aux alliées soignées.</summary>
+    public bool HealsHarm { get; set; }
+    /// <summary>Ce qui la protège elle-même (bouclier, Ténacité, Phénix, Cœur vital, Soin primitif, Immunité, Camouflage, Renvoi,
+    /// Vol de vie, soins et résistance sur elle seule) : 0 = rien.</summary>
+    public double SelfCare { get; set; }
+    /// <summary>🔒 Contrecoup : elle subit une part des dégâts qu'elle inflige (besoin de protection en plus).</summary>
+    public double SelfRecoil { get; set; }
+    /// <summary>🔒 Multiplicateur : ses niveaux d'élément comptent × cette valeur (1 = sans).</summary>
+    public double LevelMultiplier { get; set; } = 1;
+    /// <summary>🔒 AoE : part de ses dégâts qui touche aussi les voisines de la cible.</summary>
+    public double SplashShare { get; set; }
+    /// <summary>Niveaux par tour dans tous les éléments en plus (🔒 Mimétisme, Cimetière ; 🟡 fréquence estimée).</summary>
+    public double ExtraLevelsAll { get; set; }
+    /// <summary>Spamtons par tour donnés en plus du revenu (effets, Pays des Spams).</summary>
+    public double ExtraSpamtons { get; set; }
+    /// <summary>Ses dégâts dépendent des Spamtons de son joueur (🔒 useCasterSpamton).</summary>
+    public bool SpamtonDamage { get; set; }
+    /// <summary>Accélération donnée aux alliées : recharges raccourcies, et soins avec Temporalité.</summary>
+    public double AllyTempo => GivesTempo + (HealsAccelerate && !HealsHarm ? AllyHealCastsPerTurn : 0);
+    /// <summary>Soins utiles aux alliées (soins qui font du tort exclus).</summary>
+    public double AllyHealUseful => HealsHarm ? 0 : AllyHealPerTurn;
+    private bool _selfAbility;
+    private double _abilityMiss;
+    private bool _startOfGame;
+    private bool _abilityHealsAlly;
+
     // ================================================================ calcul
 
     private static readonly ConcurrentDictionary<(SimKnowledge, string, string?), CardSheet> Cache = new();
@@ -207,7 +289,13 @@ public sealed class CardSheet
             var abilities = c.Abilities.Where(kb.HasAbility).Select(kb.Ability);
             var talents = k.Item3 is { } t && kb.Talent(t) is { } td ? [td] : Array.Empty<AbilityDef>();
             var innate = c.InnatePassives.Select(kb.Tox).OfType<ToxDef>();
-            return Build(kb, c.Id, k.Item3, c.Element, c.Hp, c.GoldIncome, abilities, talents, innate);
+            var sheet = Build(kb, c.Id, k.Item3, c.Element, c.Hp, c.GoldIncome, abilities, talents, innate);
+            // Talent qui change la carte en une carte au hasard au début de la partie (Imprudent) : ses capacités et Tox de
+            // départ ne seront jamais joués ; seul l'effet du talent compte (remarque de l'utilisateur du 05/12/2026).
+            if (talents.Length > 0 && !sheet.Innate.Any(t => t.StartsWith("Metamorph", StringComparison.Ordinal))
+                && sheet.OwnTox.Keys.Any(t => t.StartsWith("Metamorph", StringComparison.Ordinal)))
+                sheet = Build(kb, c.Id, k.Item3, c.Element, c.Hp, c.GoldIncome, [], talents, []);
+            return sheet;
         });
 
     /// <summary>Fiche d'une carte en jeu (capacités et Tox actuels : une carte peut en gagner ou en perdre).</summary>
@@ -248,16 +336,55 @@ public sealed class CardSheet
         }
         foreach (var tox in s.Innate)
         {
-            if (tox == "Protection") s.Taunts = true;
+            if (tox == "Protection") { s.Taunts = true; s.TauntUptime = 1; }
             if (tox == "Shield") s.Shields = true;
         }
         foreach (var t in innate.Where(t => t.StatusType == "CoeurElement"))
             s.HeartLevels[t.Element ?? element] = s.HeartLevels.GetValueOrDefault(t.Element ?? element) + t.Value;
         var bag = innate.Where(t => t.StatusType == "SacDeFrappe").Sum(t => t.Value) + (s.GivesTox.Contains("SacDeFrappe") ? 1 : 0);
         s.BagLevels = 0.5 * bag;
+        foreach (var t in innate) s.OwnTox[t.StatusType] = s.OwnTox.GetValueOrDefault(t.StatusType) + t.Value;
+        s.ReadOwnTox(income);
         s.ScoreRoles();
         return s;
     }
+
+    /// <summary>🟡 Tour moyen d'une partie (effets qui s'accumulent à chaque tour).</summary>
+    private const double MeanTurn = 5;
+
+    /// <summary>
+    /// Ce que ses Tox changent pour le Cuisinier (🔒 effets lus dans le code du duel, voir <see cref="ToxProfiles"/>) ; les
+    /// effets qui ne changent que sa force (Brut, Érosion, Reset, Revanche, Bomba, Mystère…) sont joués par le simulateur et
+    /// comptent dans les duels, pas dans les besoins.
+    /// </summary>
+    private void ReadOwnTox(int income)
+    {
+        double V(string t) => OwnTox.GetValueOrDefault(t);
+        bool Has(string t) => OwnTox.ContainsKey(t);
+        TeamPowerBoost += V("Berserk");
+        TeamResistanceGiven += V("CoeurResistance") * MeanTurn;
+        if (Has("Smoked") && Hits) HidesTeam = true;
+        if (Has("Temporality")) HealsAccelerate = true;
+        if (Has("Poisoned") || Has("Frozen") || Has("Silenced") || Has("Eternity")) HealsHarm = true;
+        // 🔒 Inversement : ses dégâts soignent la carte visée (une alliée) et ses soins blessent ; le Tox peut être retiré, la
+        // carte garde donc les deux rôles.
+        if (Has("Inversement") && Hits)
+        {
+            AllyHealPerTurn += DamagePerTurn;
+            AllyHealCastsPerTurn += HitsPerTurn / Math.Max(1, HitLines);
+        }
+        if (Has("Multiplicator")) LevelMultiplier = Math.Max(1, V("Multiplicator"));
+        if (Has("Aoe")) SplashShare = V("Aoe") / 100.0;
+        if (Has("ContreCoup")) SelfRecoil = V("ContreCoup") / 100.0;
+        if (Has("Mimetisme")) ExtraLevelsAll += 0.5;                      // 🟡 l'adversaire gagne des niveaux presque chaque tour
+        if (Has("Cimetierre")) ExtraLevelsAll += V("Cimetierre") * 0.25;   // 🟡 une mort tous les 4 tours
+        ExtraSpamtons += V("SpamLand") + Math.Max(0, SpamtonsPerTurn - income);
+        SelfCare += (Has("Shield") ? 0.5 : 0) + 0.3 * new[] { "Tenacite", "Phoenix", "CoeurVital", "SoinPrimitif", "ImunityStatus",
+            "SolCamouflage", "Renvoie", "LifeSteal" }.Count(Has)
+            + Half(SelfHealPerTurn, 25) + Half(SelfResistanceGiven, 15);
+    }
+
+    private static double Half(double x, double half) => x <= 0 ? 0 : x / (x + half);
 
     private enum Side { Ally, Enemy, Any }
 
@@ -295,10 +422,25 @@ public sealed class CardSheet
         var lines = 0;
         foreach (var cost in a.Costs)
         {
-            if (kb.Cost(cost.Cost) is { Class: "CostDataElement" } brick && brick.Link("team") is { } team) LevelsUsed.Add(team);
+            if (kb.Cost(cost.Cost) is { Class: "CostDataElement" } brick && brick.Link("team") is { } team)
+            {
+                LevelsUsed.Add(team);
+                // 🔒 valeur 0 = dépense tous les niveaux de l'élément (il en faut au moins 1).
+                LevelCost[team] = LevelCost.GetValueOrDefault(team) + Math.Max(1, cost.Value) * perTurn;
+                LevelCostPerCast[team] = Math.Max(LevelCostPerCast.GetValueOrDefault(team), Math.Max(1, cost.Value));
+            }
             if (kb.Cost(cost.Cost) is { Class: "CostDataHP" }) SelfHpCost += cost.Value * perTurn;
         }
         var cd = perTurn > 0 && perTurn <= 1 ? Math.Max(1, (int)Math.Round(1 / perTurn)) : 1;
+        // 🔒 Filtre « au hasard » (FilterRandom, Duel.Cast ApplyFilters) : parmi les cartes visées, seules N tirées au hasard sont
+        // touchées. Une capacité « tout le plateau » avec ce filtre ne touche qu'une carte (06/12/2026 : avant, comptée sur 4).
+        var randomPick = a.FiltersTarget.Select(kb.Filter).Where(f => f?.Class == "FilterRandom").Select(f => f!.Int("amount", 1)).DefaultIfEmpty(0).Min();
+        var allTargets = a.Target.StartsWith("All", StringComparison.Ordinal) && (randomPick == 0 || randomPick >= BoardTargets);
+        _randomAlly = randomPick > 0 && a.Target.StartsWith("All", StringComparison.Ordinal);
+        _selfAbility = a.Target is "Self";
+        _abilityMiss = a.ChanceOfMiss;
+        _startOfGame = startOfGame;
+        _abilityHealsAlly = false;
         foreach (var act in a.Actions)
         {
             if (kb.Effect(act.Effect) is not { } e) continue;
@@ -308,7 +450,8 @@ public sealed class CardSheet
                 Spread += (act.Max - act.Min) / 2 * perTurn;
             var any = act.Element ?? "*";
             // 🟡 Attaque sur tout le plateau : comptée sur 4 cartes adverses.
-            var targets = a.Target == "AllCardsBoard" || e.Class == "EffectDamageAll" ? BoardTargets : 1;
+            var targets = (a.Target == "AllCardsBoard" && allTargets) || e.Class == "EffectDamageAll" ? BoardTargets
+                : a.Target == "AllCardsBoard" ? Math.Min(BoardTargets, randomPick) : 1;
             void Hit(string el, bool scaled)
             {
                 maxTargets = Math.Max(maxTargets, targets);
@@ -326,17 +469,22 @@ public sealed class CardSheet
                         if (e.Bool("mustUseElement") && !e.Bool("useCasterSpamton")) LevelsUsed.Add(any);   // 🔒 le niveau compte quand même
                         break;
                     }
-                    if (a.Target == "AllCardsBoard") HitsAll = true;
+                    if (a.Target == "AllCardsBoard" && allTargets) HitsAll = true;
                     // 🔒 Dégâts = Spamtons du lanceur ; 🟡 estimés à 50 (valeur typique en cours de partie).
-                    if (e.Bool("useCasterSpamton")) v = TypicalSpamtons;
+                    if (e.Bool("useCasterSpamton")) { v = TypicalSpamtons; SpamtonDamage = true; }
                     Hit(any, e.Bool("mustUseElement") && !e.Bool("useCasterSpamton"));
                     break;
                 case "EffectDamageAll":
                     HitsAll = true;
                     Hit(any, true);
                     break;
-                case "EffectDamageWithCardElement": Hit(Element, true); break;
-                case "EffectDamageCasterHP" or "EffectDamageOnShield" or "EffectStealMaxHPWithDamage": Hit(any, true); break;
+                case "EffectDamageWithCardElement": Hit(OwnElement, true); break;
+                case "EffectDamageCasterHP":
+                    // 🔒 Dégâts + (PV max − PV) ÷ 2 du lanceur (ComputeDamage, UseCasterHp) : elle profite des PV max gagnés.
+                    DamageFromMissingHp = true;
+                    Hit(any, true);
+                    break;
+                case "EffectDamageOnShield" or "EffectStealMaxHPWithDamage": Hit(any, true); break;
                 case "EffectDamageOpponentHPmax":
                     Hit(any, false);
                     PercentHpDamage += Math.Max(0, v) * perTurn * targets;
@@ -355,7 +503,14 @@ public sealed class CardSheet
                     SelfHpGrowth += 100 * perTurn;   // 🟡 ordre de grandeur des PV max volés
                     break;
                 case "EffectHeal" or "EffectHealPVMAX":
-                    HealPerTurn += Math.Max(0, v) * perTurn * (a.Target == "AllCardsBoard" || e.Int("targetType") == 40 ? BoardTargets : 1);
+                {
+                    var healed = Math.Max(0, v) * perTurn * ((a.Target == "AllCardsBoard" && allTargets) || e.Int("targetType") == 40 ? BoardTargets : 1);
+                    HealPerTurn += healed;
+                    // Soin sur elle seule : capacité qui vise « Self », ou effet « soigne le lanceur » (🔒 noms des effets).
+                    if (_selfAbility || act.Effect is "healCaster" or "healCasterWithoutElement" or "healPVmaxCaster" || side == Side.Enemy)
+                        SelfHealPerTurn += side == Side.Enemy ? 0 : healed;
+                    else { AllyHealPerTurn += healed; _abilityHealsAlly = true; }
+                }
                     if (e.Class == "EffectHeal" && act.Effect != "healCasterWithoutElement")
                     {
                         LevelsUsed.Add(any);
@@ -376,7 +531,7 @@ public sealed class CardSheet
                     Generates["*"] = Generates.GetValueOrDefault("*") + Math.Max(0, v) * perTurn;
                     break;
                 case "EffectAddCooldown":
-                    if (e.Int("targetToModify") == 20 && a.Target == "AllCardsBoard" && v > 0) SlowsWholeBoard = true;
+                    if (e.Int("targetToModify") == 20 && a.Target == "AllCardsBoard" && allTargets && v > 0) SlowsWholeBoard = true;
                     if (e.Int("targetToModify") == 20 && a.Target is "SelectTarget" && v < 0 && side != Side.Enemy) GivesTempo += -v * perTurn;
                     // 🔒 targetToModify 20 = la carte visée, sinon le lanceur. Visée sans condition : le joueur vise le bon camp (🟡).
                     if (e.Int("targetToModify") == 20 && (side == Side.Enemy || (side == Side.Any && v > 0)))
@@ -388,13 +543,29 @@ public sealed class CardSheet
                     if (gt.StatusType == "CoeurElement" && startOfGame && a.Target == "Self")
                         HeartLevels[gt.Element ?? Element] = HeartLevels.GetValueOrDefault(gt.Element ?? Element) + gt.Value;
                     if (gt.StatusType == "ImunityStatus" && side != Side.Enemy) GivesImmunity = true;
+                    if (gt.StatusType == "Temporality" && side != Side.Enemy && !startOfGame)
+                    {
+                        if (allTargets) TeamTempo = true;
+                        else if (!_selfAbility) GivesTempoTox = true;
+                    }
+                    // Tox posé sur elle-même au début de la partie (talent) : compte comme un Tox de départ. Tox d'équipe posé sur
+                    // une alliée : il agit pour tout son joueur, où qu'il soit. Bouclier posé sur une alliée : protection donnée.
+                    if (startOfGame && a.Target == "Self")
+                        OwnTox[gt.StatusType] = OwnTox.GetValueOrDefault(gt.StatusType) + gt.Value;
+                    else if (side != Side.Enemy && !_selfAbility)
+                    {
+                        if (gt.StatusType is "Berserk" or "CoeurResistance" or "SpamLand" or "Mimetisme" or "Cimetierre")
+                            OwnTox[gt.StatusType] = OwnTox.GetValueOrDefault(gt.StatusType) + gt.Value * (startOfGame ? 1 : Math.Min(1, perTurn * MeanTurn));
+                        if (gt.StatusType == "Shield") AllyShields = true;
+                    }
                     break;
                 case "EffectAddAllStat" or "EffectAddStat" or "EffectAddStatPerLaunch":
                     Growth(e, act, v, perTurn);
                     // 🔒 PV max augmentés selon le niveau de l'élément de l'action.
                     if (e.Int("StatToModify") == 100 && act.Element is { } hpEl) LevelsUsed.Add(hpEl);
-                    _teamWide = a.Target.StartsWith("All", StringComparison.Ordinal);
+                    _teamWide = allTargets;
                     _abilityId = a.Id;
+                    _perTurn = startOfGame ? 0 : perTurn;
                     Stat(e, act, side, v, startOfGame ? 1 : perTurn);
                     break;
             }
@@ -403,16 +574,30 @@ public sealed class CardSheet
             if (kb.Tox(p) is { } t)
             {
                 OnHit.Add(t.StatusType);
-                if (t.StatusType == "Protection") Taunts = true;
+                if (t.StatusType == "Protection")
+                {
+                    Taunts = true;
+                    TauntUptime = Math.Min(1, TauntUptime + (perTurn > 0 ? perTurn * Math.Max(2, a.Duration) / 2.0 : 0.1));
+                }
                 if (t.StatusType == "Shield") Shields = true;
+                // Bouclier porté par une capacité qui ne frappe pas et ne vise pas elle seule : posé sur une alliée.
+                if (t.StatusType == "Shield" && !_selfAbility && !deals) AllyShields = true;
+                if (t.StatusType == "Shield" && _selfAbility) SelfCare += 0.5;
             }
+        if (_abilityHealsAlly) AllyHealCastsPerTurn += perTurn;
         HitLines = Math.Max(HitLines, lines);
         HitsPerTurn = Math.Max(HitsPerTurn, lines * perTurn);
         if (a.FreezeOnlyOnCrit && (a.Passives.Any() || a.Actions.Any(x => kb.Effect(x.Effect)?.Class is "EffectAddCooldown"))) ControlOnCrit = true;
         // 🔒 Effet lors d'un coup critique : Tox posés seulement sur critique (freezeOnlyOnCrit), ou action à condition
         // « was_critick » / « was_critick_previous_hit ».
         if ((a.FreezeOnlyOnCrit && (a.Passives.Any() || a.Actions.Count > 1))
-            || a.Actions.Any(x => x.Condition is "was_critick" or "was_critick_previous_hit")) EffectOnCrit = true;
+            || a.Actions.Any(x => x.Condition is "was_critick" or "was_critick_previous_hit"))
+        {
+            EffectOnCrit = true;
+            // Capacité sur tout le plateau sans condition de camp : l'effet du critique touche aussi l'adversaire (05/12/2026).
+            if (a.Target == "AllCardsBoard" && a.ConditionsTarget.Count == 0) CritEffectBothSides = true;
+        }
+        if (deals && a.Costs.Any(c => kb.Cost(c.Cost) is { Class: "CostDataElement" })) CostlyAttack = true;
         if (deals)
         {
             CritRatio = Math.Max(CritRatio, a.CritDamageRatio);
@@ -428,7 +613,11 @@ public sealed class CardSheet
                 if (poison > PoisonPerTurn) { Damage["poison"] = Damage.GetValueOrDefault("poison") - PoisonPerTurn + poison; PoisonPerTurn = poison; }
             }
         }
-        foreach (var id in a.ChainAbilities.Concat(a.ComboAbilities))
+        // Capacité à choix : une seule des options est jouée à chaque lancer (05/12/2026, remarque de l'utilisateur).
+        var options = a.Target == "ChoiceSelector" ? Math.Max(1, a.ChainAbilities.Count(kb.HasAbility)) : 1;
+        foreach (var id in a.ChainAbilities)
+            if (kb.HasAbility(id)) Walk(kb, kb.Ability(id), perTurn / options, seen, startOfGame);
+        foreach (var id in a.ComboAbilities)
             if (kb.HasAbility(id)) Walk(kb, kb.Ability(id), perTurn, seen, startOfGame);
     }
 
@@ -442,13 +631,13 @@ public sealed class CardSheet
         if (e.Class == "EffectAddStat" && e.Int("targetToModify") == 1)
         {
             if (stat == 92) { SelfDamageGrowth += v * perTurn * perTurn; SelfBaseGiven += v * perTurn; }
-            if (stat == 100) SelfHpGrowth += v * perTurn;
+            if (stat == 100 && v > 0) SelfHpGrowth += v * perTurn;   // une perte de ses propres PV max n'aide personne (05/12/2026)
             if (stat == 25) SelfCritGrowth += v * perTurn;
         }
         if (e.Class == "EffectAddAllStat" && e.Int("targetToModify") != 10 && stat == 25 && v > 0) TeamCritPerTurn += v * perTurn;
         if (e.Class == "EffectAddAllStat" && e.Int("targetToModify") != 10 && stat == 1 && e.Int("ratioNumberActivation") is var r and > 0)
         {
-            var el = e.Bool("randomTeam") ? "*" : e.Bool("useCardTypeForDamage") ? Element : act.Element ?? "*";
+            var el = e.Bool("randomTeam") ? "*" : e.Bool("useCardTypeForDamage") ? OwnElement : act.Element ?? "*";
             GenerationGrowth[el] = GenerationGrowth.GetValueOrDefault(el) + r * perTurn * perTurn;
         }
     }
@@ -471,8 +660,10 @@ public sealed class CardSheet
         switch (stat)
         {
             case 1:   // niveau d'élément (sans élément : tous les éléments)
-                var el = e.Bool("randomTeam") ? "*" : e.Bool("useCardTypeForDamage") ? Element : act.Element ?? "*";
+                var el = e.Bool("randomTeam") ? "*" : e.Bool("useCardTypeForDamage") ? OwnElement : act.Element ?? "*";
                 if (mine && v > 0) Generates[el] = Generates.GetValueOrDefault(el) + gain;
+                if (mine && v > 0) GenerationCasts[el] = Math.Max(GenerationCasts.GetValueOrDefault(el), _startOfGame ? 1 : perTurn);
+                if (mine && v > 0 && _startOfGame) GenerationAtStart[el] = GenerationAtStart.GetValueOrDefault(el) + gain;
                 else if (!mine && v < 0) EnemyLevelsDrain += -gain;
                 break;
             case 25:
@@ -486,10 +677,15 @@ public sealed class CardSheet
                 if (!mine && v > 0) EnemyMiss += v;
                 else if (mine && v < 0)
                 {
-                    GivesAccuracy += -v;
-                    if (self) SelfAccuracyGiven += -v;
-                    if (team) TeamAccuracyGiven += -v;
-                    if (!self && !team) Package().Accuracy += -v;
+                    // Précision gagnée en milieu de partie (05/12/2026, remarque de l'utilisateur) : le bonus s'ajoute à chaque
+                    // lancer (lancers par tour × tour moyen) et seulement si le lancer touche (🔒 useMissRoll : chance de rater de la
+                    // capacité). Ex. un bonus de 3 chaque tour à 75 % de précision ≈ 2,25 par tour.
+                    var hit = act.UseMissRoll ? 1 - _abilityMiss / 100.0 : 1;
+                    var acc = _startOfGame ? -v : -v * perTurn * hit * MeanTurn;
+                    GivesAccuracy += acc;
+                    if (self) SelfAccuracyGiven += acc;
+                    if (team) TeamAccuracyGiven += acc;
+                    if (!self && !team) Package().Accuracy += acc;
                 }
                 break;
             case 92:
@@ -500,6 +696,8 @@ public sealed class CardSheet
             case 100: if (mine && v > 0) GivesHpMax += gain; break;
             case 120:
                 if (mine && v > 0) GivesResistance += v;
+                if (mine && v > 0 && (self || _selfAbility)) SelfResistanceGiven += v;
+                else if (mine && v > 0) TeamResistanceGiven += v;
                 else if (!mine && v < 0)
                 {
                     EnemyResistanceDown += -v;

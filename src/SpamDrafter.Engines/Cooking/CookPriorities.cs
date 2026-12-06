@@ -46,7 +46,7 @@ public static class CookPriorities
     public const double SelectedWeight = 3;
 
     private static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
-    private static double Sat(double x, double half) => x <= 0 ? 0 : x / (x + half);
+    internal static double Sat(double x, double half) => x <= 0 ? 0 : x / (x + half);
     private static string F(double x) => x.ToString("0.#", Fr);
 
     // ------------------------------------------------------------------ ce qu'une carte donne
@@ -62,7 +62,7 @@ public static class CookPriorities
     private static double BaseTeam(CardSheet h) => Math.Min(BaseToAllies(h), h.TeamBaseDamageGiven);
     private static double BaseTarget(CardSheet h) => BaseToAllies(h) - BaseTeam(h);
     private static IEnumerable<string> Produced(CardSheet s) => s.Generates.Where(g => g.Value > 0).Select(g => g.Key)
-        .Concat(s.HeartLevels.Keys).Concat(s.BagLevels > 0 ? [s.Element] : []).Distinct();
+        .Concat(s.HeartLevels.Keys).Concat(s.BagLevels > 0 ? [s.Element] : []).Concat(s.ExtraLevelsAll > 0 ? ["*"] : []).Distinct();
 
     /// <summary>0,25 à 1 : une carte qui frappe deux fois par tour ou plus profite pleinement d'un bonus par coup donné à toute l'équipe.</summary>
     public static double HitFactor(CardSheet c) => Math.Clamp(c.HitsPerTurn / 2, 0.25, 1);
@@ -86,11 +86,12 @@ public static class CookPriorities
     {
         var dmg = Math.Max(1, c.DamagePerTurn);
         var levels = 0.0;
+        // Mimétisme, Cimetière : des niveaux dans tous les éléments à la fois.
         foreach (var (el, w) in c.LevelWeight)
-            levels += w / dmg * (el == "*" ? (h.Generates.Values.Sum() + h.HeartLevels.Values.Sum() + h.BagLevels) / 6
-                : h.ProducedLevels(el) + h.Generates.GetValueOrDefault("*") / 6 + h.GenerationGrowth.GetValueOrDefault(el) * 5);
+            levels += w / dmg * (el == "*" ? (h.Generates.Values.Sum() + h.HeartLevels.Values.Sum() + h.BagLevels) / 6 + h.ExtraLevelsAll
+                : h.ProducedLevels(el) + h.Generates.GetValueOrDefault("*") / 6 + h.GenerationGrowth.GetValueOrDefault(el) * 5 + h.ExtraLevelsAll);
         foreach (var el in c.LevelsUsed.Where(e => !c.LevelWeight.ContainsKey(e) && e != "*"))
-            levels += 0.3 * (h.ProducedLevels(el) + h.Generates.GetValueOrDefault("*") / 6);
+            levels += 0.3 * (h.ProducedLevels(el) + h.Generates.GetValueOrDefault("*") / 6 + h.ExtraLevelsAll);
         return levels;
     }
 
@@ -101,12 +102,12 @@ public static class CookPriorities
     private static double TempoHelp(CardSheet h, CardSheet c)
     {
         var longCd = c.PowerByCooldown.Where(kv => kv.Key >= 4).Sum(kv => kv.Value) / Math.Max(1, c.PowerByCooldown.Values.Sum());
-        var v = Sat(h.GivesTempo, 0.3) * (0.3 + longCd);
+        var v = Sat(h.AllyTempo, 0.3) * (0.3 + longCd);
         if ((c.SelfHpGain || c.SelfHpGrowth >= 15) && h.GivesImmunity) v += 1;
         return v;
     }
 
-    private static double BaseValue(double amount, CardSheet c) => Sat(amount, 3) * Math.Min(2, Math.Max(0.3, c.HitsPerTurn));
+    internal static double BaseValue(double amount, CardSheet c) => Sat(amount, 3) * Math.Min(2, Math.Max(0.3, c.HitsPerTurn));
 
     /// <summary>Une carte du jeu (ou de la collection) peut-elle donner de la précision à une alliée ? Sinon, on passe à la priorité suivante.</summary>
     public static bool PrecisionAvailable(SimKnowledge kb, IReadOnlyDictionary<string, int>? owned) =>
@@ -119,10 +120,12 @@ public static class CookPriorities
     private static bool Destroys(SimKnowledge kb, string cardId) => DestroyMemo.GetValue(kb, _ => new()).GetOrAdd(cardId,
         id => kb.Card(id).Abilities.Where(kb.HasAbility).Any(a => Planning.TipSchemas.DestroysTarget(kb, kb.Ability(a))));
 
-    private sealed class Analysis
+    internal sealed class Analysis
     {
         public required List<CardSheet> Sh;
         public required double[] Prec, Crit, BaseAmt, LevelsIn, TempoIn, ResIn, CareIn;
+        /// <summary>🔒 Berserk des alliées : % de dégâts et de soins en plus reçus par chaque carte.</summary>
+        public double[] PowerIn = [];
         public required bool[] Destroys, OnDeath;
         public required double[] Weight;
         /// <summary>Carte clé (celle qui frappe le plus, une carte imposée d'abord), ou −1.</summary>
@@ -132,10 +135,16 @@ public static class CookPriorities
         public readonly List<(int Card, string Kind, double Usage, bool PrecCrit)> Gifts = new();
     }
 
-    /// <summary>Protection donnée : provocation, bouclier, soins, résistance, Immunité.</summary>
-    private static double Care(CardSheet h) => (h.Taunts ? 1 : 0) + (h.Shields ? 0.5 : 0) + Sat(h.HealPerTurn, 25) + Sat(h.GivesResistance, 15);
+    /// <summary>
+    /// Protection donnée aux <b>alliées</b> : provocation, bouclier posé sur une alliée, soins qui peuvent aller à une alliée,
+    /// résistance donnée à l'équipe (Cœur de résistance compris), Fumée. Ce qu'une carte se donne à elle seule (Blindage, soin
+    /// sur soi, bouclier de départ…) ne compte pas (remarque de l'utilisateur du 04/12/2026).
+    /// </summary>
+    internal static double TeamCare(CardSheet h) => (h.Taunts ? Math.Min(1, 2 * h.TauntUptime) : 0) + (h.AllyShields ? 0.5 : 0) + (h.HidesTeam ? 0.5 : 0)
+        + Sat(h.AllyHealUseful * (1 + h.TeamPowerBoost / 100), 25) + Sat(h.TeamResistanceGiven, 15);
+    private static double Care(CardSheet h) => TeamCare(h);
 
-    private static Analysis Analyse(SimKnowledge kb, IReadOnlyList<DuelSlot> deck, CookFocus focus, IReadOnlyCollection<string>? selected)
+    internal static Analysis Analyse(SimKnowledge kb, IReadOnlyList<DuelSlot> deck, CookFocus focus, IReadOnlyCollection<string>? selected)
     {
         var n = deck.Count;
         var sh = deck.Select(d => CardSheet.Of(kb, d.CardId, d.TalentId)).ToList();
@@ -145,7 +154,7 @@ public static class CookPriorities
         var x = new Analysis
         {
             Sh = sh, Prec = new double[n], Crit = new double[n], BaseAmt = new double[n], LevelsIn = new double[n], TempoIn = new double[n],
-            ResIn = new double[n], CareIn = new double[n], Destroys = destroys, OnDeath = onDeath,
+            ResIn = new double[n], CareIn = new double[n], PowerIn = new double[n], Destroys = destroys, OnDeath = onDeath,
             Weight = deck.Select(d => selected is not null && selected.Contains(d.CardId) ? SelectedWeight : 1).ToArray(),
         };
         bool Sel(int i) => x.Weight[i] > 1;
@@ -174,6 +183,26 @@ public static class CookPriorities
                     + (pkg.Crit > 0 && sh[i].Hits && sh[i].CritRatio > 1 ? Math.Max(0.3, wc) * Sat(pkg.Crit, 15) * Want(i) : 0)
                     + (pkg.BaseDamage > 0 && sh[i].Hits ? Math.Max(0.3, wo) * BaseValue(pkg.BaseDamage, sh[i]) : 0));
                 if (rs.Count == 0) continue;
+                // Don à une alliée tirée au hasard (🔒 filtre « au hasard », 06/12/2026) : chaque carte de l'équipe (elle comprise) le
+                // reçoit une fois sur n ; une alliée qui n'en profite pas le gâche. 🔒 Le bonus reste et s'accumule : compté sur les
+                // lancers faits jusqu'au milieu de la partie (tour 5), au moins un.
+                if (pkg.Random)
+                {
+                    var share = Math.Max(1, pkg.PerTurn * CookNeeds.MeanTurn) / (rs.Count + 1);
+                    var anyUse = false;
+                    foreach (var i in rs)
+                    {
+                        if (pkg.Accuracy > 0 && sh[i].MissChance > 0) { x.Prec[i] += share * pkg.Accuracy; x.Edges.Add((j, i, "prec", share * pkg.Accuracy)); }
+                        if (pkg.Crit > 0 && sh[i].Hits && sh[i].CritRatio > 1) { x.Crit[i] += share * pkg.Crit; x.Edges.Add((j, i, "crit", share * pkg.Crit)); }
+                        if (pkg.BaseDamage > 0 && sh[i].Hits) { x.BaseAmt[i] += share * pkg.BaseDamage; x.Edges.Add((j, i, "base", share * pkg.BaseDamage)); }
+                        anyUse |= Benefit(i) > 0;
+                    }
+                    var use = rs.Count(i => Benefit(i) > 0) / (double)rs.Count;
+                    if (pkg.Accuracy > 0) precUse = Math.Max(precUse, use);
+                    if (pkg.Crit > 0) critUse = Math.Max(critUse, anyUse ? use : 0);
+                    if (pkg.BaseDamage > 0) baseUse = Math.Max(baseUse, use);
+                    continue;
+                }
                 var best = rs.OrderByDescending(Benefit).ThenBy(i => i).First();
                 if (Benefit(best) <= 0) { if (pkg.Accuracy > 0) precUse = Math.Max(precUse, 0); if (pkg.Crit > 0) critUse = Math.Max(critUse, 0); if (pkg.BaseDamage > 0) baseUse = Math.Max(baseUse, 0); continue; }
                 if (pkg.Accuracy > 0)
@@ -241,8 +270,15 @@ public static class CookPriorities
             }
             foreach (var el in Produced(h))
                 x.Gifts.Add((j, "niveaux " + el, rs.Any(i => Uses(sh[i], el)) ? 1 : Uses(h, el) ? 0.5 : 0, false));
-            if (h.GivesTempo > 0)
+            if (h.AllyTempo > 0)
                 x.Gifts.Add((j, "accélération", rs.Any(i => TempoHelp(h, sh[i]) > 0.1) ? 1 : 0, false));
+            // 🔒 Berserk : dégâts et soins de toutes les cartes de son joueur.
+            if (h.TeamPowerBoost > 0)
+            {
+                var users = rs.Where(i => sh[i].Hits || sh[i].AllyHealPerTurn > 0).ToList();
+                foreach (var i in users) { x.PowerIn[i] += h.TeamPowerBoost; x.Edges.Add((j, i, "power", h.TeamPowerBoost)); }
+                x.Gifts.Add((j, "dégâts et soins (Berserk)", users.Count > 0 ? 1 : 0, false));
+            }
         }
         return x;
     }
@@ -360,8 +396,9 @@ public static class CookPriorities
                     "base" => $"+{F(amt)} dégâts de base",
                     "elem" => "niveaux " + E(Produced(h).Where(el => Uses(c, el))),
                     "tempo" => h.GivesImmunity && (c.SelfHpGain || c.SelfHpGrowth >= 15) ? "Immunité" : "accélération",
-                    "care" => "protection (" + string.Join(", ", new[] { h.Taunts ? "provocation" : null, h.Shields ? "bouclier" : null,
-                        h.HealPerTurn > 0 ? "soins" : null, h.GivesResistance > 0 ? "résistance" : null }.OfType<string>()) + ")",
+                    "care" => "protection (" + string.Join(", ", new[] { h.Taunts ? "provocation" : null, h.AllyShields ? "bouclier" : null,
+                        h.AllyHealUseful > 0 ? "soins" : null, h.TeamResistanceGiven > 0 ? "résistance" : null, h.HidesTeam ? "Fumée" : null }.OfType<string>()) + ")",
+                    "power" => $"+{F(amt)} % de dégâts et de soins (Berserk)",
                     var r when r.StartsWith("res:", StringComparison.Ordinal) => $"−{F(amt)} de résistance adverse {E([r[4..]])}",
                     _ => k.Key,
                 });

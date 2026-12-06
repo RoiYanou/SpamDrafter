@@ -114,7 +114,7 @@ public sealed class Coordinator
     /// À changer quand un moteur change de façon à modifier ses résultats : les résultats gardés en mémoire (phase 12, lot B)
     /// d'une autre version des moteurs ne sont alors plus réutilisés.
     /// </summary>
-    public const int EngineVersion = 10;   // 10 : fiche mise en forme, bonus d'une capacité visée vers une seule carte ; 9 : Cuisinier par orientation (plats), priorités, dons et liens ; fiche avec description, liens et Tox conseillés ; 8 : versions d'une même combinaison de 4 cartes regroupées pour la note et les analyses ; 7 : note, analyses et confrontation jouées par l'intuition du Grand Joueur si elle est livrée ; 6 : confirmation du Cuisinier par l'intuition du Grand Joueur si elle est livrée (phase 20) ; 5 : tri du Cuisinier par l'oracle de deck s'il est livré (D-098) ; 2 : note sur 100 mesurée de la même façon partout (D-074) ; 3 : nouveaux libellés de note (Parfait… Intankable) ; 4 : plus aucun nom de deck de la méta dans les analyses
+    public const int EngineVersion = 11;   // 11 : note sur 100 mesurée sur 4 ordres tournants et plus de duels (D-120, étape 4a) ; 10 : fiche mise en forme, bonus d'une capacité visée vers une seule carte ; 9 : Cuisinier par orientation (plats), priorités, dons et liens ; fiche avec description, liens et Tox conseillés ; 8 : versions d'une même combinaison de 4 cartes regroupées pour la note et les analyses ; 7 : note, analyses et confrontation jouées par l'intuition du Grand Joueur si elle est livrée ; 6 : confirmation du Cuisinier par l'intuition du Grand Joueur si elle est livrée (phase 20) ; 5 : tri du Cuisinier par l'oracle de deck s'il est livré (D-098) ; 2 : note sur 100 mesurée de la même façon partout (D-074) ; 3 : nouveaux libellés de note (Parfait… Intankable) ; 4 : plus aucun nom de deck de la méta dans les analyses
 
     /// <summary>
     /// Ce dont dépendent les résultats d'un moteur en dehors de la demande : version de SPAM, adversaires (méta), poids du
@@ -178,6 +178,21 @@ public sealed class Coordinator
     /// poids 0 → 67 % de victoires, 33 % de cohérence calculée ; poids 1 → 67 %, 90 % ; poids 3 → 62,5 %, 95 %.</summary>
     public const double AppCoherenceWeight = 1;
 
+    /// <summary>Refonte (D-120) : choix final « victoires d'abord, puis besoins » (voir <see cref="CookSettings.NeedsTolerance"/>) ;
+    /// null = choix habituel (l'application n'utilise pas encore ce réglage).</summary>
+    public double? NeedsTolerance { get; init; }
+    public double NeedsWeight { get; init; }
+    /// <summary>Refonte (D-120) : recherche systématique (<see cref="SpamDrafter.Engines.Cooking.WideCook"/>) quand l'oracle,
+    /// l'intuition et la méta sont livrés ; faux = ancienne recherche au hasard (pour comparer).</summary>
+    public bool UseWideCook { get; init; } = true;
+    /// <summary>Essai demandé par l'utilisateur (04/12/2026) : Cuisinier <b>sans l'oracle de deck</b> (tri par les liens entre
+    /// les cartes, puis course de duels de l'intuition). Vrai = recherche avec l'oracle, comme avant. Réglable entre deux
+    /// cuisines (onglets « Type 1 » / « Type 2 » du Générateur).</summary>
+    public bool CookWithOracle { get; set; }
+    /// <summary>Orientation élémentaire du Cuisinier (06/12/2026) : éléments que les cartes ajoutées doivent exploiter ; null = aucune.</summary>
+    public IReadOnlyCollection<string>? CookElements { get; set; }
+    public IReadOnlyDictionary<string, SpamDrafter.Engines.Cooking.NeedCorrection>? NeedCorrections { get; init; }
+
     public static CookSettings CookSettingsFor(Effort e) => e switch
     {
         Effort.Rapide => CookSettings.Fast,
@@ -211,7 +226,14 @@ public sealed class Coordinator
     };
 
     /// <summary>Réglages de la mesure de référence de la note (D-074) : ceux de la fiche joueur, avec la méta ou des decks au hasard.</summary>
-    private AnalysisSettings NoteSettings(ulong seed) => WithOpponents(AnalysisOverride ?? AnalysisSettings.Sheet) with { Seed = seed };
+    private AnalysisSettings NoteSettings(ulong seed) =>
+        WithOpponents(AnalysisOverride ?? AnalysisSettings.Sheet with { Orders = NoteOrders, Pairs = NotePairs }) with { Seed = seed };
+
+    /// <summary>Refonte du Cuisinier (D-120, étape 4a) : la note sur 100 se trompait de 3,6 points en moyenne (jusqu'à 18) contre
+    /// une mesure de contrôle de 1 984 duels, surtout par manque de duels (96). Elle est mesurée sur 4 ordres tournants, avec
+    /// <see cref="NotePairs"/> paires par adversaire et par ordre (× 3 avec l'intuition). Réglage de l'outil, pas du jeu.</summary>
+    public const int NoteOrders = 4;
+    public const int NotePairs = 2;
 
     /// <summary>
     /// Mesure chaque proposition avec le protocole de la fiche et remplace son score par ce résultat : la note de la
@@ -231,7 +253,7 @@ public sealed class Coordinator
         for (var i = 0; i < decks.Count; i++)
         {
             cancel.ThrowIfCancellationRequested();
-            progress?.Report(new WorkProgress($"Mesure de la note : deck {i + 1} sur {decks.Count}…", from + (to - from) * i / decks.Count));
+            progress?.Report(new WorkProgress($"Mesure finale : deck {i + 1} sur {decks.Count}…", from + (to - from) * i / decks.Count));
             var m = GrandAnalyseur.MeasureStrength(_kb, decks[i].Deck, settings, cancel);
             measured.Add(decks[i] with { Score = m.Value, Margin95 = m.Margin95, Games = m.Games, Measured = true });
         }
@@ -247,20 +269,39 @@ public sealed class Coordinator
     public Task<IReadOnlyList<GeneratedDeck>> GenerateAsync(IReadOnlyList<FixedCard> selection, Effort effort, ulong seed = 1,
         CancellationToken cancel = default, IProgress<WorkProgress>? progress = null, IReadOnlyDictionary<string, int>? owned = null,
         CookFocus? focus = null, double exploit = 0) =>
-        owned is null && focus is null && Precomputed(selection, effort, seed) is { } ready ? Task.FromResult(ready) : RunExclusive(() =>
+        owned is null && focus is null && CookElements is not { Count: > 0 } && Precomputed(selection, effort, seed) is { } ready ? Task.FromResult(ready) : RunExclusive(() =>
         {
             // 90 % du temps pour la recherche, 10 % pour la mesure de la note de chaque proposition (D-074).
             var p = progress is null ? null : new Relay<CookProgress>(c => progress.Report(new WorkProgress(c.Stage switch
             {
-                CookStage.Screening => Synthetic.Oracle is null ? "Tri de nombreux decks (joueur rapide)…" : "Tri de nombreux decks (estimation instantanée)…",
+                CookStage.Screening => UseWideCook && !CookWithOracle ? "Tri des decks par les liens entre les cartes…"
+                    : Synthetic.Oracle is null ?"Tri de nombreux decks (joueur rapide)…" : "Tri de nombreux decks (estimation instantanée)…",
                 CookStage.Confirming => Synthetic.Intuition is null ? "Confirmation des meilleurs (joueur heuristique)…" : "Confirmation des meilleurs (intuition du Grand Joueur)…",
-                _ => "Mesure de la note…",
+                _ => "Mesure finale des propositions…",
             }, 0.9 * c.Fraction)));
             var meta = ActiveMeta is null ? null : Synthetic.CookMeta ?? ActiveMeta.Select(m => m.Deck).ToList();
-            var res = GrandCuisinier.Cook(_kb, selection, (CookOverride ?? CookSettingsFor(effort, Synthetic.Oracle, Synthetic.Intuition) with { CoherenceWeight = AppCoherenceWeight }) with { Seed = seed, Meta = meta, Owned = owned, Focus = focus, Exploit = exploit }, cancel, p);
+            var wideOracle = CookWithOracle ? Synthetic.Oracle : null;
+            var wide = UseWideCook && CookOverride is null && (wideOracle is not null || !CookWithOracle) && Synthetic.Intuition is not null && ActiveMeta is not null;
+            var res = wide && Synthetic.Intuition is { } intuition && ActiveMeta is { } am
+                ? SpamDrafter.Engines.Cooking.WideCook.Cook(_kb, selection, wideOracle, am.Select(m => (IReadOnlyList<DuelSlot>)m.Deck).ToList(),
+                    new SpamDrafter.Engines.Cooking.WideCookSettings { Player = intuition.Player, Seed = seed, Owned = owned, NeedCorrections = NeedCorrections, Elements = CookElements }, cancel, p)
+                : GrandCuisinier.Cook(_kb, selection, (CookOverride ?? CookSettingsFor(effort, Synthetic.Oracle, Synthetic.Intuition) with { CoherenceWeight = AppCoherenceWeight }) with { Seed = seed, Meta = meta, Owned = owned, Focus = focus, Exploit = exploit, NeedsTolerance = NeedsTolerance, NeedsWeight = NeedsWeight, NeedCorrections = NeedCorrections }, cancel, p);
             var proposals = res.Proposals.Select(x => new GeneratedDeck(x.Deck, x.Confirmation.Score,
                 x.Confirmation.Margin95, x.Confirmation.Counted, res.RandomOpponents, res.UsesMeta)).ToList();
-            return MeasureNotes(proposals, seed, cancel, progress, 0.9, 1.0);
+            // Cuisinier Type 1 (sans oracle) : plus aucun duel contre la méta (demande de l'utilisateur du 05/12/2026) ; les
+            // propositions gardent l'ordre de la note du deck. La note sur 100 n'est pas affichée dans le Générateur (D-121).
+            if (wide && !CookWithOracle) return proposals;
+            var measured = MeasureNotes(proposals, seed, cancel, progress, 0.9, 1.0);
+            // Refonte (D-120, 04/12/2026) : toutes les propositions de la recherche systématique sont bien reliées à la carte
+            // imposée ; elles sont rangées par la note mesurée (la plus forte d'abord).
+            if (wide) return measured;
+            if (NeedsTolerance is not { } tol || measured.Count < 2) return measured;
+            // Refonte (D-120) : victoires d'abord (note mesurée), puis besoins des cartes imposées parmi les decks proches du meilleur.
+            var ids = selection.Select(f => f.CardId).ToHashSet();
+            var best = measured.Max(d => d.Score);
+            return measured.Where(d => d.Score >= best - tol)
+                .OrderByDescending(d => SpamDrafter.Engines.Cooking.CookNeeds.Score(_kb, d.Deck, ids, NeedCorrections)).ThenByDescending(d => d.Score)
+                .Concat(measured.Where(d => d.Score < best - tol)).ToList();
         }, cancel);
 
     /// <summary>
@@ -313,7 +354,7 @@ public sealed class Coordinator
             // Note sur 100 (D-074) : toujours la mesure de référence. La fiche l'a déjà (mêmes réglages) ; l'analyse complète
             // la mesure à part, pour que la note ne change pas d'un écran à l'autre.
             var reference = NoteSettings(seed);
-            report = report with { NoteStrength = complete && settings != reference ? GrandAnalyseur.MeasureStrength(_kb, deck, reference, cancel) : report.Strength };
+            report = report with { NoteStrength = settings != reference ? GrandAnalyseur.MeasureStrength(_kb, deck, reference, cancel) : report.Strength };
             return new AnalysisResult(report, SheetWriter.ToText(_kb, report), ReportWriter.ToMarkdown(_kb, report));
         }, cancel);
 

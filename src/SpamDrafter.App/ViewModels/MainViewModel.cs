@@ -108,6 +108,8 @@ public sealed class MainViewModel : ViewModelBase
                 var history = new SpamDrafter.Engines.History.GenerationHistory(
                     Path.Combine(Path.GetDirectoryName(SettingsPath)!, "history.json"), coordinator.CacheContext);
                 Generator = new GeneratorViewModel(_browsers["generator"], items, kb, coordinator, decks, history: history) { Collection = Collection };
+                Generator.RestoreExcluded(Settings.CookExcluded);   // ingrédients écartés gardés entre les sessions (06/12/2026)
+                Generator.ExcludedChanged += ids => { Settings.CookExcluded = ids.ToList(); Settings.TrySave(SettingsPath); };
                 _ = coordinator.WarmUpAsync();   // classement de référence des fiches, préparé en arrière-plan
                 // Onglet Tester (phase 14) : mêmes decks, recherche et filtres que le Deck builder.
                 Tester = new TesterViewModel(decks, DeckBuilder, coordinator, history);

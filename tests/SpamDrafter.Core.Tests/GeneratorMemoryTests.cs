@@ -72,7 +72,7 @@ public class GeneratorMemoryTests : IDisposable
             Assert.Matches(@"^\d{1,3} % de victoires$", p.WinsText);
             Assert.Equal(SpamDrafter.Engines.Analysis.DeckNote.WinsText(p.Deck.Score), p.WinsText);
         }
-        Assert.Contains("0 à 100", w.Vm.Status);
+        Assert.Contains("synergie", w.Vm.Status);
         Assert.DoesNotContain("Score =", w.Vm.Status);
     }
 
@@ -214,7 +214,7 @@ public class GeneratorMemoryTests : IDisposable
     public void Comment_ca_marche_met_en_couleur_le_conseil_et_ne_parle_plus_du_bouton_Tester()
     {
         if (Make() is not { } w) return;
-        Assert.Contains("{{prends les propositions comme des idées à essayer}}", w.Vm.HowItWorks);
+        Assert.Contains("{{Prends les propositions comme des idées à essayer}}", w.Vm.HowItWorks);
         Assert.DoesNotContain("Tester ce deck", w.Vm.HowItWorks);
         Assert.DoesNotContain("historique", w.Vm.HowItWorks);
     }
@@ -265,7 +265,7 @@ public class GeneratorMemoryTests : IDisposable
         if (Make() is not { } w) return;
         Assert.Equal(w.Coordinator.CacheContext, w.Coordinator.CacheContext);
         Assert.Equal(24, w.Coordinator.CacheContext.Length);
-        Assert.Contains("0 à 100", w.Vm.HowItWorks);
-        Assert.Contains("simulat", w.Vm.HowItWorks);
+        Assert.Contains("carte imposée", w.Vm.HowItWorks);
+        Assert.Contains("Orientation élémentaire", w.Vm.HowItWorks);
     }
 }

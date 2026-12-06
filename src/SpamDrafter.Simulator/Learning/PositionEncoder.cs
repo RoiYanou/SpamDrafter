@@ -52,10 +52,17 @@ public sealed class PositionEncoder
     /// être utilisé avec ce codage.
     /// </summary>
     public string Signature { get; }
+    /// <summary>
+    /// Refonte, étape 6 : « ordre libre ». Les cartes d'un camp sont rangées <b>par carte</b> (identifiant) et non par case :
+    /// la place d'une carte n'entre plus dans la position (ce qui dépend vraiment de la place, les voisines, est décrit coup
+    /// par coup par <see cref="ActionEncoder"/>). Faux = codage d'origine (cartes par case).
+    /// </summary>
+    public bool OrderFree { get; }
 
-    public PositionEncoder(SimKnowledge kb)
+    public PositionEncoder(SimKnowledge kb, bool orderFree = false)
     {
         _kb = kb;
+        OrderFree = orderFree;
         var elements = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var c in kb.Cards)
         {
@@ -75,13 +82,13 @@ public sealed class PositionEncoder
         foreach (var side in new[] { "moi", "adv" })
         {
             names.AddRange(player.Select(n => $"{side}.{n}"));
-            for (var s = 1; s <= CardsPerSide; s++) names.AddRange(card.Select(n => $"{side}.x{s}.{n}"));
+            for (var s = 1; s <= CardsPerSide; s++) names.AddRange(card.Select(n => orderFree ? $"{side}.c{s}.{n}" : $"{side}.x{s}.{n}"));
         }
         FeatureNames = names;
         Size = names.Count;
         System.Diagnostics.Debug.Assert(Size == GlobalSize + 2 * SideSize);
 
-        var text = $"v{LayoutVersion}|{string.Join(',', Elements)}|{Size}";
+        var text = $"v{LayoutVersion}|{string.Join(',', Elements)}|{Size}" + (orderFree ? "|libre" : "");
         Signature = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16].ToLowerInvariant();
     }
 
@@ -148,8 +155,15 @@ public sealed class PositionEncoder
             if (cur == -1 || (!p.Board[cur].IsAlive && c.IsAlive)) cur = i;
         }
 
+        if (OrderFree)
+        {
+            // Ordre libre : cartes vivantes rangées par carte (la place n'est plus visible, l'information cachée est donc gardée).
+            bySlot.Fill(-1);
+            var n = 0;
+            foreach (var i in Ranked(p)) bySlot[n++] = i;
+        }
         // Information cachée : les cartes adverses enfumées sont rangées entre elles dans l'ordre du deck (Uid).
-        if (p.Id != viewer)
+        else if (p.Id != viewer)
         {
             Span<int> hiddenSlots = stackalloc int[CardsPerSide];
             var n = 0;
@@ -180,6 +194,32 @@ public sealed class PositionEncoder
             var block = x.Slice(PlayerSize + k * CardSize, CardSize);
             if (bySlot[k] >= 0 && p.Board[bySlot[k]].IsAlive) EncodeCard(duel, p.Board[bySlot[k]], block);
         }
+    }
+
+    /// <summary>Ordre libre : cartes vivantes du plateau (cases 1 à 4) rangées par identifiant de carte (puis Uid).</summary>
+    internal static List<int> Ranked(PlayerState p)
+    {
+        var list = new List<int>(CardsPerSide);
+        for (var i = 0; i < p.Board.Count; i++)
+        {
+            var c = p.Board[i];
+            if (c.IsAlive && c.Slot >= 1 && c.Slot <= CardsPerSide) list.Add(i);
+        }
+        list.Sort((a, b) =>
+        {
+            var d = string.CompareOrdinal(p.Board[a].Def.Id, p.Board[b].Def.Id);
+            return d != 0 ? d : string.CompareOrdinal(p.Board[a].Uid, p.Board[b].Uid);
+        });
+        if (list.Count > CardsPerSide) list.RemoveRange(CardsPerSide, list.Count - CardsPerSide);
+        return list;
+    }
+
+    /// <summary>Ordre libre : rang (1 à 4) de la carte parmi les cartes vivantes de son camp ; 0 si elle n'y est pas.</summary>
+    internal static int RankOf(PlayerState p, CardState c)
+    {
+        var r = Ranked(p);
+        for (var k = 0; k < r.Count; k++) if (ReferenceEquals(p.Board[r[k]], c)) return k + 1;
+        return 0;
     }
 
     private void EncodeCard(Duel duel, CardState c, Span<float> x)

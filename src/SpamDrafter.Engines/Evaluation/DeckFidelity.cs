@@ -49,7 +49,14 @@ public static class DeckFidelity
     /// <summary>Juge « oracle:&lt;fichier&gt; » (phase 20) : un autre oracle de deck que celui des données, pour comparer deux oracles.</summary>
     public const string OracleFilePrefix = "oracle:";
 
-    public static bool IsOracle(string judge) => judge == OracleJudge || judge.StartsWith(OracleFilePrefix, StringComparison.OrdinalIgnoreCase);
+    /// <summary>Juge « fiches:&lt;fichier&gt; » (04/12/2026) : oracle qui lit les fiches des cartes au lieu de leurs noms.</summary>
+    public const string SheetFilePrefix = "fiches:";
+
+    public static bool IsOracle(string judge) => judge == OracleJudge || judge.StartsWith(OracleFilePrefix, StringComparison.OrdinalIgnoreCase)
+                                                  || judge.StartsWith(SheetFilePrefix, StringComparison.OrdinalIgnoreCase);
+
+    private static string? SheetFile(string judge) =>
+        judge.StartsWith(SheetFilePrefix, StringComparison.OrdinalIgnoreCase) ? judge[SheetFilePrefix.Length..].Trim('"') : null;
 
     /// <summary>Oracle d'un juge « oracle » (celui des données) ou « oracle:&lt;fichier&gt; » (lu dans ce fichier).</summary>
     public static DeckOracle? OracleOf(SimKnowledge kb, string judge, DeckOracle? dataOracle) =>
@@ -95,7 +102,8 @@ public static class DeckFidelity
         int pairs, ulong seed, DeckOracle? oracle)
     {
         var text = $"{kb.GameVersion}\n{PlayerWeightsFile.Fingerprint(kb.PlayerWeights)}\n{judge}\n{pairs}\n{seed}\n" +
-                   (IsOracle(judge) ? OracleOf(kb, judge, oracle) is { } o ? o.Sha256 ?? o.Signature : "-" : "") + "\n" +
+                   (SheetFile(judge) is { } sf ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(sf)))
+                    : IsOracle(judge) ? OracleOf(kb, judge, oracle) is { } o ? o.Sha256 ?? o.Signature : "-" : "") + "\n" +
                    string.Join('/', decks.Select(d => Key(d.Deck))) + "\n" + string.Join('/', field.Select(Key));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];
     }
@@ -121,7 +129,13 @@ public static class DeckFidelity
         }
         var watch = System.Diagnostics.Stopwatch.StartNew();
         FidelityJudge result;
-        if (IsOracle(judge))
+        if (SheetFile(judge) is { } sheetFile)
+        {
+            var sheet = SheetOracle.Load(kb, sheetFile);
+            var scores = decks.Select(d => sheet.Score(d.Deck, field)).ToList();
+            result = new FidelityJudge(judge, key, scores, scores, scores, 0, 0, 0, watch.Elapsed.TotalSeconds);
+        }
+        else if (IsOracle(judge))
         {
             var judgeOracle = OracleOf(kb, judge, oracle) ?? throw new ArgumentException("Juge « oracle » demandé, mais aucun oracle de deck n'est chargé.");
             var scores = decks.Select(d => judgeOracle.Score(d.Deck, field)).ToList();

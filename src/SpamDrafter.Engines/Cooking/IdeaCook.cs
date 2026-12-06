@@ -50,7 +50,7 @@ public static class IdeaCook
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var pool = kb.Cards.Select(c => c.Id).Where(id => s.Owned is null || s.Owned.ContainsKey(id)).Order(StringComparer.Ordinal).ToList();
         string? TalentFor(string id, bool carrier, FixedCard? f) =>
-            f?.TalentId ?? GrandCuisinier.Allowed(kb, id, s.Owned).Prepend(null).OrderByDescending(t => RoleValue(kb, id, t, carrier)).First();
+            f?.TalentId ?? GrandCuisinier.TalentOptions(kb, id, s.Owned).OrderByDescending(t => RoleValue(kb, id, t, carrier)).First();
         progress?.Report(("Recherche des idées de victoire…", 0));
 
         // 1. Idées : porteurs possibles.

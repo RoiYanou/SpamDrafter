@@ -65,9 +65,10 @@ public sealed record CookSettings
     public double Guided { get; init; } = 0.5;
     /// <summary>
     /// Écart maximal (en score de confirmation) entre la meilleure proposition et les suivantes : une proposition
-    /// différente mais beaucoup plus faible n'est pas montrée (réglage de présentation).
+    /// différente mais beaucoup plus faible n'est pas montrée (réglage de présentation). Refonte (D-120) : l'utilisateur veut
+    /// toujours 3 decks, même si le 3ᵉ est faible : 1 = aucun filtre.
     /// </summary>
-    public double ProposalGap { get; init; } = 0.20;
+    public double ProposalGap { get; init; } = 1.0;
     /// <summary>
     /// D-098 : oracle de deck utilisé pour le TRI à la place des duels de <see cref="ScreenPlayer"/> (quelques microsecondes par
     /// deck au lieu de dizaines de duels). La confirmation reste faite par de vrais duels. Null = tri par duels (comme avant).
@@ -90,6 +91,16 @@ public sealed record CookSettings
     /// doivent servir à une autre carte (note des priorités, plus une pénalité de (1 − part des dons qui servent) × ce réglage).
     /// </summary>
     public double Exploit { get; init; }
+    /// <summary>
+    /// Refonte (D-120, étape 3) : choix final « victoires d'abord, puis besoins ». Parmi les decks confirmés à au plus cette perte de
+    /// victoires (0,05 = 5 points) du meilleur, celui qui répond le mieux aux besoins des cartes imposées (<see cref="CookNeeds"/>)
+    /// passe devant. Null = choix habituel.
+    /// </summary>
+    public double? NeedsTolerance { get; init; }
+    /// <summary>Étape 4b (D-120) : poids de la note des besoins dans le tri de la recherche (avec <see cref="NeedsTolerance"/>).</summary>
+    public double NeedsWeight { get; init; }
+    /// <summary>Corrections des besoins par carte (fichier de données de la version), ou null.</summary>
+    public IReadOnlyDictionary<string, NeedCorrection>? NeedCorrections { get; init; }
     /// <summary>Recherche d'une orientation à l'intérieur de « Tout » (pas de nouveau partage).</summary>
     internal bool SubRun { get; init; }
 
@@ -130,6 +141,10 @@ public sealed record CookResult(IReadOnlyList<CookProposal> Proposals, int Decks
 /// </summary>
 public static class GrandCuisinier
 {
+    /// <summary>Étape 4b (D-120) : nombre de cartes « aides » des besoins essayées, d'élites qui reçoivent une variante
+    /// « besoins » à chaque génération, et de decks « besoins » ajoutés à la confirmation. Réglages de l'outil.</summary>
+    private const int NeedHelpers = 12, NeedVariantElites = 6, NeedCandidates = 2;
+
     public static CookResult Cook(SimKnowledge kb, IReadOnlyList<FixedCard> selection, CookSettings? settings = null,
         CancellationToken cancel = default, IProgress<CookProgress>? progress = null)
     {
@@ -167,10 +182,43 @@ public static class GrandCuisinier
         };
         // Avec une orientation : le talent d'une carte est choisi pour la synergie (celui qui monte le plus la note des priorités).
         Func<IReadOnlyList<DuelSlot>, int, string?>? talentPick = focus is not { } ft ? null : (d, i) =>
-            Allowed(kb, d[i].CardId, owned).Prepend(null)
+            TalentOptions(kb, d[i].CardId, owned)
                 .Select(t => (t, v: Prio(d.Select((x, k) => k == i ? x with { TalentId = t } : x).ToList(), ft)))
                 .OrderByDescending(x => x.v).ThenBy(x => x.t, StringComparer.Ordinal).First().t;
         var guide = s.Guided > 0 ? new Guide(CardProfiles.For(kb), s.Guided, gain, talentPick) : null;
+
+        // Refonte (D-120, étape 4b) : les besoins des cartes imposées pendant la recherche. Les cartes qui couvrent le mieux leurs
+        // besoins (seules avec elles) sont repérées une fois ; une variante « besoins » met la meilleure de ces aides à la place
+        // d'une carte libre (celle qui monte le plus la note des besoins du deck).
+        var needsOn = s.NeedsTolerance is not null && free > 0;
+        var needMemo = new System.Collections.Concurrent.ConcurrentDictionary<string, double>();
+        double Needs(IReadOnlyList<DuelSlot> d) => needMemo.GetOrAdd(Key(d), _ => CookNeeds.Score(kb, d, selectedIds, s.NeedCorrections));
+        var imposed = selection.Select(f => new DuelSlot(f.CardId, f.TalentId)).ToList();
+        var helpers = !needsOn ? [] : allIds.Where(id => !selectedIds.Contains(id))
+            .Select(id => (id, v: CookNeeds.Score(kb, imposed.Append(new DuelSlot(id, null)).ToList(), selectedIds, s.NeedCorrections)))
+            .OrderByDescending(x => x.v).ThenBy(x => x.id, StringComparer.Ordinal).Take(NeedHelpers).Select(x => x.id).ToArray();
+        IReadOnlyList<DuelSlot>? NeedsVariant(IReadOnlyList<DuelSlot> deck)
+        {
+            var baseValue = Needs(deck);
+            IReadOnlyList<DuelSlot>? best = null;
+            var bestValue = baseValue + 1e-9;
+            var present = deck.Select(x => x.CardId).ToHashSet();
+            for (var i = 0; i < deck.Count; i++)
+            {
+                if (selectedIds.Contains(deck[i].CardId)) continue;
+                foreach (var h in helpers)
+                {
+                    if (present.Contains(h)) continue;
+                    foreach (var t in TalentOptions(kb, h, owned))
+                    {
+                        var d = deck.Select((x, k) => k == i ? new DuelSlot(h, t) : x).ToList();
+                        var v = Needs(d);
+                        if (v > bestValue) { bestValue = v; best = d; }
+                    }
+                }
+            }
+            return best;
+        }
 
         var useMeta = s.Meta is { Count: > 0 };
         var randomScreen = useMeta
@@ -200,7 +248,8 @@ public static class GrandCuisinier
         // plus en tête).
         double Bonus(IReadOnlyList<DuelSlot> d) => Penalty(d) + (s.CoherenceWeight == 0 ? 0
             : s.CoherenceWeight * (coherence.GetOrAdd(Key(d), _ => IdeaCook.JudgedCoherence(kb, d)) - 0.5))
-            + (focus is { } f ? s.PriorityWeight * (Prio(d, f) - 0.5) : 0);
+            + (focus is { } f ? s.PriorityWeight * (Prio(d, f) - 0.5) : 0)
+            + (needsOn && s.NeedsWeight > 0 ? s.NeedsWeight * (Needs(d) - 0.5) : 0);
         var scores = new Dictionary<string, (IReadOnlyList<DuelSlot> Deck, double Score)>();
         var seen = new HashSet<string>();
         var lastScore = new Dictionary<string, double>();
@@ -274,6 +323,9 @@ public static class GrandCuisinier
                         batch.Add(d);
                         break;
                     }
+            if (needsOn)
+                foreach (var e in elites.Take(NeedVariantElites))
+                    if (NeedsVariant(e.Deck) is { } nv && !seen.Contains(Key(nv)) && keys.Add(Key(nv))) batch.Add(nv);
             if (batch.Count == 0) break;   // plus rien de nouveau à essayer (petite sélection : tout est vu)
             Screen(batch);
         }
@@ -286,6 +338,15 @@ public static class GrandCuisinier
         var candidates = PickDiverse(rankedDecks, selection, s.Proposals, MinDifference(free, strict: true), fill: false);
         foreach (var d in PickDiverse(rankedDecks, selection, confirmCount, MinDifference(free, strict: false), fill: true))
             if (candidates.Count < confirmCount && candidates.All(c => Key(c) != Key(d))) candidates.Add(d);
+        if (needsOn && ranked.Count > 0 && s.NeedsTolerance is { } ntol)
+        {
+            // Les decks proches du meilleur (tri) qui couvrent le mieux les besoins sont confirmés eux aussi.
+            var top = ranked[0].Score;
+            var near = ranked.Where(r => r.Score >= top - ntol).Select(r => r.Deck)
+                .OrderByDescending(Needs).ThenBy(Key, StringComparer.Ordinal).ToList();
+            foreach (var d in PickDiverse(near, selection, NeedCandidates, MinDifference(free, strict: false), fill: false))
+                if (candidates.All(c => Key(c) != Key(d))) candidates.Add(d);
+        }
         var confirmField = ReferenceField.Of(randomConfirm.Decks.Concat(candidates));
         var screenTime = watch.Elapsed;
         var screenDone = duels;
@@ -296,7 +357,8 @@ public static class GrandCuisinier
 
         // 4. Propositions : meilleurs confirmés, différents les uns des autres.
         var byConfirm = confirmed.OrderByDescending(e => e.Score + Bonus(e.Deck)).ThenBy(e => Key(e.Deck), StringComparer.Ordinal).ToList();
-        var chosen = PickDiverse(byConfirm.Select(e => e.Deck).ToList(), selection, s.Proposals, MinDifference(free, strict: true), fill: false);
+        byConfirm = NeedsFirst(kb, byConfirm, selectedIds, s);
+        var chosen = PickProposals(byConfirm.Select(e => e.Deck).ToList(), selection, s.Proposals, free);
         var proposals = chosen.Select(d => new CookProposal(d, lastScore[Key(d)], byConfirm.First(e => Key(e.Deck) == Key(d)), focus)).ToList();
         if (proposals.Count > 1)
         {
@@ -347,8 +409,9 @@ public static class GrandCuisinier
             + s.PriorityWeight * (CookPriorities.Score(kb, d, origin[Key(d)], precisionAvailable, selectedIds, s.Exploit) - 0.5)
             - s.Exploit * (1 - CookPriorities.ImposedGiftsUsed(kb, d, selectedIds));
         var byConfirm = confirmed.OrderByDescending(e => e.Score + Coh(e.Deck)).ThenBy(e => Key(e.Deck), StringComparer.Ordinal).ToList();
+        byConfirm = NeedsFirst(kb, byConfirm, selectedIds, s);
         var free = kb.Settings.CardsPerDeck - selection.Count;
-        var chosen = PickDiverse(byConfirm.Select(e => e.Deck).ToList(), selection, s.Proposals, MinDifference(free, strict: true), fill: false);
+        var chosen = PickProposals(byConfirm.Select(e => e.Deck).ToList(), selection, s.Proposals, free);
         var proposals = chosen.Select(d =>
         {
             var from = found.First(x => Key(x.Deck) == Key(d));
@@ -362,6 +425,20 @@ public static class GrandCuisinier
         progress?.Report(new CookProgress(CookStage.Done, 1));
         return new CookResult(proposals, subs.Sum(r => r.DecksScreened), duels, watch.Elapsed, randomConfirm.Decks.Count, useMeta,
             subs.Aggregate(TimeSpan.Zero, (t, r) => t + r.ScreenTime), watch.Elapsed - screenTime);
+    }
+
+    /// <summary>
+    /// Choix « victoires d'abord, puis besoins » (<see cref="CookSettings.NeedsTolerance"/>) : les decks à au plus la tolérance du
+    /// meilleur score de confirmation passent devant, rangés par note des besoins ; les autres suivent dans l'ordre reçu.
+    /// </summary>
+    private static List<DeckEvaluation> NeedsFirst(SimKnowledge kb, List<DeckEvaluation> ordered, IReadOnlyCollection<string> selected, CookSettings s)
+    {
+        if (s.NeedsTolerance is not { } tol || ordered.Count < 2) return ordered;
+        var best = ordered.Max(e => e.Score);
+        var near = ordered.Where(e => e.Score >= best - tol)
+            .OrderByDescending(e => CookNeeds.Score(kb, e.Deck, selected, s.NeedCorrections)).ThenByDescending(e => e.Score)
+            .ThenBy(e => Key(e.Deck), StringComparer.Ordinal).ToList();
+        return near.Concat(ordered.Where(e => e.Score < best - tol)).ToList();
     }
 
     private sealed class CookRelay(Action<CookProgress> report) : IProgress<CookProgress>
@@ -402,13 +479,21 @@ public static class GrandCuisinier
         deck.Select(x => selection.FirstOrDefault(f => f.CardId == x.CardId)?.TalentId is { } t
             ? x with { TalentId = t } : x with { TalentId = RandomTalent(kb, x.CardId, rng) }).ToList();
 
-    /// <summary>Talent au hasard parmi ceux de la carte, ou aucun (comme le Deck builder).</summary>
+    /// <summary>Talent au hasard parmi ceux de la carte ; aucun seulement si elle n'en a pas (05/12/2026, demande de l'utilisateur :
+    /// toute carte du deck porte un talent si elle en possède un).</summary>
     private static string? RandomTalent(SimKnowledge kb, string cardId, Rng rng, IReadOnlyDictionary<string, int>? owned = null)
     {
         var talents = Allowed(kb, cardId, owned);
-        var k = rng.Next(0, talents.Count + 1);
-        return k == 0 ? null : talents[k - 1];
+        return talents.Count == 0 ? null : talents[rng.Next(0, talents.Count)];
     }
+
+    /// <summary>Talents qu'on essaie pour une carte : les siens (possédés), ou « aucun » seulement si elle n'en a pas.</summary>
+    internal static IReadOnlyList<string?> TalentOptions(SimKnowledge kb, string cardId, IReadOnlyDictionary<string, int>? owned) =>
+        Allowed(kb, cardId, owned) is { Count: > 0 } t ? t.Cast<string?>().ToList() : [null];
+
+    /// <summary>Le deck où chaque carte sans talent prend son premier talent possédé (point de départ de la recherche des talents).</summary>
+    internal static List<DuelSlot> WithFirstTalents(SimKnowledge kb, IReadOnlyList<DuelSlot> deck, IReadOnlyDictionary<string, int>? owned) =>
+        deck.Select(x => x.TalentId is null ? x with { TalentId = TalentOptions(kb, x.CardId, owned)[0] } : x).ToList();
 
     /// <summary>Les talents qu'on peut mettre sur la carte : tous (sans collection), ou les n premiers que le joueur possède.</summary>
     internal static IReadOnlyList<string> Allowed(SimKnowledge kb, string cardId, IReadOnlyDictionary<string, int>? owned)
@@ -463,9 +548,9 @@ public static class GrandCuisinier
         {
             var i = talentSlots[rng.Next(0, talentSlots.Count)];
             var talents = Allowed(kb, d[i].CardId, owned);
-            var options = new List<string?> { null };
-            options.AddRange(talents);
+            var options = talents.Cast<string?>().ToList();
             options.Remove(d[i].TalentId);
+            if (options.Count == 0) options.Add(d[i].TalentId);
             var picked = guide?.TalentPick is { } pick && rng.NextDouble() < guide.Share ? pick(d, i) : d[i].TalentId;
             d[i] = d[i] with { TalentId = picked != d[i].TalentId ? picked : options[rng.Next(0, options.Count)] };
         }
@@ -487,6 +572,26 @@ public static class GrandCuisinier
     /// Candidats à confirmer : au moins 1 carte libre différente.
     /// </summary>
     internal static int MinDifference(int free, bool strict) => free == 0 ? 0 : strict && free >= 3 ? 2 : 1;
+
+    /// <summary>
+    /// Propositions (D-120 : toujours <paramref name="count"/> decks s'il y en a assez) : d'abord des decks bien différents,
+    /// puis on relâche la différence demandée pas à pas (1 carte libre, puis talents ou ordre seulement).
+    /// </summary>
+    internal static List<IReadOnlyList<DuelSlot>> PickProposals(IReadOnlyList<IReadOnlyList<DuelSlot>> ordered,
+        IReadOnlyList<FixedCard> selection, int count, int free)
+    {
+        var fixedIds = selection.Select(f => f.CardId).ToHashSet();
+        HashSet<string> Free(IReadOnlyList<DuelSlot> d) => d.Select(x => x.CardId).Where(id => !fixedIds.Contains(id)).ToHashSet();
+        var chosen = new List<IReadOnlyList<DuelSlot>>();
+        foreach (var md in new[] { MinDifference(free, strict: true), MinDifference(free, strict: false), 0 }.Distinct())
+            foreach (var d in ordered)
+            {
+                if (chosen.Count == count) return chosen;
+                var f = Free(d);
+                if (chosen.All(c => Key(c) != Key(d) && f.Except(Free(c)).Count() >= md)) chosen.Add(d);
+            }
+        return chosen;
+    }
 
     /// <summary>
     /// Choisit dans l'ordre les decks assez différents des précédents. <paramref name="fill"/> : s'il en manque,

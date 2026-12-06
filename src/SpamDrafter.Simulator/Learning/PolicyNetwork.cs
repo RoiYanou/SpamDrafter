@@ -34,16 +34,21 @@ public sealed class PolicyNetwork
     {
         // Codage d'origine, ou avec des notions (phase R4) : celui dont l'empreinte est celle du réseau.
         var all = Cache.GetValue(kb, _ => new System.Collections.Concurrent.ConcurrentDictionary<string, Encoders>(StringComparer.Ordinal));
-        Encoders Make(string notions) => all.GetOrAdd(notions, n =>
+        // Clé : notions, puis « |libre » pour l'ordre libre (refonte, étape 6).
+        Encoders Make(string notions, bool free) => all.GetOrAdd(notions + (free ? "|libre" : ""), _ =>
         {
-            var p = new PositionEncoder(kb);
-            var a = new ActionEncoder(kb, p, n.Length == 0 ? null : ActionNotions.Create(n, kb));
+            var p = new PositionEncoder(kb, free);
+            var a = new ActionEncoder(kb, p, notions.Length == 0 ? null : ActionNotions.Create(notions, kb));
             return new Encoders(p, a, SignatureOf(p, a));
         });
-        var e = Make("");
-        if (e.Signature != Network.EncoderSignature)
+        var e = Make("", false);
+        foreach (var free in new[] { false, true })
+        {
+            if (e.Signature == Network.EncoderSignature) break;
+            if (free && Make("", true) is var f && f.Signature == Network.EncoderSignature) { e = f; break; }
             foreach (var n in ActionNotions.Names)
-                if (Make(n) is var m && m.Signature == Network.EncoderSignature) { e = m; break; }
+                if (Make(n, free) is var m && m.Signature == Network.EncoderSignature) { e = m; break; }
+        }
         if (e.Signature != Network.EncoderSignature || e.Position.Size + e.Action.Size != Network.Inputs)
             throw new InvalidOperationException(
                 $"Cette politique a appris avec d'autres codages (empreinte {Network.EncoderSignature}, ici {e.Signature}) : " +

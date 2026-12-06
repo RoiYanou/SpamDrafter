@@ -13,6 +13,9 @@ public sealed record AnalysisSettings
     /// <summary>Adversaires de chaque mesure (au hasard pour la force, de même niveau pour le reste).</summary>
     public int Opponents { get; init; } = 30;
     public int Pairs { get; init; } = 2;
+    /// <summary>Refonte du Cuisinier (D-120, étape 4a) : la force de <see cref="GrandAnalyseur.MeasureStrength"/> est mesurée sur
+    /// ce nombre d'ordres tournants du deck (1 = l'ordre donné), chacun avec <see cref="Pairs"/> paires par adversaire.</summary>
+    public int Orders { get; init; } = 1;
     /// <summary>Joueur des mesures nombreuses (classement du groupe, rôles, synergies, adversaires dangereux).</summary>
     public string RolePlayer { get; init; } = "rapide";
     /// <summary>Cartes de remplacement essayées pour mesurer le rôle d'une carte (ou d'une paire).</summary>
@@ -189,7 +192,16 @@ public static class GrandAnalyseur
     {
         var field = s.Meta is { Count: >= 2 } meta ? ReferenceField.Of(meta.Select(m => m.Deck)) : ReferenceField.Random(kb, s.Opponents, s.FieldSeed);
         var main = new EvaluationSettings { Player = s.Player, PairsPerOpponent = s.Pairs, Seed = s.Seed, Parallel = s.Parallel };
-        return Measured.OfScores(Outcomes(DeckEvaluator.EvaluateMany(kb, [deck], field, main, cancel)[0]));
+        if (s.Orders <= 1) return Measured.OfScores(Outcomes(DeckEvaluator.EvaluateMany(kb, [deck], field, main, cancel)[0]));
+        // Ordres tournants (D-120) : l'effet de la place vient des IA (REFONTE1_ORDRE.md) ; la moyenne sur les ordres le neutralise.
+        var all = new List<double>();
+        for (var r = 0; r < s.Orders; r++)
+        {
+            var k = r % deck.Count;
+            var rotated = deck.Skip(k).Concat(deck.Take(k)).ToList();
+            all.AddRange(Outcomes(DeckEvaluator.EvaluateMany(kb, [rotated], field, main with { Seed = s.Seed + 7919UL * (ulong)r }, cancel)[0]));
+        }
+        return Measured.OfScores(all.ToArray());
     }
 
     public static AnalysisReport Analyse(SimKnowledge kb, IReadOnlyList<DuelSlot> deck, AnalysisSettings? settings = null,

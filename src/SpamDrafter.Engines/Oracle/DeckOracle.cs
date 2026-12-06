@@ -124,6 +124,89 @@ public sealed class DeckOracle
     public double Score(IReadOnlyList<DuelSlot> deck, IReadOnlyList<IReadOnlyList<DuelSlot>> opponents) =>
         opponents.Count == 0 ? 0.5 : opponents.Average(o => WinProbability(deck, o));
 
+    /// <summary>
+    /// Refonte (D-120) : calcul rapide du même score contre un groupe d'adversaires fixé. Un deck n'allume que quelques cases :
+    /// la 1ʳᵉ couche du réseau est donc la somme d'une base et de quelques colonnes, calculées une fois. Résultat identique à
+    /// <see cref="Score"/> (aux arrondis près), des centaines de fois plus vite.
+    /// </summary>
+    public FastScorer Prepare(IReadOnlyList<IReadOnlyList<DuelSlot>> opponents) => new(this, opponents);
+
+    public sealed class FastScorer
+    {
+        private readonly DeckOracle _o;
+        private readonly int _h;
+        private readonly float[] _h0;
+        private readonly float[] _delta;   // [entrée][neurone]
+        private readonly float[][] _oppFirst, _oppSecond;
+        private readonly int _width;
+
+        internal FastScorer(DeckOracle o, IReadOnlyList<IReadOnlyList<DuelSlot>> opponents)
+        {
+            _o = o;
+            var net = o.Network;
+            var n = net.Inputs;
+            _h = net.Layers[1];
+            _width = net.Layers.Max();
+            var w = net.Weights[0];
+            _h0 = new float[_h];
+            _delta = new float[n * _h];
+            for (var i = 0; i < n; i++)
+            {
+                var z0 = Math.Clamp((0 - net.Mean[i]) * net.InvStd[i], -8f, 8f);
+                var z1 = Math.Clamp((1 - net.Mean[i]) * net.InvStd[i], -8f, 8f);
+                for (var k = 0; k < _h; k++)
+                {
+                    _h0[k] += w[k * n + i] * z0;
+                    _delta[i * _h + k] = w[k * n + i] * (z1 - z0);
+                }
+            }
+            for (var k = 0; k < _h; k++) _h0[k] += net.Biases[0][k];
+            _oppFirst = opponents.Select(d => Sum(d, 0)).ToArray();
+            _oppSecond = opponents.Select(d => Sum(d, o.DeckSize)).ToArray();
+        }
+
+        public int Hidden => _h;
+
+        /// <summary>Somme des colonnes d'un deck placé en premier (offset 0) ou en second (offset = taille d'un deck).</summary>
+        public float[] Sum(IReadOnlyList<DuelSlot> deck, int offset)
+        {
+            var v = new float[_h];
+            Span<int> idx = stackalloc int[2 * deck.Count];
+            var m = _o.Indices(deck, idx);
+            foreach (var i in idx[..m]) Add(v, i + offset);
+            return v;
+        }
+
+        /// <summary>Ajoute la colonne de l'entrée <paramref name="input"/> à <paramref name="v"/>.</summary>
+        public void Add(float[] v, int input)
+        {
+            var d = _delta.AsSpan(input * _h, _h);
+            for (var k = 0; k < _h; k++) v[k] += d[k];
+        }
+
+        /// <summary>Cases allumées par une carte (et son talent) : index de la carte, puis du couple carte + talent s'il existe.</summary>
+        public int Inputs(DuelSlot slot, Span<int> into) => _o.Indices([slot], into);
+        public int DeckSize => _o.DeckSize;
+
+        /// <summary>Score (0 à 1) d'un deck décrit par ses sommes « en premier » et « en second ».</summary>
+        public double Score(float[] first, float[] second, float[] a, float[] b)
+        {
+            double total = 0;
+            for (var j = 0; j < _oppFirst.Length; j++)
+            {
+                for (var k = 0; k < _h; k++) a[k] = _h0[k] + first[k] + _oppSecond[j][k];
+                var ab = ValueNetwork.Sigmoid(_o.Network.FinishFromFirstLayer(a, b));
+                for (var k = 0; k < _h; k++) a[k] = _h0[k] + _oppFirst[j][k] + second[k];
+                var ba = ValueNetwork.Sigmoid(_o.Network.FinishFromFirstLayer(a, b));
+                total += 0.5 * (ab + 1 - ba);
+            }
+            return _oppFirst.Length == 0 ? 0.5 : total / _oppFirst.Length;
+        }
+
+        public double Score(IReadOnlyList<DuelSlot> deck) => Score(Sum(deck, 0), Sum(deck, _o.DeckSize), Scratch(), Scratch());
+        public float[] Scratch() => new float[_width];
+    }
+
     private void Fill(Span<float> x, ReadOnlySpan<int> first, ReadOnlySpan<int> second)
     {
         x.Clear();

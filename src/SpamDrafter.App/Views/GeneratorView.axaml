@@ -28,28 +28,8 @@
     <Border Grid.Column="2" Classes="panel" Padding="14">
     <DockPanel>
       <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Cuisine" FontSize="22" Foreground="{StaticResource BrushYellow}" Margin="-24,-12,-24,-2" />
-      <!-- La recette (plat, exploitation), les boutons et l'avancement restent toujours visibles en bas de la colonne. -->
+      <!-- Les boutons et l'avancement restent toujours visibles en bas de la colonne. -->
       <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,8,0,0">
-        <TextBlock Text="Le plat" FontWeight="SemiBold" />
-        <ListBox ItemsSource="{Binding FocusOptions}" SelectedItem="{Binding SelectedFocus}" Background="Transparent" SelectionMode="Single,AlwaysSelected">
-          <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ListBox.ItemsPanel>
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:FocusMode">
-              <TextBlock Text="{Binding Name}" HorizontalAlignment="Center" FontWeight="SemiBold" />
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-        <TextBlock Text="{Binding FocusText}" TextWrapping="Wrap" FontSize="12" Opacity="0.85" FontStyle="Italic" />
-        <TextBlock Text="Gagner ou exploiter la carte" FontWeight="SemiBold" Margin="0,4,0,0" />
-        <ListBox ItemsSource="{Binding ExploitOptions}" SelectedItem="{Binding SelectedExploit}" Background="Transparent" SelectionMode="Single,AlwaysSelected">
-          <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></ListBox.ItemsPanel>
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:ExploitMode">
-              <TextBlock Text="{Binding Name}" HorizontalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" />
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-        <TextBlock Text="{Binding ExploitText}" TextWrapping="Wrap" FontSize="12" Opacity="0.85" FontStyle="Italic" />
         <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
           <Button Content="Lancer la cuisine" Command="{Binding GenerateCommand}" Classes="primary" Padding="16,8" />
           <Button Content="Annuler" Command="{Binding CancelCommand}" Classes="danger" />
@@ -64,6 +44,15 @@
         <TextBlock Text="{Binding Problem}" Classes="warn" TextWrapping="Wrap" IsVisible="{Binding HasProblem}" />
         <TextBlock Text="{Binding Tip, StringFormat='Astuce : {0}'}" IsVisible="{Binding IsBusy}" TextWrapping="Wrap" FontSize="12"
                    Foreground="{StaticResource BrushYellow}" />
+      </StackPanel>
+      <!-- Deux Cuisiniers à comparer (04/12/2026) : Type 1 sans l'oracle, Type 2 avec. -->
+      <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,2,0,8">
+        <!-- Type 2 (force) désactivé pour le moment (06/12/2026) : le choix est masqué, le Type 1 est la cuisine principale. -->
+        <TabStrip SelectedIndex="{Binding CookType}" IsEnabled="{Binding !IsBusy}" IsVisible="False">
+          <TabStripItem Content="Type 1" FontSize="16" ToolTip.Tip="Synergie : exploiter au mieux la carte imposée" />
+          <TabStripItem Content="Type 2" FontSize="16" ToolTip.Tip="Force : chercher des decks forts" />
+        </TabStrip>
+        <TextBlock Text="{Binding CookTypeText}" TextWrapping="Wrap" FontSize="12" Opacity="0.85" FontStyle="Italic" />
       </StackPanel>
       <ScrollViewer>
       <StackPanel Spacing="8" Margin="0,0,8,0">
@@ -92,6 +81,47 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <!-- Orientation élémentaire (06/12/2026) : éléments que les cartes ajoutées doivent exploiter ; aucun = cuisine par défaut. -->
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,10,0,0">
+          <TextBlock Text="Orientation élémentaire" Classes="hot" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Content="Tout sélectionner" Command="{Binding SelectAllElementsCommand}" Padding="10,5" IsEnabled="{Binding !IsBusy}" />
+          <Button Grid.Column="2" Content="Tout désélectionner" Command="{Binding ClearElementsCommand}" Classes="danger" Padding="10,5" IsEnabled="{Binding !IsBusy}" />
+        </Grid>
+        <ItemsControl ItemsSource="{Binding ElementChoices}" IsEnabled="{Binding !IsBusy}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ElementPick">
+              <Button Classes="logofilter" Command="{Binding ToggleCommand}" ToolTip.Tip="{Binding Tip}">
+                <Image Source="{Binding ShownIcon}" Height="30" Stretch="Uniform" />
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="{Binding ElementsText}" TextWrapping="Wrap" FontSize="12" Opacity="0.75" />
+        <!-- Ingrédients écartés : le Cuisinier ne les met pas dans ses decks (gardés entre les sessions). -->
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,10,0,0">
+          <TextBlock Text="Ingrédients écartés" Classes="hot" VerticalAlignment="Center" />
+          <ToggleButton Grid.Column="1" Content="Écarter des ingrédients" IsChecked="{Binding ExcludeMode}" IsEnabled="{Binding !IsBusy}"
+                        Padding="10,5" ToolTip.Tip="Puis clique, dans la liste à gauche, sur les cartes que le Cuisinier ne doit pas utiliser" />
+          <Button Grid.Column="2" Content="Tout remettre" Command="{Binding ClearExcludedCommand}" Classes="danger" Padding="10,5" IsVisible="{Binding HasExcluded}" />
+        </Grid>
+        <TextBlock Text="{Binding ExcludeModeText}" IsVisible="{Binding ExcludeMode}" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource BrushYellow}" />
+        <TextBlock Text="Aucun : le Cuisinier peut utiliser toutes les cartes. Les ingrédients écartés sont gardés d'une session à l'autre."
+                   IsVisible="{Binding !HasExcluded}" TextWrapping="Wrap" FontSize="12" Opacity="0.75" />
+        <ItemsControl ItemsSource="{Binding Excluded}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CardItem">
+              <Border BorderBrush="{StaticResource BrushControlBorder}" Background="#22000000" BorderThickness="1" CornerRadius="8" Padding="8,3,3,3">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontSize="13" TextDecorations="Strikethrough" Opacity="0.85" />
+                  <Button Content="✕" Classes="danger" Padding="6,1" FontSize="11" ToolTip.Tip="Remettre cette carte"
+                          Command="{Binding $parent[UserControl].((vm:GeneratorViewModel)DataContext).ReinstateCommand}" CommandParameter="{Binding}" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
       </StackPanel>
       </ScrollViewer>
     </DockPanel>
@@ -105,7 +135,7 @@
         <DockPanel>
           <TextBlock DockPanel.Dock="Top" Text="{Binding ResultMode}" FontSize="13" Opacity="0.85" Margin="0,4,0,0" />
           <TextBlock DockPanel.Dock="Top" IsVisible="{Binding !HasProposals}" Margin="0,12,0,0" TextWrapping="Wrap" Opacity="0.8" FontSize="14"
-                     Text="Les decks proposés par le Grand Cuisinier pour les ingrédients sélectionnés apparaîtront ici, avec leur note sur 100. Les autres cuisines sont dans l'onglet Historique." />
+                     Text="Les decks proposés par le Grand Cuisinier pour les ingrédients sélectionnés apparaîtront ici. Ils sont classés du plus fort au moins fort contre la méta ; leur note sur 100 se voit dans l'onglet Tester. Les autres cuisines sont dans l'onglet Historique." />
           <ScrollViewer IsVisible="{Binding HasProposals}" Margin="0,8,0,0">
             <ItemsControl ItemsSource="{Binding Proposals}" Grid.IsSharedSizeScope="True">
               <ItemsControl.ItemTemplate>
@@ -118,12 +148,8 @@
                           Margin="0,-4,-4,0" Padding="6,2" FontSize="12" ZIndex="5" ToolTip.Tip="Retirer cette proposition"
                           Command="{Binding $parent[UserControl].((vm:GeneratorViewModel)DataContext).RemoveProposalCommand}"
                           CommandParameter="{Binding}" />
-                  <WrapPanel ItemSpacing="10" LineSpacing="2" Margin="0,0,34,0" ToolTip.Tip="{Binding NoteDetail}">
+                  <WrapPanel ItemSpacing="10" LineSpacing="2" Margin="0,0,34,0">
                     <TextBlock Text="{Binding Title}" Classes="title" FontSize="18" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding NoteText}" Classes="value" FontSize="18" VerticalAlignment="Center" Foreground="{Binding NoteBrush}" />
-                    <TextBlock Text="{Binding NoteLabel}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{Binding NoteBrush}" />
-                    <TextBlock Text="{Binding WinsText}" Opacity="0.75" FontSize="13" VerticalAlignment="Center" IsVisible="{Binding HasWinsText}" />
-                    <TextBlock Text="{Binding NoteHint}" Opacity="0.6" FontSize="12" VerticalAlignment="Center" IsVisible="{Binding HasNoteHint}" />
                   </WrapPanel>
                   <!-- Les 4 cartes du deck ; à leur droite, quand il y a la place, les cartes imposées pour la génération (nom + talent utilisé), en texte souligné cliquable. -->
                   <WrapPanel Grid.Row="1" ItemSpacing="14" LineSpacing="4">
@@ -143,7 +169,6 @@
                       </ItemsControl>
                     </StackPanel>
                   </WrapPanel>
-                  <ProgressBar Grid.Row="3" Classes="gauge" Minimum="0" Maximum="100" Value="{Binding Gauge}" Height="8" ToolTip.Tip="{Binding NoteDetail}" />
                   <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8">
                     <Button Content="Tester ce deck →" Classes="info" Padding="12,6"
                             Command="{Binding $parent[UserControl].((vm:GeneratorViewModel)DataContext).TestCommand}"

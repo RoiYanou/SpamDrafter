@@ -44,6 +44,44 @@ public class CodageCoupTests
         }
     }
 
+    /// <summary>
+    /// Refonte, étape 6 : en « ordre libre », échanger la place de deux cartes ne change ni la position ni les coups, sauf les
+    /// chiffres des voisines (qui dépendent vraiment de la place) ; le codage d'origine, lui, change.
+    /// </summary>
+    [Fact]
+    public void Ordre_libre_ne_voit_pas_la_place_des_cartes()
+    {
+        if (Kb.Value is not { } kb) return;
+        var pos = new PositionEncoder(kb, orderFree: true);
+        var act = new ActionEncoder(kb, pos);
+        var oldPos = new PositionEncoder(kb);
+        Assert.NotEqual(oldPos.Signature, pos.Signature);
+        Assert.Equal(act.Size, act.FeatureNames.Count);
+        var kept = act.FeatureNames.Select((n, i) => (n, i)).Where(x => !x.n.StartsWith("voisines.", StringComparison.Ordinal)).Select(x => x.i).ToList();
+        int tested = 0, oldChanged = 0;
+        foreach (var (duel, options) in Positions(kb, 60, 18_006))
+        {
+            if (duel.AllCards.Any(c => c.IsSmokeHidden)) continue;
+            var me = duel.CurrentPlayer;
+            var mine = duel.Players[me].Board.Where(c => c.IsAlive && c.Slot is >= 1 and <= 4).Take(2).ToList();
+            if (mine.Count < 2) continue;
+            var before = pos.Encode(duel, me);
+            var beforeOld = oldPos.Encode(duel, me);
+            var beforeActs = options.Select(o => act.Encode(duel, me, o)).ToList();
+            (mine[0].Slot, mine[1].Slot) = (mine[1].Slot, mine[0].Slot);
+            Assert.Equal(before, pos.Encode(duel, me));
+            if (!beforeOld.SequenceEqual(oldPos.Encode(duel, me))) oldChanged++;
+            for (var k = 0; k < options.Count; k++)
+            {
+                var after = act.Encode(duel, me, options[k]);
+                Assert.All(kept, i => Assert.Equal(beforeActs[k][i], after[i]));
+            }
+            tested++;
+        }
+        Assert.True(tested >= 10, $"trop peu de positions ({tested})");
+        Assert.True(oldChanged > 0);
+    }
+
     [Fact]
     public void Taille_noms_et_empreinte_sont_coherents()
     {
