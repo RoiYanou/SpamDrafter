@@ -27,6 +27,7 @@ public partial class DeckBuilderView : UserControl
             if (_dragging && props.IsRightButtonPressed)
             {
                 vm.CancelDrag();
+                DragGhost.Hide();
                 _dragging = false; _pressedSlot = null;
                 e.Pointer.Capture(null);
                 e.Handled = true;
@@ -49,7 +50,9 @@ public partial class DeckBuilderView : UserControl
                 if (!vm.BeginDrag(_pressedSlot)) { _pressedSlot = null; return; }
                 _dragging = true;
                 e.Pointer.Capture(SlotsList);
+                DragGhost.Show(this, _pressedSlot.Card, new Size(112, 165), e);   // la carte, en fantôme, suit le curseur
             }
+            DragGhost.Move(e);
             if (IndexAt(at) is int target) vm.DragTo(target);
         }, RoutingStrategies.Tunnel);
 
@@ -58,12 +61,14 @@ public partial class DeckBuilderView : UserControl
             if (e.InitialPressMouseButton != MouseButton.Left) return;
             if (_dragging && DataContext is DeckBuilderViewModel vm) vm.EndDrag();
             if (_dragging) e.Pointer.Capture(null);
+            DragGhost.Hide();
             _dragging = false; _pressedSlot = null;
         }, RoutingStrategies.Tunnel);
 
         SlotsList.AddHandler(PointerCaptureLostEvent, (_, _) =>
         {
             if (_dragging && DataContext is DeckBuilderViewModel vm) vm.EndDrag();
+            DragGhost.Hide();
             _dragging = false; _pressedSlot = null;
         });
     }
@@ -98,8 +103,12 @@ public partial class DeckBuilderView : UserControl
         InitializeComponent();
         PanelLayout.Attach(RootGrid, "builder", ResetLayout);
         Picker.CardActivated += (_, _) => (DataContext as DeckBuilderViewModel)?.AddCommand.Execute(null);
+        Picker.DropTarget = DeckZone;   // glisser une carte de côté et la déposer sur le deck
         WireSlotDrag();
-        // Un clic droit sur un deck l'ouvre directement dans « Deck en cours » ; un clic sur le deck déjà présélectionné le désélectionne.
+        DragScroll.SetDisabled(SlotsList, true);   // les cartes du deck se déplacent par glisser-déposer
+        // Un clic droit sur un deck l'ouvre directement dans « Deck en cours » ; un clic gauche sur le deck déjà présélectionné le désélectionne
+        // (au relâchement, voir DragScroll).
+        DragScroll.SetToggleSelection(DeckList, true);
         DeckList.AddHandler(PointerPressedEvent, (_, e) =>
         {
             if (DataContext is DeckBuilderViewModel rvm && e.GetCurrentPoint(DeckList).Properties.IsRightButtonPressed
@@ -107,31 +116,8 @@ public partial class DeckBuilderView : UserControl
             {
                 rvm.OpenDeckCommand.Execute(rightClicked);
                 e.Handled = true;
-                return;
-            }
-            if (DataContext is not DeckBuilderViewModel vm || !e.GetCurrentPoint(DeckList).Properties.IsLeftButtonPressed || e.ClickCount > 1) return;
-            var source = e.Source as Avalonia.Visual;
-            if (source?.FindAncestorOfType<Button>() is not null) return;
-            if (source?.FindAncestorOfType<ListBoxItem>() is { DataContext: Deck d } && vm.ListSelection is { } current && current.Id == d.Id)
-            {
-                vm.ListSelection = null;
-                e.Handled = true;
             }
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        // Le menu « Détails et repères » prend toute la largeur de son bouton.
-        if (DetailsButton.Flyout is Flyout { Content: ScrollViewer sv } details)
-        {
-            var scaleBox = new LayoutTransformControl();
-            details.Content = null;
-            scaleBox.Child = sv;
-            details.Content = scaleBox;
-            details.Opening += (_, _) =>
-            {
-                var scale = OverlayMenu.ScaleOf(DetailsButton);
-                scaleBox.LayoutTransform = new Avalonia.Media.ScaleTransform(scale, scale);
-                sv.Width = DetailsButton.Bounds.Width;
-            };
-        }
         DeckSearchBox.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape && DataContext is DeckBuilderViewModel vm) { vm.DeckFilter = ""; e.Handled = true; }
@@ -150,7 +136,7 @@ public partial class DeckBuilderView : UserControl
     private void Emoji_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is DeckBuilderViewModel vm && sender is Button { Tag: string emoji }) vm.DeckEmoji = emoji;
-        EmojiButton.Flyout?.Hide();
+        EmojiButton.IsOpen = false;
     }
 
     private void Present_Click(object? sender, RoutedEventArgs e)

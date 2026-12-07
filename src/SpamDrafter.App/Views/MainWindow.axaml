@@ -39,19 +39,16 @@
             <Border Background="Transparent" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).NavLocked}" PointerPressed="LockedControl_Pressed" />
           </Panel>
         </StackPanel>
-        <Button FontSize="12" Padding="8,2" DataContext="{Binding $parent[Window].DataContext}" ToolTip.Tip="Réglages, aide et données">
-          <Button.Content>
+        <v:Collapse FontSize="12" ButtonPadding="8,2" AlignRight="True" MenuWidth="330" DataContext="{Binding $parent[Window].DataContext}" ToolTip.Tip="Réglages, aide et données">
+          <v:Collapse.Header>
             <StackPanel Orientation="Horizontal" Spacing="6">
               <!-- Engrenage (Material Design Icons, Apache 2.0) -->
               <Path Width="14" Height="14" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" VerticalAlignment="Center"
                     Data="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" />
               <TextBlock Text="Paramètres" VerticalAlignment="Center" />
-              <TextBlock Text="▾" FontSize="10" VerticalAlignment="Center" Opacity="0.8" />
-            </StackPanel>
-          </Button.Content>
-          <Button.Flyout>
-            <Flyout Placement="BottomEdgeAlignedRight">
-              <ScrollViewer MaxHeight="600" Width="310">
+              </StackPanel>
+          </v:Collapse.Header>
+          <ScrollViewer MaxHeight="600" Margin="8">
               <StackPanel Spacing="8" Margin="0,0,14,0" x:DataType="vm:MainViewModel">
                 <TextBlock Classes="title" Text="Paramètres" FontSize="20" />
                 <TextBlock Classes="title glow" Text="Couleurs" FontSize="15" Foreground="{StaticResource BrushYellow}" Margin="-24,-6,-24,-12" />
@@ -97,13 +94,11 @@
                         ToolTip.Tip="Installer un fichier SpamDrafter-donnees-….zip (sans connexion)" />
               </StackPanel>
               </ScrollViewer>
-            </Flyout>
-          </Button.Flyout>
-        </Button>
+        </v:Collapse>
         <TextBlock Text="{Binding Version, StringFormat='Version {0}'}" Opacity="0.6" FontSize="12" VerticalAlignment="Center" />
       </StackPanel>
       <DockPanel>
-        <TextBlock Text="{Binding Header}" Opacity="0.6" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <v:MarqueeText Text="{Binding Header}" Opacity="0.6" FontSize="12" VerticalAlignment="Center" />
       </DockPanel>
     </DockPanel>
     <!-- Phase 15 : interrupteur « Toutes les cartes et talents / Cartes et talents possédés » et accès à la collection. -->
@@ -257,11 +252,7 @@
               <Viewbox Width="26" Height="26" HorizontalAlignment="Left" Margin="17,0,0,0" VerticalAlignment="Center">
             <Canvas Classes="ico i-home" Width="24" Height="24">
               <Path Data="M12 3 L2.5 11.5 H5 V20 a1 1 0 0 0 1 1 H18 a1 1 0 0 0 1 -1 V11.5 H21.5 Z" Fill="#FFC36B" Stroke="#E8782E" StrokeThickness="1.4" StrokeJoin="Round" />
-              <Path x:Name="HomeHole" Data="M9.5 21 V15 a1.2 1.2 0 0 1 1.2 -1.2 h2.6 a1.2 1.2 0 0 1 1.2 1.2 V21 Z" Fill="#4A1E0C" />
-              <!-- Porte coulissante : rognée à l'embrasure, elle glisse vers la gauche et disparaît « dans » le mur. -->
-              <Canvas Width="24" Height="24" Clip="M9.5,13.5 H14.7 V21.2 H9.5 Z">
-                <Path x:Name="HomeDoor" Data="M9.5 21 V15 a1.2 1.2 0 0 1 1.2 -1.2 h2.6 a1.2 1.2 0 0 1 1.2 1.2 V21 Z" Fill="#C45A24" Stroke="#8F3A12" StrokeThickness="0.5" StrokeJoin="Round" />
-              </Canvas>
+              <Path Data="M9.5 21 V15 a1.2 1.2 0 0 1 1.2 -1.2 h2.6 a1.2 1.2 0 0 1 1.2 1.2 V21 Z" Fill="#C45A24" Stroke="#8F3A12" StrokeThickness="0.5" StrokeJoin="Round" />
               <Path Data="M12 3 L2.5 11.5 H5.2 L12 5.4 L18.8 11.5 H21.5 Z" Fill="#FF6E3A" />
             </Canvas>
           </Viewbox>
@@ -273,26 +264,8 @@
               <Border Width="4" Height="24" CornerRadius="2" HorizontalAlignment="Left" Background="{StaticResource BrushYellow}" IsVisible="{Binding IsTab0}" />
               <Viewbox Width="26" Height="26" HorizontalAlignment="Left" Margin="17,0,0,0" VerticalAlignment="Center">
             <Canvas Classes="ico i-book" Width="24" Height="24">
-              <Canvas x:Name="BookGroup" Width="24" Height="24">
-                <!-- Corps du livre (celui d'origine, dos à gauche en x = 6) : dos bleu, page de droite, tranche blanche en bas. -->
-                <Path Data="M6 3 H18 a1.5 1.5 0 0 1 1.5 1.5 V19.5 a1.5 1.5 0 0 1 -1.5 1.5 H7.5 a1.5 1.5 0 0 1 -1.5 -1.5 Z" Fill="#4DA3FF" Stroke="#2F6FD6" StrokeThickness="1.4" StrokeJoin="Round" />
-                <Path Data="M7.4 4.4 H18.1 V17.6 H7.4 Z" Fill="#F3F8FF" />
-                <Path Data="M9.2 7.6 H16.4 M9.2 10.6 H16.4 M9.2 13.6 H14" Stroke="#9DB9E0" StrokeThickness="1.1" StrokeLineCap="Round" />
-                <Path Data="M6 19.5 a1.5 1.5 0 0 1 1.5 -1.5 H19.5 V21 H7.5 a1.5 1.5 0 0 1 -1.5 -1.5 Z" Fill="#E3F0FF" Stroke="#2F6FD6" StrokeThickness="1.2" StrokeJoin="Round" />
-                <!-- Couverture : pivote autour du dos ; face extérieure fermée, face intérieure (page) une fois tournée. -->
-                <Canvas x:Name="BookCover" Width="24" Height="24">
-                  <Canvas x:Name="BookCoverOuter" Width="24" Height="24">
-                    <Path Data="M6 3 H18 a1.5 1.5 0 0 1 1.5 1.5 V18 H7.5 a1.5 1.5 0 0 0 -1.5 1.5 Z" Fill="#4DA3FF" Stroke="#2F6FD6" StrokeThickness="1.4" StrokeJoin="Round" />
-                    <Path Data="M9.5 7 H16 M9.5 10.5 H14" Stroke="#E3F0FF" StrokeThickness="1.6" StrokeLineCap="Round" />
-                  </Canvas>
-                  <Canvas x:Name="BookCoverInner" Width="24" Height="24" IsVisible="False">
-                    <Path Data="M6 3 H18 a1.5 1.5 0 0 1 1.5 1.5 V19.5 a1.5 1.5 0 0 1 -1.5 1.5 H7.5 a1.5 1.5 0 0 1 -1.5 -1.5 Z" Fill="#4DA3FF" Stroke="#2F6FD6" StrokeThickness="1.4" StrokeJoin="Round" />
-                    <Path Data="M7.4 4.4 H18.1 V17.6 H7.4 Z" Fill="#F3F8FF" />
-                    <Path Data="M9.2 7.6 H16.4 M9.2 10.6 H16.4 M9.2 13.6 H14" Stroke="#9DB9E0" StrokeThickness="1.1" StrokeLineCap="Round" />
-                    <Path Data="M6 19.5 a1.5 1.5 0 0 1 1.5 -1.5 H19.5 V21 H7.5 a1.5 1.5 0 0 1 -1.5 -1.5 Z" Fill="#E3F0FF" Stroke="#2F6FD6" StrokeThickness="1.2" StrokeJoin="Round" />
-                  </Canvas>
-                </Canvas>
-              </Canvas>
+              <!-- Livre : dessiné par BookGlyph, animé par NavIconAnimator (la couverture s'ouvre autour du dos). -->
+              <v:BookGlyph x:Name="BookGlyph" Width="24" Height="24" />
             </Canvas>
           </Viewbox>
               <TextBlock Classes="navlabel" Text="Bibliothèque" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="56,0,8,0" TextTrimming="CharacterEllipsis" />
@@ -413,6 +386,8 @@
       </DockPanel>
     </Grid>
   </Border>
+  <!-- Progression d'une cuisine : sur toute la fenêtre (barre du haut et barre latérale comprises), rien n'est cliquable derrière pendant le calcul. -->
+  <v:CookOverlay x:Name="Cook" ZIndex="100" DataContext="{Binding Generator}" />
   </Grid>
   </LayoutTransformControl>
 </Window>

@@ -54,9 +54,6 @@ public sealed class ValueNetwork
         }
     }
 
-    /// <summary>Nombre de nombres réglables (poids et biais).</summary>
-    public int ParameterCount => Weights.Sum(w => w.Length) + Biases.Sum(b => b.Length);
-
     /// <summary>Probabilité de gagner (0 à 1) pour le joueur dont la position est décrite.</summary>
     public float Predict(ReadOnlySpan<float> features) => Sigmoid(Logit(features));
 

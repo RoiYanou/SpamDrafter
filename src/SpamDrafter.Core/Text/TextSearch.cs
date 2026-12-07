@@ -36,12 +36,18 @@ public static class TextSearch
     }
 
     /// <summary>Vrai si chaque mot de la recherche apparaît dans le texte (déjà normalisé par <see cref="Normalize"/>).</summary>
-    public static bool ContainsAllWords(string normalizedHaystack, string? query)
+    public static bool ContainsAllWords(string normalizedHaystack, string? query) => Query(query).Matches(normalizedHaystack);
+
+    private static string? _lastText;
+    private static SearchQuery _lastQuery = SearchQuery.Parse(null);
+
+    /// <summary>La recherche analysée (syntaxe avancée : guillemets, « - », « | », champs). La dernière est gardée : une liste entière la réutilise.</summary>
+    public static SearchQuery Query(string? text)
     {
-        var q = Normalize(query);
-        if (q.Length == 0) return true;
-        foreach (var word in q.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            if (!normalizedHaystack.Contains(word, StringComparison.Ordinal)) return false;
-        return true;
+        var last = _lastQuery;
+        if (ReferenceEquals(_lastText, text) || _lastText == text) return last;
+        var q = SearchQuery.Parse(text);
+        _lastQuery = q; _lastText = text;
+        return q;
     }
 }

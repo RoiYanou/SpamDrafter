@@ -276,7 +276,7 @@ public sealed class Coordinator
             {
                 CookStage.Screening => UseWideCook && !CookWithOracle ? "Tri des decks par les liens entre les cartes…"
                     : Synthetic.Oracle is null ?"Tri de nombreux decks (joueur rapide)…" : "Tri de nombreux decks (estimation instantanée)…",
-                CookStage.Confirming => Synthetic.Intuition is null ? "Confirmation des meilleurs (joueur heuristique)…" : "Confirmation des meilleurs (intuition du Grand Joueur)…",
+                CookStage.Confirming => "Duels d'élimination des meilleurs decks…",
                 _ => "Mesure finale des propositions…",
             }, 0.9 * c.Fraction)));
             var meta = ActiveMeta is null ? null : Synthetic.CookMeta ?? ActiveMeta.Select(m => m.Deck).ToList();
@@ -302,29 +302,6 @@ public sealed class Coordinator
             return measured.Where(d => d.Score >= best - tol)
                 .OrderByDescending(d => SpamDrafter.Engines.Cooking.CookNeeds.Score(_kb, d.Deck, ids, NeedCorrections)).ThenByDescending(d => d.Score)
                 .Concat(measured.Where(d => d.Score < best - tol)).ToList();
-        }, cancel);
-
-    /// <summary>
-    /// Étape 4 (essai, plan P-034) : le Cuisinier <b>par idée</b> (<see cref="IdeaCook"/>) : un deck par idée de victoire, choisi par
-    /// une course contre la méta ; puis la note de référence (D-074), comme pour le Cuisinier actuel, pour pouvoir comparer.
-    /// </summary>
-    public Task<IReadOnlyList<GeneratedDeck>> GenerateByIdeaAsync(IReadOnlyList<FixedCard> selection, Effort effort, ulong seed = 1,
-        CancellationToken cancel = default, IProgress<WorkProgress>? progress = null, IReadOnlyDictionary<string, int>? owned = null) =>
-        RunExclusive(() =>
-        {
-            var meta = Synthetic.CookMeta ?? ActiveMeta?.Select(m => m.Deck).ToList() ?? ReferenceField.Random(_kb, 30, seed ^ 0x1DEAUL).Decks;
-            var player = Synthetic.Intuition is { } i ? "idee:" + i.Player : "idee:rapide";
-            var s = new IdeaCookSettings { Player = player, Seed = seed, Owned = owned };
-            s = effort switch
-            {
-                Effort.Rapide => s with { PerIdea = 4, Rounds = 2 },
-                Effort.Precis => s with { Ideas = 4, PerIdea = 8, Rounds = 4 },
-                _ => s,
-            };
-            var p = progress is null ? null : new Relay<(string Stage, double Fraction)>(x => progress.Report(new WorkProgress(x.Stage, 0.8 * x.Fraction)));
-            var res = IdeaCook.Cook(_kb, selection, meta, s, cancel, p);
-            var proposals = res.Best.Select(b => new GeneratedDeck(b.Deck, b.Score, 0, b.Games, meta.Count, ActiveMeta is not null)).ToList();
-            return MeasureNotes(proposals, seed, cancel, progress, 0.8, 1.0);
         }, cancel);
 
     /// <summary>

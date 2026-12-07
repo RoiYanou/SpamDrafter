@@ -52,7 +52,7 @@
               Width="{Binding Glyph}" Height="{Binding Glyph}" IsHitTestVisible="False">
           <Image Source="{Binding Item.ElementBadge}" Stretch="Uniform" />
           <!-- Reflet métallique animé en permanence : un éclat clair, bordé d'une ombre, traverse l'icône en diagonale (pinceau partagé, voir ElementSheen). -->
-          <Rectangle IsVisible="{Binding On, Source={x:Static v:ElementSheen.State}}" Fill="{x:Static v:ElementSheen.Brush}">
+          <Rectangle IsVisible="{Binding SheenOn}" Fill="{Binding SheenBrush}">
 
             <Rectangle.OpacityMask><ImageBrush Source="{Binding Item.ElementBadgeMask}" Stretch="Uniform" /></Rectangle.OpacityMask>
           </Rectangle>
@@ -60,7 +60,7 @@
         <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="{Binding OverlayMargin}" Spacing="3" IsHitTestVisible="False">
           <Grid Classes="pop popgold" IsVisible="{Binding ShowIncome}" HorizontalAlignment="Right" Width="{Binding Glyph}" Height="{Binding Glyph}">
             <Image Source="{Binding Item.SpamtonBadge}" Stretch="Uniform" />
-            <Rectangle IsVisible="{Binding On, Source={x:Static v:ElementSheen.State}}" Fill="{x:Static v:ElementSheen.Brush}" IsHitTestVisible="False">
+            <Rectangle IsVisible="{Binding SheenOn}" Fill="{Binding SheenBrush}" IsHitTestVisible="False">
               <Rectangle.OpacityMask><ImageBrush Source="{Binding Item.SpamtonBadgeMask}" Stretch="Uniform" /></Rectangle.OpacityMask>
             </Rectangle>
             <TextBlock Text="{Binding Item.IncomeText}" FontSize="{Binding IncomeFont}" FontFamily="{StaticResource FontTitle}" FontWeight="Bold" Foreground="#6E3B14"
@@ -149,7 +149,7 @@
       <Grid Classes="pop poprar" IsVisible="{Binding RarityLogoVisible}" Width="{Binding RarityLogo}" Height="{Binding RarityLogoHeight}" RenderOptions.BitmapInterpolationMode="HighQuality"
             HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="{Binding RarityLogoMargin}" IsHitTestVisible="False">
         <Image Source="{Binding Item.RarityIcon}" Stretch="Uniform" />
-        <Rectangle IsVisible="{Binding On, Source={x:Static v:ElementSheen.State}}" Fill="{x:Static v:ElementSheen.Brush}">
+        <Rectangle IsVisible="{Binding SheenOn}" Fill="{Binding SheenBrush}">
           <Rectangle.OpacityMask><ImageBrush Source="{Binding Item.RarityIcon}" Stretch="Uniform" /></Rectangle.OpacityMask>
         </Rectangle>
       </Grid>

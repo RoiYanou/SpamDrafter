@@ -26,7 +26,7 @@ public sealed partial class Duel
     private CardState? _castCaster;      // lancer en cours (Vengeur, Camouflage)
     private AbilityDef? _castAbility;
     private CardState? _vengeurKiller;
-    private bool _insertNext;            // 🔒 ResolveQueue.SetInsertNext : la Revanche passe en tête
+    private bool _insertNext;            // 🔒 la Revanche passe en tête
     private string? _lastTeamEffect;     // dernier élément tiré au hasard (EffectStealElement)
 
     // ================================================================ peut-on lancer ? (§3.1)
@@ -53,7 +53,7 @@ public sealed partial class Duel
         return TriggerConditionsMet(card, ability.Def);
     }
 
-    /// <summary>🔒 Player.CanPayAbility : épuisement, recharge, activations, coût.</summary>
+    /// <summary>🔒 Capacité payable : épuisement, recharge, activations, coût.</summary>
     private bool CanPay(CardState card, AbilityDef def)
     {
         var rt = card.Abilities.FirstOrDefault(a => a.Def.Id == def.Id);  // capacité de la carte (pas de correspondance « Echo »)
@@ -87,7 +87,7 @@ public sealed partial class Duel
         AllCards.Where(t => t.IsAlive && CanTarget(caster, ability, t)).ToList();
 
     /// <summary>
-    /// 🔒 GameLogic.SelectChoice + Game.CanSelectAbility : options d'un choix multiple que l'on peut prendre
+    /// 🔒 Choix multiple : options d'un choix multiple que l'on peut prendre
     /// (on écarte aussi une option « cible choisie » sans cible possible, que le joueur ne pourrait pas finir).
     /// </summary>
     public List<AbilityDef> SelectableChoices(CardState caster, AbilityDef choice) =>
@@ -97,7 +97,7 @@ public sealed partial class Duel
             .ToList();
 
     /// <summary>
-    /// 🔒 AbilityData.CanTarget (§3.2) : impossible de viser une carte en Furtivité, camouflée,
+    /// 🔒 Cible possible (§3.2) : impossible de viser une carte en Furtivité, camouflée,
     /// ou Protégée (une alliée provoque) quand on est l'adversaire. Puis conditions de cible.
     /// </summary>
     public bool CanTarget(CardState caster, AbilityDef ability, CardState target)
@@ -110,7 +110,7 @@ public sealed partial class Duel
     }
 
     /// <summary>
-    /// 🔒 GameLogic.UpdateOngoing : une carte qui provoque (et n'est ni en Furtivité ni camouflée)
+    /// 🔒 Effets permanents : une carte qui provoque (et n'est ni en Furtivité ni camouflée)
     /// rend « Protégées » ses alliées qui ne provoquent pas.
     /// </summary>
     public bool IsProtected(CardState card) =>
@@ -134,7 +134,7 @@ public sealed partial class Duel
         if (origin is not null && (!def.ChoosesSlot || target is null || !SlotOrigins(def, target).Contains(origin)))
             throw new InvalidOperationException($"Emplacement invalide pour « {def.Id} » : {origin}.");
         Record(new Step(StepKind.Action, Action: RefOf(option)));
-        // 🔒 GameLogic.SelectTarget : l'emplacement choisi est retenu pour la cible pendant la résolution.
+        // 🔒 Cible choisie : l'emplacement choisi est retenu pour la cible pendant la résolution.
         _slotTarget = origin is null ? null : target;
         _slotOrigin = origin is null ? null : SlotObject(target!, origin);
 
@@ -195,7 +195,7 @@ public sealed partial class Duel
     }
 
     /// <summary>
-    /// 🔒 GameLogic.Update / ResolveDeathsAndCheckWinner : quand la file est vide, le jeu traite les morts
+    /// 🔒 Fin de résolution : quand la file est vide, le jeu traite les morts
     /// (ManageDiscard) puis résout aussitôt ce qu'elles ont déclenché (« à ma mort »…), jusqu'à 16 fois.
     /// Corrige (phase 7) un oubli : ces déclenchements restaient en attente jusqu'à l'action suivante.
     /// </summary>
@@ -211,7 +211,7 @@ public sealed partial class Duel
         if (Phase == DuelPhase.Ended) _queue.Clear();
     }
 
-    /// <summary>🔒 GameLogic.ResolveCardAbility.</summary>
+    /// <summary>🔒 Résolution d'une capacité.</summary>
     private void Resolve(Ctx ctx, CardState? chosenTarget = null)
     {
         if (Phase == DuelPhase.Ended) return;
@@ -283,7 +283,7 @@ public sealed partial class Duel
     private object? _slotOrigin;   // ToxState ou AbilityState de la cible
 
     /// <summary>
-    /// 🔒 GameLogic.TryTakeSlotOrigin + Card.GetSlotOccupant / CanFreeVisualSlot : emplacements qu'une capacité
+    /// 🔒 Emplacements visés : emplacements qu'une capacité
     /// « choosesSlot » peut libérer sur la cible. null = emplacement vide (seulement si la carte n'est pas pleine) ;
     /// sinon un Tox (« T:n ») ou une capacité autre que celle lancée (« A:id »). Hors « choosesSlot » : [null].
     /// </summary>
@@ -303,7 +303,7 @@ public sealed partial class Duel
             : target.Abilities.First(a => a.Def.Id == origin[2..]);
 
     /// <summary>
-    /// 🔒 GameLogic.TakeSlotOrigin : l'emplacement choisi n'est utilisé qu'une fois, et seulement sur la cible choisie.
+    /// 🔒 Emplacement visé : l'emplacement choisi n'est utilisé qu'une fois, et seulement sur la cible choisie.
     /// Faux = aucun choix explicite (le simulateur applique alors le choix par défaut du jeu).
     /// </summary>
     private bool TakeChosenSlot(CardState target)
@@ -320,13 +320,13 @@ public sealed partial class Duel
     }
 
     /// <summary>
-    /// 🔒 EffectExecutor.Execute (cible carte) : pour chaque action, condition, jet de raté, effet.
+    /// 🔒 Effets sur une carte cible : pour chaque action, condition, jet de raté, effet.
     /// Talents « changement de palier » : une action à seuil ne s'applique que quand les PV du lanceur
     /// passent sous le seuil, et s'applique à l'envers quand ils repassent au-dessus.
     /// </summary>
     private void ResolveOnCard(Ctx ctx, CardState target, bool setLastTarget = true)
     {
-        // 🔒 GameLogic.ResolveEffectTarget : la cible devient le centre des éclaboussures AoE qui dissipent la Fumée
+        // 🔒 la cible devient le centre des éclaboussures AoE qui dissipent la Fumée
         // (pas pour un talent), le temps de résoudre les actions.
         var center = _splashRevealCenter;
         _splashRevealCenter = ctx.Ability.IsTalent || ctx.Main?.IsTalent == true ? null : target;
@@ -339,7 +339,7 @@ public sealed partial class Duel
         var def = ctx.Ability;
         var palier = def.Trigger == "OnHPPalierChange";
         var pct = ctx.Caster.HpMax > 0 ? (float)ctx.Caster.Hp * 100f / ctx.Caster.HpMax : 0f;
-        // 🔒 EffectExecutor.Execute (dispelSmokeOnHit) : une cible enfumée perd sa Fumée quand la capacité la touche
+        // 🔒 une cible enfumée perd sa Fumée quand la capacité la touche
         // (dégâts, soin ou tout autre effet) : tout de suite si aucune action n'a de jet de raté, sinon à la première action
         // à jet de raté réussie, ou à la fin si aucune action n'a raté.
         var smoke = target.Has(StatusKind.Smoked);
@@ -367,7 +367,7 @@ public sealed partial class Duel
             ApplyEffectOnCard(inverse == ctx.Inverse ? ctx : ctx with { Inverse = inverse }, i, target);
         }
         if (smoke && !missed) DispelSmoke(ctx, target);
-        // 🔒 EffectExecutor.Execute : les statuts Provocation et Silence de la capacité sont posés sur la cible
+        // 🔒 les statuts Provocation et Silence de la capacité sont posés sur la cible
         // (pour la durée de la capacité), même si les actions ont raté.
         foreach (var tox in def.Passives.Select(_kb.Tox).OfType<ToxDef>())
         {
@@ -388,7 +388,7 @@ public sealed partial class Duel
         }
     }
 
-    /// <summary>🔒 GameLogic.AfterAbilityResolved (§4.2 étape 5).</summary>
+    /// <summary>🔒 Après la résolution d'une capacité (§4.2 étape 5).</summary>
     private void AfterResolved(Ctx ctx)
     {
         var (def, caster, main, _) = ctx;
@@ -423,7 +423,7 @@ public sealed partial class Duel
     }
 
     /// <summary>
-    /// 🔒 GameLogic.DispelSmoke : la Fumée est retirée (Card.RemoveStatus : une Fumée « gardée » perd seulement sa garde) ;
+    /// 🔒 Fumée dissipée : la Fumée est retirée (une Fumée « gardée » perd seulement sa garde) ;
     /// pour un talent, seule la garde est dépensée (la carte reste enfumée).
     /// </summary>
     private void DispelSmoke(Ctx ctx, CardState card)
@@ -443,7 +443,7 @@ public sealed partial class Duel
         }
     }
 
-    /// <summary>🔒 GameLogic.MustManageCooldown : quand la recharge de la capacité principale est-elle remise ?</summary>
+    /// <summary>🔒 Quand la recharge de la capacité principale est-elle remise ?</summary>
     private static bool MustManageCooldown(Ctx ctx)
     {
         var mainHasChain = ctx.Main is not null && ctx.Main.ChainAbilities.Count > 0;
@@ -454,7 +454,7 @@ public sealed partial class Duel
     }
 
     /// <summary>
-    /// 🔒 GameLogic.ApplyCooldown : recharge remise au maximum, puis jet d'Écho (§8.6) ;
+    /// 🔒 Recharge remise au maximum, puis jet d'Écho (§8.6) ;
     /// sans Écho réussi, une activation est consommée.
     /// </summary>
     private void ApplyCooldown(Ctx ctx)
@@ -483,7 +483,7 @@ public sealed partial class Duel
 
         // Écho : seulement pour la capacité de la carte elle-même (identifiant identique).
         var echoRt = caster.Abilities.FirstOrDefault(a => a.Def.Id == def.Id);
-        // 🔒 Card.GetEchoChance : Écho de la capacité + statuts de talent Résonance et Roulette.
+        // 🔒 Chance d'Écho : Écho de la capacité + statuts de talent Résonance et Roulette.
         var echoChance = Math.Min(100.0, def.ChanceOfResetCooldown + caster.TalentStatusValue("Resonance") +
                                           caster.TalentStatusValue("Roulette"));
         if (echoRt is not null && echoChance != 0)
@@ -558,7 +558,7 @@ public sealed partial class Duel
     }
 
     /// <summary>
-    /// 🔒 EffectExecutor.CheckMiss : un jet par action. Raté si « % de raté (capacité principale + bonus)
+    /// 🔒 Raté : un jet par action. Raté si « % de raté (capacité principale + bonus)
     /// ≥ jet × 100 » et si l'action utilise le jet de raté.
     /// </summary>
     private bool MissRoll(Ctx ctx, ActionDef action)

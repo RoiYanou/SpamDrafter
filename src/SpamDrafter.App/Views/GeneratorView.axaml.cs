@@ -10,6 +10,8 @@ public partial class GeneratorView : UserControl
         InitializeComponent();
         PanelLayout.Attach(RootGrid, "generator", ResetLayout);
         Picker.CardActivated += (_, _) => (DataContext as GeneratorViewModel)?.AddCommand.Execute(null);
+        Picker.DropTarget = DeckZone;
+        LayoutUpdated += (_, _) => CookBench.TryStart(this);   // glisser une carte de côté et la déposer sur le deck
     }
 
     /// <summary>Clic sur le nom d'une carte imposée : ouvre sa fiche détaillée.</summary>

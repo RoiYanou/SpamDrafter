@@ -33,7 +33,7 @@ public sealed partial class Duel
         ability?.Passives.Select(_kb.Tox).FirstOrDefault(t => t?.StatusType == type);
 
     /// <summary>
-    /// 🔒 Card.CountModificatorStatus(type, ability) : nombre et somme des valeurs des Tox de ce type
+    /// 🔒 nombre et somme des valeurs des Tox de ce type
     /// portés par la carte, plus celui porté par la capacité.
     /// </summary>
     private (int Count, double Total) ToxSum(CardState card, string type, AbilityDef? ability = null)
@@ -43,11 +43,11 @@ public sealed partial class Duel
         return (list.Count, list.Sum(t => t.Value));
     }
 
-    /// <summary>🔒 Card.IsImmuneTo : un Tox Immunité protège des effets de l'adversaire.</summary>
+    /// <summary>🔒 un Tox Immunité protège des effets de l'adversaire.</summary>
     private static bool ImmuneTo(CardState target, CardState caster) =>
         caster.Owner != target.Owner && target.HasTox("ImunityStatus");
 
-    /// <summary>🔒 Card.AddStatus(game, caster…) : statut posé, sauf si la cible est immunisée.</summary>
+    /// <summary>🔒 statut posé, sauf si la cible est immunisée.</summary>
     private void ApplyStatus(CardState target, CardState caster, StatusKind kind, int value, int duration, bool keepForSmoke = false)
     {
         if (ImmuneTo(target, caster)) { Log.Add(Round, $"  {Name(target)} est immunisée."); return; }
@@ -59,7 +59,7 @@ public sealed partial class Duel
     // ================================================================ pose d'un Tox
 
     /// <summary>
-    /// 🔒 Card.AddModificator : pose un Tox. Cas particuliers : Mystère (Tox tiré au hasard), Immunité (efface
+    /// 🔒 pose un Tox. Cas particuliers : Mystère (Tox tiré au hasard), Immunité (efface
     /// les statuts), Métamorphose (la carte change), Découverte (nouvelle capacité), Cœur corrompu (cœur épique
     /// au hasard), Vol de Tox (pris à l'adversaire).
     /// </summary>
@@ -128,7 +128,7 @@ public sealed partial class Duel
         if (!isOriginal) Log.Add(Round, $"  {Name(card)} reçoit le Tox « {tox.AssetName} ».");
     }
 
-    /// <summary>🔒 GameplayData.GetRandomMysteryPassive : hors phase principale, pas de Tox qui ouvre un choix.</summary>
+    /// <summary>🔒 Tox mystère : hors phase principale, pas de Tox qui ouvre un choix.</summary>
     private ToxDef RandomMystery(bool allowChoice)
     {
         var pool = _s.MysteryPool.Select(_kb.Tox).OfType<ToxDef>().ToList();
@@ -139,7 +139,7 @@ public sealed partial class Duel
         return !OpensChoice(pick) ? pick : pool.FirstOrDefault(t => !OpensChoice(t)) ?? pick;
     }
 
-    /// <summary>🔒 Card.PickRandomMetamorphCard : même élément (ou même rareté), hors cartes déjà dans le deck du joueur.</summary>
+    /// <summary>🔒 même élément (ou même rareté), hors cartes déjà dans le deck du joueur.</summary>
     private CardDef? RandomMetamorphCard(CardState card, bool sameElement)
     {
         bool Matches(CardDef c) => sameElement ? c.Element == card.Def.Element : c.Rarity == card.Def.Rarity;
@@ -151,7 +151,7 @@ public sealed partial class Duel
     }
 
     /// <summary>
-    /// 🔒 Card.SetCard (Métamorphose) : la carte devient une autre carte, PV pleins, nouvelles capacités et
+    /// 🔒 Métamorphose : la carte devient une autre carte, PV pleins, nouvelles capacités et
     /// passifs innés ; talent, statuts de talent, Tox et statuts sont perdus (le Gel disparaît sans dégâts).
     /// </summary>
     private void SetCard(CardState card, CardDef def)
@@ -209,7 +209,7 @@ public sealed partial class Duel
         Log.Add(Round, $"  {Name(card)} perd « {_kb.AbilityName(ab.Def.Id)} ».");
     }
 
-    /// <summary>🔒 Card.ForgetOneAbility (Disparition) : la cible perd son dernier Tox.</summary>
+    /// <summary>🔒 Disparition : la cible perd son dernier Tox.</summary>
     private void ForgetOneTox(CardState target, CardState caster)
     {
         if (ImmuneTo(target, caster) || target.HasTalentStatus("InsensibleDisparition")) return;
@@ -222,7 +222,7 @@ public sealed partial class Duel
     // ================================================================ statuts à l'impact (§6.1)
 
     /// <summary>
-    /// 🔒 GameLogic.ProcStatus : après chaque coup ou soin. Si la cible n'est pas immunisée : Disparition, Poison,
+    /// 🔒 Statuts à l'impact : après chaque coup ou soin. Si la cible n'est pas immunisée : Disparition, Poison,
     /// Éternité, Temporalité, Silence, Gel, Provocation de l'attaquant, réveil. Pour des dégâts : Sac de frappe,
     /// Cœur d'acier, Vol de vie, Renvoi, Contrecoup. Enfin : Fumée.
     /// </summary>
@@ -287,7 +287,7 @@ public sealed partial class Duel
     }
 
     /// <summary>
-    /// 🔒 GameLogic.ManageFreeze : le Gel le plus fort (Tox de l'attaquant ou de la capacité, ce dernier seulement
+    /// 🔒 Gel : le Gel le plus fort (Tox de l'attaquant ou de la capacité, ce dernier seulement
     /// sur un critique si « freezeOnlyOnCrit ») ; durée 2 × frozenOwnerTurns, ajustée selon le moment.
     /// </summary>
     private void ManageFreeze(CardState attacker, CardState target, AbilityDef? ability, bool targetWasFrozen)
@@ -307,7 +307,7 @@ public sealed partial class Duel
     }
 
     /// <summary>
-    /// 🔒 Player.ShuffleBoard (Fumée) : les cartes du joueur changent de place au hasard (les vivantes sur les
+    /// 🔒 Fumée : les cartes du joueur changent de place au hasard (les vivantes sur les
     /// premiers emplacements) et reçoivent le statut Fumée.
     /// </summary>
     private void ShuffleBoard(PlayerState p, CardState caster)
@@ -324,7 +324,7 @@ public sealed partial class Duel
         for (var r = 0; r < n; r++) slots[order[r]] = r + 1;
         for (var k = 0; k < n; k++)
         {
-            ApplyStatus(cards[k], caster, StatusKind.Smoked, 2, 0, keepForSmoke: cards[k] == caster);   // 🔒 Player.ShuffleBoard
+            ApplyStatus(cards[k], caster, StatusKind.Smoked, 2, 0, keepForSmoke: cards[k] == caster);   // 🔒 Fumée sur le lanceur
             cards[k].Slot = slots[k];
         }
         Log.Add(Round, $"  Fumée : les cartes de J{p.Id + 1} changent de place.");
@@ -352,7 +352,7 @@ public sealed partial class Duel
         foreach (var poison in c.Statuses.Where(s => s.Kind == StatusKind.Poisoned).ToList())
         {
             Log.Add(Round, $"Poison : {Name(c)} subit {poison.Value}.");
-            _poisonTickTarget = c;   // 🔒 1.32 : GameLogic._poisonTickTarget
+            _poisonTickTarget = c;   // 🔒 1.32 : carte qui subit le poison du début de tour
             DamageCard(poison.Caster ?? c, c, null, null, poison.Value, origin: DamageOrigin.Poison,
                 canProcAoe: false, canTriggerTalents: false, useAllStatus: false);
             _poisonTickTarget = null;
@@ -422,13 +422,13 @@ public sealed partial class Duel
             if (foes.Count == 0) return;
             var victim = foes[_rng.Next(0, foes.Count)];
             Log.Add(Round, $"  Bomba de {Name(target)} sur {Name(victim)} !");
-            // 🔒 1.32 : StatusData.BombaDamage(turn_count) = valeur + bombaDamagePerTurn × numéro du tour (0 avant 1.32).
+            // 🔒 1.32 : dégâts de Bomba = valeur + bombaDamagePerTurn × numéro du tour (0 avant 1.32).
             DamageCard(target, victim, null, null, (int)b.Value + _s.BombaDamagePerTurn * Math.Max(Round, 0), useAllStatus: false, canTriggerTalents: false);
             victim.Remove(StatusKind.Smoked);
         }
     }
 
-    /// <summary>🔒 Card.MakeAllAbilitiesAvailable (Vengeur) : toutes les recharges reviennent à 0.</summary>
+    /// <summary>🔒 Vengeur : toutes les recharges reviennent à 0.</summary>
     private void MakeAllAvailable(CardState card)
     {
         foreach (var a in card.Abilities.Where(a => !a.DontUpdateCooldown)) a.CurrentCooldown = 0;

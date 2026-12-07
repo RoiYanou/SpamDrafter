@@ -34,7 +34,6 @@ public sealed class RngHistoryRow : ViewModelBase
     public string Summary => Entry.Summary;
     public string ScoreText => $"{Entry.Total} points";
     public string RankText => Entry.Perfect ? "Top 0 %" : $"Top {SpamDrafter.App.Views.QualityColors.TopPercent(Entry.Percentile)} %";
-    public string QualityTitle => Entry.Title;
     public Avalonia.Media.IBrush RankBrush => SpamDrafter.App.Views.QualityColors.BrushFor(Entry.Percentile, Entry.Perfect);
     public IReadOnlyList<RngScoreRow> Lines { get; }
 }

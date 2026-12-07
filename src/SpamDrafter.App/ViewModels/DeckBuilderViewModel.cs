@@ -10,11 +10,7 @@ using SpamDrafter.Core.Versions;
 namespace SpamDrafter.App.ViewModels;
 
 /// <summary>Une pastille de couleur de repère : sa couleur « #RRGGBB » et si c'est celle du deck ouvert.</summary>
-public sealed record ColorChoice(string Color, bool IsSelected)
-{
-    /// <summary>Épaisseur du contour : épais (et blanc) pour la couleur choisie.</summary>
-    public double Ring => IsSelected ? 3 : 1;
-}
+public sealed record ColorChoice(string Color, bool IsSelected);
 
 public sealed record TalentOption(string? Id, string Label)
 {
@@ -110,7 +106,7 @@ public sealed class DeckBuilderViewModel : ViewModelBase
         SortOptions = new DeckListOption[]
         {
             new("name", "Nom (A → Z)"), new("recent", "Modifiés récemment"), new("favorites", "Favoris d'abord"),
-            new("manual", "Mon ordre (glisser-déposer)"),
+            new("manual", "Mon ordre (flèches ▲ ▼)"),
         };
         OriginOptions = new DeckListOption[]
         {
@@ -128,7 +124,7 @@ public sealed class DeckBuilderViewModel : ViewModelBase
         RemoveCommand = new RelayCommand(p =>
         {
             if (IsLocked) { Status = LockedMessage; return; }
-            if (p is SlotViewModel s) { Slots.Remove(s); OnEdited(); }
+            if (p is SlotViewModel s) { Slots.Remove(s); OnEdited(); Sounds.Play(SoundKind.Remove); }
         });
         UndoCommand = new RelayCommand(_ => Undo(), _ => _undo.Count > 0);
         RedoCommand = new RelayCommand(_ => Redo(), _ => _redo.Count > 0);
@@ -169,6 +165,9 @@ public sealed class DeckBuilderViewModel : ViewModelBase
     public RelayCommand NewCommand { get; }
     public RelayCommand SaveCommand { get; }
     public RelayCommand DeleteCommand { get; }
+    /// <summary>Bouton « Supprimer » à droite d'un deck de « Mes decks » : vise ce deck-là (après confirmation).</summary>
+    public RelayCommand DeleteDeckCommand => _deleteDeck ??= new RelayCommand(p => { if (p is Deck d) { _deleteTarget = d; RaiseDeleteConfirm(); } });
+    private RelayCommand? _deleteDeck;
     public RelayCommand AddCommand { get; }
     public RelayCommand RemoveCommand { get; }
     public RelayCommand UndoCommand { get; }
@@ -381,8 +380,8 @@ public sealed class DeckBuilderViewModel : ViewModelBase
         : "Deck du chef : ses cartes et ses talents sont verrouillés. Tu peux le renommer, lui ajouter des tags, " +
                                    "le mettre en favori, ou le dupliquer pour en faire une copie modifiable.";
     private string LockedMessage => _current.Challenge is not null
-        ? "Ce deck relève un challenge : ses cartes et ses talents ne se modifient pas. Utilise « Dupliquer » pour en faire une copie modifiable (sans le badge)."
-        : "Ce deck est un deck du chef : ses cartes et ses talents ne se modifient pas. Utilise « Dupliquer » pour en faire une copie modifiable.";
+        ? "Ce deck relève un challenge : ses cartes et ses talents ne se modifient pas. Utilise Ctrl+D (dupliquer) pour en faire une copie modifiable (sans le badge)."
+        : "Ce deck est un deck du chef : ses cartes et ses talents ne se modifient pas. Utilise Ctrl+D (dupliquer) pour en faire une copie modifiable.";
 
     private SlotViewModel MakeSlot(CardItem card, string? talentId) =>
         new(card, _kb, talentId, () => OnEdited(), editable: !IsLocked, allowedTalents: _collection?.OwnedOnly == true ? _collection.AllowedTalents(card) : null);
@@ -536,8 +535,6 @@ public sealed class DeckBuilderViewModel : ViewModelBase
         d.IsDragged = false;
         _dragged = null;
     }
-
-    public bool IsDragging => _dragged is not null;
 
     private void OnEdited(bool nameEdit = false)
     {
@@ -719,7 +716,7 @@ public sealed class DeckBuilderViewModel : ViewModelBase
 
     private void DeleteSelected()
     {
-        // Le bouton « Supprimer » vise le deck présélectionné dans « Mes decks » ; sans présélection, le deck ouvert.
+        // Le raccourci de suppression vise le deck présélectionné dans « Mes decks » ; sans présélection, le deck ouvert.
         _deleteTarget = ListSelection ?? _selectedSaved;
         if (_deleteTarget is null) return;
         RaiseDeleteConfirm();
@@ -829,22 +826,6 @@ public sealed class DeckBuilderViewModel : ViewModelBase
         return i < 0 ? int.MaxValue : i;
     }
 
-    /// <summary>Glisser-déposer : met le deck <paramref name="dragged"/> à la place de <paramref name="target"/> et passe au tri « Mon ordre ».</summary>
-    public void MoveDeck(Guid dragged, Guid target)
-    {
-        if (_settings is null || dragged == target) return;
-        var order = SavedDecks.Select(d => d.Id.ToString()).ToList();
-        foreach (var d in _library.Decks.Where(d => !order.Contains(d.Id.ToString()))) order.Add(d.Id.ToString());
-        if (!order.Remove(dragged.ToString())) return;
-        var at = order.IndexOf(target.ToString());
-        order.Insert(at < 0 ? order.Count : at, dragged.ToString());
-        _settings.DeckManualOrder = order;
-        _sort = SortOptions.First(o => o.Id == "manual");
-        Raise(nameof(Sort));
-        RefreshDeckList();
-        SettingsChanged?.Invoke();
-    }
-
     /// <summary>Flèches ▲ ▼ : fait monter ou descendre un deck d'un cran dans « Mes decks » (passe au tri « Mon ordre »).</summary>
     public void MoveDeckBy(Guid id, int delta)
     {
@@ -864,7 +845,6 @@ public sealed class DeckBuilderViewModel : ViewModelBase
     public RelayCommand MoveDownCommand => _moveDown ??= new RelayCommand(p => { if (p is Deck d) MoveDeckBy(d.Id, 1); });
     private RelayCommand? _moveUp, _moveDown;
 
-    public IReadOnlyList<string> DeckColors => DeckDecor.Colors;
     /// <summary>Les pastilles de couleur, avec la couleur du deck ouvert marquée.</summary>
     public IReadOnlyList<ColorChoice> DeckColorChoices =>
         DeckDecor.Colors.Select(c => new ColorChoice(c, string.Equals(c, DeckDecor.StyleOf(_current.Id)?.Color, StringComparison.OrdinalIgnoreCase))).ToList();

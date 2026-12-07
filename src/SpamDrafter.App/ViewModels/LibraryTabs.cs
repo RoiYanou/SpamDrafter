@@ -19,16 +19,16 @@ public sealed record CardLink(CardItem Card, string Note, System.Windows.Input.I
 }
 
 /// <summary>
-/// La Bibliothèque en quatre sous-onglets (phase 12 bis) : Cartes (la fiche détaillée), Talents, Tox et Artistes. Un clic sur une
+/// La Bibliothèque en cinq sous-onglets : Cartes (la fiche détaillée), Decks (gestion des decks créés), Talents, Tox et Artistes. Un clic sur une
 /// carte dans un sous-onglet l'ouvre dans « Cartes ».
 /// </summary>
 public sealed class LibraryTabsViewModel : ViewModelBase
 {
     private int _selectedTab;
 
-    public LibraryTabsViewModel(LibraryViewModel cards, TalentsViewModel talents, ToxViewModel tox, ArtistsViewModel artists)
+    public LibraryTabsViewModel(LibraryViewModel cards, TalentsViewModel talents, ToxViewModel tox, ArtistsViewModel artists, DecksTabViewModel? decks = null)
     {
-        Cards = cards; Talents = talents; Tox = tox; Artists = artists;
+        Cards = cards; Talents = talents; Tox = tox; Artists = artists; Decks = decks;
         foreach (var open in new Action<Action<CardItem>>[] { h => talents.OpenCardRequested += h, h => tox.OpenCardRequested += h, h => artists.OpenCardRequested += h })
             open(ShowCard);
     }
@@ -45,46 +45,49 @@ public sealed class LibraryTabsViewModel : ViewModelBase
     public TalentsViewModel Talents { get; }
     public ToxViewModel Tox { get; }
     public ArtistsViewModel Artists { get; }
+    public DecksTabViewModel? Decks { get; }
 
-    /// <summary>0 = Cartes, 1 = Talents, 2 = Tox, 3 = Artistes.</summary>
+    /// <summary>0 = Cartes, 1 = Decks, 2 = Talents, 3 = Tox, 4 = Artistes.</summary>
     public int SelectedTab
     {
         get => _selectedTab;
         set
         {
             if (!Set(ref _selectedTab, value)) return;
-            Raise(nameof(IsCardsTab)); Raise(nameof(IsTalentsTab)); Raise(nameof(IsToxTab)); Raise(nameof(IsArtistsTab));
+            Raise(nameof(IsCardsTab)); Raise(nameof(IsDecksTab)); Raise(nameof(IsTalentsTab)); Raise(nameof(IsToxTab)); Raise(nameof(IsArtistsTab));
             // En arrivant sur Talents, Tox ou Artistes sans rien de sélectionné (ex. sélection perdue par un filtre ou un changement de collection) : une ligne au hasard.
-            if (value == 1 && Talents.Selected is null && Talents.Rows.Count > 0) Talents.Selected = Talents.Rows[Random.Shared.Next(Talents.Rows.Count)];
-            if (value == 2 && Tox.Selected is null && Tox.Rows.Count > 0) Tox.Selected = Tox.Rows[Random.Shared.Next(Tox.Rows.Count)];
-            if (value == 3 && Artists.Selected is null && Artists.Rows.Count > 0) Artists.Selected = Artists.Rows[Random.Shared.Next(Artists.Rows.Count)];
+            if (value == 1) Decks?.Refresh();   // notes mesurées entre-temps dans Tester, corbeille
+            if (value == 2 && Talents.Selected is null && Talents.Rows.Count > 0) Talents.Selected = Talents.Rows[Random.Shared.Next(Talents.Rows.Count)];
+            if (value == 3 && Tox.Selected is null && Tox.Rows.Count > 0) Tox.Selected = Tox.Rows[Random.Shared.Next(Tox.Rows.Count)];
+            if (value == 4 && Artists.Selected is null && Artists.Rows.Count > 0) Artists.Selected = Artists.Rows[Random.Shared.Next(Artists.Rows.Count)];
         }
     }
-    // Les quatre vues restent construites et en place : changer de sous-onglet n'est qu'un changement de visibilité (pas de reconstruction des 151 cartes).
+    // Les cinq vues restent construites et en place : changer de sous-onglet n'est qu'un changement de visibilité (pas de reconstruction des 151 cartes).
     public bool IsCardsTab => _selectedTab == 0;
-    public bool IsTalentsTab => _selectedTab == 1;
-    public bool IsToxTab => _selectedTab == 2;
-    public bool IsArtistsTab => _selectedTab == 3;
+    public bool IsDecksTab => _selectedTab == 1;
+    public bool IsTalentsTab => _selectedTab == 2;
+    public bool IsToxTab => _selectedTab == 3;
+    public bool IsArtistsTab => _selectedTab == 4;
 
     /// <summary>Ouvre un talent dans le sous-onglet « Talents » (la recherche est vidée pour qu'il soit dans la liste).</summary>
     public void ShowTalent(string id)
     {
         Talents.Search = "";
-        if (Talents.Rows.FirstOrDefault(r => r.Id == id) is { } row) { Talents.Selected = row; SelectedTab = 1; }
+        if (Talents.Rows.FirstOrDefault(r => r.Id == id) is { } row) { Talents.Selected = row; SelectedTab = 2; }
     }
 
     /// <summary>Ouvre un artiste dans le sous-onglet « Artistes » (recherche vidée, tri alphabétique conservé).</summary>
     public void ShowArtist(string id)
     {
         Artists.Search = "";
-        if (Artists.Rows.FirstOrDefault(r => r.Id == id) is { } row) { Artists.Selected = row; SelectedTab = 3; }
+        if (Artists.Rows.FirstOrDefault(r => r.Id == id) is { } row) { Artists.Selected = row; SelectedTab = 4; }
     }
 
     /// <summary>Ouvre un Tox (par sa clé de famille) dans le sous-onglet « Tox » (recherche et rareté remises à zéro).</summary>
     public void ShowTox(string key)
     {
         Tox.Search = ""; Tox.RarityIndex = 0;
-        if (Tox.Rows.FirstOrDefault(r => r.Key == key) is { } row) { Tox.Selected = row; SelectedTab = 2; }
+        if (Tox.Rows.FirstOrDefault(r => r.Key == key) is { } row) { Tox.Selected = row; SelectedTab = 3; }
     }
 
     /// <summary>

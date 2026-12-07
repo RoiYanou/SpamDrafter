@@ -39,6 +39,8 @@ public sealed class StarField : Control
 
     /// <summary>Faux : particules fixes (réglage « Désactiver les animations »).</summary>
     public static bool Animate { get; set; } = true;
+    /// <summary>Vrai pendant un gros calcul : le fond (étoiles, texture du thème) garde son image actuelle, sans rien redessiner.</summary>
+    public static bool Paused { get; set; }
 
     /// <summary>Thème d'élément du fond (« default », « water », « fire »…).</summary>
     public static string Kind { get; private set; } = "default";
@@ -51,7 +53,7 @@ public sealed class StarField : Control
         StarSettings.Changed += () => { Rebuild(); InvalidateVisual(); };
         KindChanged += () => InvalidateVisual();
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
-        _timer.Tick += (_, _) => { if (Animate && _stars.Length > 0) { _time += 0.05 * StarSettings.Speed; InvalidateVisual(); } };
+        _timer.Tick += (_, _) => { if (Animate && !Paused && _stars.Length > 0) { _time += 0.05 * StarSettings.Speed; InvalidateVisual(); } };
         IsHitTestVisible = false;
     }
 

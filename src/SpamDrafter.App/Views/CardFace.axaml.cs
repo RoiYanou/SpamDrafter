@@ -262,15 +262,32 @@ public partial class CardFace : UserControl
     public void StartShine()
     {
         if (Motion.Reduce || _shine is null) return;
+        if (!SheenOn) _sheenStart = DateTime.UtcNow;   // l'éclat part du début dès que l'animation commence (survol immédiat)
+        SheenOn = true;
+        SheenTick();
         _shineTimer ??= new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
         _shineTimer.Tick -= ShineTick; _shineTimer.Tick += ShineTick;
         _shineLast = DateTime.UtcNow;
         _shineTimer.Start();
     }
-    public void StopShine() => _shineTimer?.Stop();
+    public void StopShine() { _shineTimer?.Stop(); SheenOn = false; }
+
+    /// <summary>Vrai tant que le contour de la carte s'anime (survol, fiche détaillée, carte du jour) : le reflet métallique de l'élément, des Spamtons et de la rareté joue dans les mêmes conditions.</summary>
+    public static readonly StyledProperty<bool> SheenOnProperty = AvaloniaProperty.Register<CardFace, bool>(nameof(SheenOn));
+    public bool SheenOn { get => GetValue(SheenOnProperty); private set => SetValue(SheenOnProperty, value); }
+
+    /// <summary>Pinceau du reflet métallique de CETTE carte : il avance avec le contour.</summary>
+    public LinearGradientBrush SheenBrush { get; } = ElementSheen.Create();
+    private DateTime _sheenStart;
+    private void SheenTick()
+    {
+        var t = ((DateTime.UtcNow - _sheenStart).TotalSeconds % ElementSheen.CycleSeconds) / ElementSheen.CycleSeconds;
+        ElementSheen.Place(SheenBrush, t < 0.7 ? t / 0.7 : 1.0);   // 70 % du cycle : traversée, puis courte pause
+    }
 
     private void ShineTick(object? sender, EventArgs e)
     {
+        SheenTick();
         var now = DateTime.UtcNow;
         _phase = (_phase + (now - _shineLast).TotalSeconds * 0.7) % 1;
         _shineLast = now;
@@ -287,7 +304,7 @@ public partial class CardFace : UserControl
     private bool _hovering;
 
     // Tailles en proportion de la carte : départ 100 %, rebond jusqu'à 105 %, arrivée 104 % ; à la sortie, creux à 99 % puis retour à 100 %.
-    private const double HoverPeak = 1.05, HoverRest = 1.04, ExitDip = 0.99;
+    internal const double HoverPeak = 1.05, HoverRest = 1.04, ExitDip = 0.99;
 
     private void EnsureTransform()
     {
@@ -370,6 +387,28 @@ public partial class CardFace : UserControl
         _hoverScale = null; _tilt = null;
         Root.RenderTransform = null;
     }
+
+    /// <summary>Le pointeur est déjà sur la carte au moment où elle apparaît (retour de la carte vivante au survol) : mêmes effets que l'entrée de la souris.</summary>
+    /// <param name="fromScale">Agrandissement déjà atteint par l'image de la carte (vignette photographiée) : la carte vivante le reprend sans saut.</param>
+    public void SimulateEnter(double fromScale = 1, double tiltX = 0, double tiltY = 0)
+    {
+        if (Holo && !Motion.Reduce) HoloLayer.Opacity = 1;
+        StartShine();
+        if (fromScale > 1.001 && HoverZoom && !Motion.Reduce && !SuppressZoom)
+        {
+            _hovering = true;
+            EnsureTransform();
+            SetScale(fromScale);
+            _tilt!.AngleX = tiltX; _tilt.AngleY = tiltY;
+            if (Math.Abs(fromScale - HoverRest) > 0.001) Animate(false, (HoverRest, 140, true));
+        }
+        else HoverEnter();
+    }
+
+    /// <summary>La miniature (et la version nette, si la taille l'exige) est chargée : la carte peut être photographiée.</summary>
+    public bool ImagesReady => HasThumbnail && (ImageOverride is not null || !WantsLarge || LargeImage is not null);
+    public bool HasThumbnail => ImageOverride is not null || Item?.Thumbnail is not null;
+    private bool WantsLarge => Item is not null && ImageOverride is null && Bounds.Width * ((TopLevel.GetTopLevel(this)?.RenderScaling ?? 1) * 1.3) > 230;
 
     public CardFace()
     {

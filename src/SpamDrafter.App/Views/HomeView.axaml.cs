@@ -77,6 +77,16 @@ public partial class HomeView : UserControl
         TipTrack.Children.Add(_tip);
         TipViewport.PointerEntered += (_, _) => _paused = true;
         TipViewport.PointerExited += (_, _) => _paused = false;
+        // Bords estompés (comme les listes qui défilent) : le texte apparaît et disparaît en douceur.
+        TipViewport.SizeChanged += (_, e) =>
+        {
+            var f = e.NewSize.Width > 60 ? 28 / e.NewSize.Width : 0.1;
+            TipViewport.OpacityMask = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
+                GradientStops = { new GradientStop(Colors.Transparent, 0), new GradientStop(Colors.Black, f), new GradientStop(Colors.Black, 1 - f), new GradientStop(Colors.Transparent, 1) },
+            };
+        };
         _timer.Tick += (_, _) => Step();
         DataContextChanged += (_, _) => { if (DataContext is HomeViewModel vm) Build(vm, vm.TipSegments); };
         AttachedToVisualTree += (_, _) => { _last = DateTime.UtcNow; _timer.Start(); };

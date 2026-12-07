@@ -20,9 +20,9 @@ public sealed record AbilityRecord(string Id, IReadOnlyList<AbilityAction> Actio
 /// <summary>
 /// Descriptions chiffrées des capacités et des talents (phase 12, lot C, KI-021).
 /// Les textes du jeu contiennent des emplacements de valeurs (« &lt;value1D&gt; », « &lt;min1&gt; »…). Le jeu les remplace dans
-/// <c>AbilityData.GetDescWithDynamicValue</c> ; ici on reproduit ce calcul **pour une carte hors partie** (aucun joueur, aucun
+/// le jeu ; ici on reproduit ce calcul **pour une carte hors partie** (aucun joueur, aucun
 /// niveau d'élément, aucun bonus) : les valeurs « D » (dynamiques) valent alors la valeur de base arrondie, et les
-/// « statiques » la valeur ou la plage telle que dans les données. 🔒 Règles lues dans le code décompilé :
+/// « statiques » la valeur ou la plage telle que dans les données. 🔒 Règles du jeu :
 /// <list type="bullet">
 /// <item><c>&lt;valueN&gt;</c> : |(min + max) / 2| tronqué à l'entier ; <c>&lt;minN&gt;</c> / <c>&lt;maxN&gt;</c> : |min| / |max| ;</item>
 /// <item><c>&lt;valueND&gt;</c>, <c>&lt;minND&gt;</c>, <c>&lt;maxND&gt;</c> : la même valeur arrondie à l'entier le plus proche (moitié vers le pair) ;</item>
@@ -165,7 +165,7 @@ public sealed class DescriptionFormatter
         ? new AbilityStats(r.ChanceOfMiss, r.CanCrit, r.ChanceOfCrit, r.CritDamageRatio, r.Cooldown, r.Element) : null;
 
     /// <summary>
-    /// Description d'un Tox, comme le jeu (<c>StatusData.GetDesc</c>) : texte « Card.PassifDesc.&lt;titre avant le « _ »&gt; » dont
+    /// Description d'un Tox, comme le jeu : texte « Card.PassifDesc.&lt;titre avant le « _ »&gt; » dont
     /// <c>&lt;value1&gt;</c> devient la valeur absolue du Tox.
     /// </summary>
     public string Tox(ToxEntry tox)

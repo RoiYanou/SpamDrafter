@@ -145,7 +145,7 @@ public sealed class QuizViewModel : ViewModelBase
     {
         if (_game is null || !CanAnswer || option is < 0 or > 3) return;
         _record.Guesses.Add(option.ToString());
-        if (_record.Guesses.Count >= QuizGame.Count) { _record.Finished = true; _record.Won = Score >= 3; RecordHistory(abandoned: false); }
+        if (_record.Guesses.Count >= QuizGame.Count) { _record.Finished = true; _record.Won = Score >= 3; RecordHistory(abandoned: false); Sounds.Play(_record.Won ? SoundKind.Win : SoundKind.Lose); }
         _book.TrySave(_bookPath);
         Rebuild();   // la réponse est enregistrée sans être corrigée : les bonnes réponses et les erreurs ne sont annoncées qu'à la fin
     }

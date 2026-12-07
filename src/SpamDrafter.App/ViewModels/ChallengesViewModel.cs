@@ -87,8 +87,6 @@ public sealed class ChallengeEntry : ViewModelBase
     public string Percent { get => _percent; set => Set(ref _percent, value); }
 
     public string Color { get; set; } = "#888888";
-
-    public void RaiseWeight() { Raise(nameof(Weight)); Raise(nameof(WeightValue)); }
 }
 
 /// <summary>
@@ -115,6 +113,7 @@ public sealed class ChallengesViewModel : ViewModelBase
         AddCommand = new RelayCommand(_ => AddCustom());
         DeleteCommand = new RelayCommand(p => { if (p is ChallengeEntry e) DeleteCustom(e); });
         OpenEditorCommand = new RelayCommand(p => { if (p is ChallengeEntry e) OpenEditor?.Invoke(e.Definition); });
+        CloseResultCommand = new RelayCommand(_ => { Result = null; Raise(nameof(Hint)); }, _ => Result is not null);
         OpenResultCommand = new RelayCommand(_ => { if (Result is { } r) OpenEditor?.Invoke(r.Definition); }, _ => Result is not null);
         SavePresetCommand = new RelayCommand(_ => SavePreset());
         DeletePresetCommand = new RelayCommand(_ => DeletePreset(), _ => CanDeletePreset);
@@ -137,6 +136,8 @@ public sealed class ChallengesViewModel : ViewModelBase
     public RelayCommand DeleteCommand { get; }
     public RelayCommand OpenEditorCommand { get; }
     public RelayCommand OpenResultCommand { get; }
+    /// <summary>Ferme le challenge tiré (la croix du bandeau) : la roue reprend toute la place.</summary>
+    public RelayCommand CloseResultCommand { get; }
     public RelayCommand SavePresetCommand { get; }
     public RelayCommand DeletePresetCommand { get; }
     public RelayCommand ApplyPresetCommand { get; }
@@ -166,7 +167,7 @@ public sealed class ChallengesViewModel : ViewModelBase
     public ChallengeEntry? Result
     {
         get => _result;
-        private set { if (Set(ref _result, value)) { Raise(nameof(HasResult)); Raise(nameof(ResultTitle)); Raise(nameof(ResultConditions)); OpenResultCommand.RaiseCanExecuteChanged(); } }
+        private set { if (Set(ref _result, value)) { Raise(nameof(HasResult)); Raise(nameof(ResultTitle)); Raise(nameof(ResultConditions)); OpenResultCommand.RaiseCanExecuteChanged(); CloseResultCommand?.RaiseCanExecuteChanged(); } }
     }
     public bool HasResult => _result is not null;
     public string ResultTitle => _result?.Title ?? "";

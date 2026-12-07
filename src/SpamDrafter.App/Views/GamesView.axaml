@@ -224,7 +224,7 @@
                                   <TextBlock Text="{Binding DayText}" FontWeight="SemiBold" FontSize="14" />
                                   <StackPanel Orientation="Horizontal" Spacing="8">
                                     <TextBlock Text="{Binding RankText}" FontSize="13" FontWeight="Bold" Foreground="{Binding RankBrush}" />
-                                    <TextBlock Text="{Binding Name}" Opacity="0.75" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    <v:MarqueeText Text="{Binding Name}" Opacity="0.75" FontSize="12" VerticalAlignment="Center" />
                                   </StackPanel>
                                 </StackPanel>
                                 <TextBlock Grid.Column="2" Text="{Binding ScoreText}" FontSize="17" FontWeight="Bold" Foreground="{Binding RankBrush}" VerticalAlignment="Center" />

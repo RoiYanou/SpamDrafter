@@ -24,26 +24,40 @@ public class IdentiteVisuelleTests : IDisposable
         return null;
     }
 
+    public static TheoryData<SoundKind> TousLesSons() => new(Enum.GetValues<SoundKind>());
+
     [Theory]
-    [InlineData(SoundKind.Click)] [InlineData(SoundKind.Select)] [InlineData(SoundKind.Tab)] [InlineData(SoundKind.Success)] [InlineData(SoundKind.Error)] [InlineData(SoundKind.Pop)] [InlineData(SoundKind.Page)] [InlineData(SoundKind.Title1)] [InlineData(SoundKind.Title2)] [InlineData(SoundKind.Title3)] [InlineData(SoundKind.Metal1)] [InlineData(SoundKind.Metal2)] [InlineData(SoundKind.Metal3)]
+    [MemberData(nameof(TousLesSons))]
     public void Chaque_son_est_un_fichier_wav_court_et_discret(SoundKind kind)
     {
         var wav = Sounds.Build(kind, 1.0);
         Assert.Equal("RIFF", System.Text.Encoding.ASCII.GetString(wav, 0, 4));
         Assert.Equal("WAVE", System.Text.Encoding.ASCII.GetString(wav, 8, 4));
         var samples = (wav.Length - 44) / 2;
-        Assert.InRange(samples * 1000L / BitConverter.ToInt32(wav, 24), 40, 400);   // fréquence lue dans l en-tête du fichier                               // moins de 400 ms (directives §5)
+        var ms = samples * 1000L / BitConverter.ToInt32(wav, 24);                        // fréquence lue dans l'en-tête du fichier
+        // Sons fréquents (clic, liste, onglet, ajout, retrait) : moins de 400 ms ; les jingles (réussite, ouverture de fiche, partie gagnée…) : moins de 1,7 s.
+        var frequent = kind is SoundKind.Click or SoundKind.Select or SoundKind.Tab or SoundKind.Pop or SoundKind.Remove;
+        Assert.InRange(ms, 40, frequent ? 400 : 1700);
         var peak = Enumerable.Range(0, samples).Max(i => Math.Abs(BitConverter.ToInt16(wav, 44 + i * 2)));
         Assert.InRange(peak, 1, short.MaxValue * 0.4);                                 // jamais fort, même volume à fond
     }
 
     [Theory]
-    [InlineData("select_007")] [InlineData("toggle_004")] [InlineData("toggle_002")] [InlineData("pluck_001")] [InlineData("pluck_002")]
-    [InlineData("confirmation_001")] [InlineData("error_008")]
-    public void Les_sons_de_la_banque_libre_sont_embarques(string file)
+    [InlineData("sd_click")] [InlineData("sd_select")] [InlineData("sd_tab")] [InlineData("sd_pop")] [InlineData("sd_remove")]
+    [InlineData("sd_success")] [InlineData("sd_error")] [InlineData("sd_title1")] [InlineData("sd_title2")] [InlineData("sd_title3")]
+    [InlineData("sd_flip")] [InlineData("sd_open")] [InlineData("sd_close")] [InlineData("sd_wrong")] [InlineData("sd_win")] [InlineData("sd_lose")]
+    [InlineData("metal_cuivre_7cm")] [InlineData("metal_cuivre_8cm")] [InlineData("metal_alu_26cm")]
+    public void Les_sons_de_la_banque_sont_embarques(string file)
     {
         Assert.Contains($"Sounds/{file}.wav", typeof(Sounds).Assembly.GetManifestResourceNames());
-        Assert.NotEqual(Sounds.Build(SoundKind.Page, 1.0).Length, Sounds.Build(SoundKind.Click, 1.0).Length);   // le clic vient bien du fichier, pas de la note de secours
+    }
+
+    [Fact]
+    public void Les_sons_viennent_des_fichiers_et_pas_des_notes_de_secours()
+    {
+        // Un son de secours est fabriqué à 22 050 Hz ; les fichiers de la banque sont à 44 100 Hz.
+        foreach (var kind in Enum.GetValues<SoundKind>().Where(k => k < SoundKind.Metal1))
+            Assert.Equal(44100, BitConverter.ToInt32(Sounds.Build(kind, 1.0), 24));
     }
 
     [Fact]
@@ -159,7 +173,7 @@ public class IdentiteVisuelleTests : IDisposable
         Assert.Equal(7, SpamDrafter.App.Views.ThemeManager.Options.Count);   // violet + les 6 éléments
         Assert.DoesNotContain(SpamDrafter.App.Views.ThemeManager.Options, o => o.Id == "auto");
         var s = new AppSettings();
-        Assert.Equal(1.3, s.UiScale); Assert.Equal(90, s.StarCount); Assert.False(s.HighContrast); Assert.Equal("default", s.ElementTheme);
+        Assert.Equal(1.0, s.UiScale); Assert.Equal(90, s.StarCount); Assert.False(s.HighContrast); Assert.Equal("default", s.ElementTheme);
         Directory.CreateDirectory(_dir);
         var path = Path.Combine(_dir, "deco.json");
         var id = Guid.NewGuid().ToString();

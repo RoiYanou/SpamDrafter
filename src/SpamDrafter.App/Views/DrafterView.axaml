@@ -16,13 +16,13 @@
     <Border Classes="panel" Padding="14">
     <DockPanel>
       <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Cartes" FontSize="22" Foreground="{StaticResource BrushYellow}" Margin="-24,-12,-24,-2" />
-      <v:CardGridPanel x:Name="Picker" ClickToAdd="True" DataContext="{Binding Browser}" TileWidth="104" TileHeight="148" />
+      <v:CardGridPanel SizeKey="drafter" x:Name="Picker" ClickToAdd="True" DataContext="{Binding Browser}" TileWidth="104" TileHeight="148" />
     </DockPanel>
     </Border>
     <GridSplitter Classes="vgrip" Grid.Column="1" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" ToolTip.Tip="Tirer pour régler la largeur des colonnes" />
 
     <!-- Recherche et résultats -->
-    <Border Grid.Column="2" Classes="panel" Padding="14">
+    <Border x:Name="DeckZone" Grid.Column="2" Classes="panel" Padding="14">
     <DockPanel>
       <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Decks trouvés" FontSize="22" Foreground="{StaticResource BrushYellow}" Margin="-24,-12,-24,-2" />
       <StackPanel DockPanel.Dock="Top" Spacing="8">
@@ -43,10 +43,10 @@
                   <Viewbox Stretch="Uniform" MaxWidth="112" HorizontalAlignment="Center">
                     <ContentControl Width="112" Height="165" Content="{Binding Card}" ContentTemplate="{StaticResource CardThumbFlat}" />
                   </Viewbox>
-                  <Button Content="✕" Classes="danger" ClickMode="Press" MinWidth="30" MinHeight="26" HorizontalContentAlignment="Center" HorizontalAlignment="Right" VerticalAlignment="Top"
+                  <Button Classes="danger" ClickMode="Press" MinWidth="30" MinHeight="26" HorizontalContentAlignment="Center" HorizontalAlignment="Right" VerticalAlignment="Top"
                           Margin="0,-24,-4,0" Padding="6,2" FontSize="12" ZIndex="5" ToolTip.Tip="Retirer cette carte de la recherche"
                           Command="{Binding $parent[UserControl].((vm:DrafterViewModel)DataContext).RemoveCommand}"
-                          CommandParameter="{Binding}" />
+                          CommandParameter="{Binding}"><v:CrossMark /></Button>
                   <ComboBox Grid.Row="1" ItemsSource="{Binding TalentOptions}" SelectedItem="{Binding Talent}" HorizontalAlignment="Stretch" FontSize="12" />
                 </Grid>
               </Border>
@@ -57,7 +57,7 @@
         <!-- Mêmes recherche, tri et filtres que « Mes decks » du Builder (partagés). -->
         <StackPanel Spacing="8" Margin="0,0,0,6" DataContext="{Binding Decks}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
                     x:DataType="vm:DeckBuilderViewModel">
-          <TextBox Text="{Binding DeckFilter}" PlaceholderText="Rechercher un deck…" />
+          <TextBox v:SearchHelp.Kind="deck" Text="{Binding DeckFilter}" PlaceholderText="Rechercher un deck…" />
           <v:Collapse HorizontalAlignment="Stretch" FontSize="12" Padding="0">
             <v:Collapse.Header>
               <StackPanel Orientation="Horizontal" Spacing="10">

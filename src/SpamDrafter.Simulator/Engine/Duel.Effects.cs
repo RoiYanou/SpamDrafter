@@ -380,7 +380,7 @@ public sealed partial class Duel
     // ================================================================ tirage des valeurs
 
     /// <summary>
-    /// 🔒 AbilityData.DrawValueAtIndex : valeur entre min et max. Pour un effet « entier » à bornes entières,
+    /// 🔒 Valeur tirée : valeur entre min et max. Pour un effet « entier » à bornes entières,
     /// tirage d'un entier de min à max inclus. Si le lanceur a un Tox Optimisation : toujours le max.
     /// </summary>
     private double DrawValue(ActionDef action, bool integer, CardState? caster = null)
@@ -393,7 +393,7 @@ public sealed partial class Duel
     }
 
     /// <summary>
-    /// 🔒 Élément gagné grâce à une carte. 1.31 (<c>Card.GetGainElement</c>) : son élément actuel s'il est un élément de joueur,
+    /// 🔒 Élément gagné grâce à une carte. 1.31 : son élément actuel s'il est un élément de joueur,
     /// sinon son élément de départ s'il en est un, sinon un élément au hasard (sans changer le « dernier élément tiré »).
     /// 1.30 : <paramref name="legacy"/> (ce qu'utilisait le code de la 1.30 à cet endroit).
     /// </summary>
@@ -423,7 +423,7 @@ public sealed partial class Duel
     }
 
     /// <summary>
-    /// 🔒 Player.GetComputedValue puis GetComputedDamage :
+    /// 🔒 Valeur puis dégâts calculés :
     /// 1. critique si « % critique (capacité + bonus) > jet × 100 » (sauf dégâts en % des PV max) ;
     /// 2. élément de l'action (ou de la carte, ou au hasard) ; 3. niveau d'élément du joueur du lanceur ;
     /// 4. valeur tirée + bonus de dégâts de base ; 5. × (1 + niveau × 0,1) ; 6. × critique ;
@@ -458,7 +458,7 @@ public sealed partial class Duel
         total *= critRatio;
         if (o.UseCasterHp) total += (caster.HpMax - caster.Hp) / 2.0;
         total *= rt?.DamageRatio ?? 1;
-        // 🔒 Player.DoesCardsHaveBerserk : chaque carte du joueur avec Berserk ajoute X % aux dégâts.
+        // 🔒 Berserk : chaque carte du joueur avec Berserk ajoute X % aux dégâts.
         var berserk = Players[caster.Owner].Board.Select(c => ToxSum(c, "Berserk", def)).ToList();
         if (berserk.Any(b => b.Count > 0)) total *= 1 + berserk.Sum(b => b.Total) / 100.0;
         return RoundToInt(total);
@@ -467,7 +467,7 @@ public sealed partial class Duel
     // ================================================================ réception des dégâts (§5.3)
 
     /// <summary>
-    /// 🔒 GameLogic.DamageCard : Chance vitale / Inversement → Bouclier (Brut l'ignore) → Résistance (Brut l'ignore,
+    /// 🔒 Dégâts : Chance vitale / Inversement → Bouclier (Brut l'ignore) → Résistance (Brut l'ignore,
     /// Paradoxe l'inverse) → Érosion ou dégâts (Ténacité, AoE) → bris du Gel → statuts à l'impact → déclencheurs → mort.
     /// <paramref name="element"/> null = dégâts sans élément (poison, Bomba…) : pas de résistance.
     /// </summary>
@@ -551,9 +551,9 @@ public sealed partial class Duel
     }
 
     /// <summary>
-    /// 🔒 Card.DoDamage : dégâts (valeur positive) ou soin (négative), jamais au-dessus des PV max.
+    /// 🔒 Dégâts (valeur positive) ou soin (négative), jamais au-dessus des PV max.
     /// Ténacité : un coup mortel laisse la carte à 1 PV (sauf si elle y est déjà). AoE : X % aux voisins (x ± 1) ;
-    /// 🔒 Card.DoAoeSplash : si <paramref name="revealSmoke"/>, chaque voisine touchée (éclaboussure non nulle) perd sa Fumée.
+    /// 🔒 Éclaboussures : si <paramref name="revealSmoke"/>, chaque voisine touchée (éclaboussure non nulle) perd sa Fumée.
     /// </summary>
     private void DoDamage(CardState source, CardState target, AbilityDef? ability, int value, bool mustProcAoe, bool revealSmoke = false)
     {
@@ -591,7 +591,7 @@ public sealed partial class Duel
     }
 
     /// <summary>
-    /// 🔒 GameLogic.SetSplashRevealCenter / SplashRevealsSmoke : la carte touchée directement par la capacité en cours (pas par
+    /// 🔒 Éclaboussures et Fumée : la carte touchée directement par la capacité en cours (pas par
     /// un talent). Ses éclaboussures AoE dissipent la Fumée des voisines, si les dégâts ou le soin utilisent tous les statuts.
     /// </summary>
     private CardState? _splashRevealCenter;
@@ -618,7 +618,7 @@ public sealed partial class Duel
     }
 
     /// <summary>
-    /// 🔒 GameLogic.HealCard : Inversement → statuts à l'impact → soin plafonné aux PV max (AoE : soigne aussi les
+    /// 🔒 Soin : Inversement → statuts à l'impact → soin plafonné aux PV max (AoE : soigne aussi les
     /// voisines) → « soin reçu » → bris du Gel (📊 frozenBrokenByHeal).
     /// </summary>
     public void HealCard(CardState caster, CardState target, AbilityDef? ability, string? element, int value,
@@ -646,7 +646,7 @@ public sealed partial class Duel
     // ================================================================ Gel (§6.2)
 
     /// <summary>
-    /// 🔒 Card.BreakIce : retire le Gel ; avec dégel, la carte subit des dégâts égaux à la valeur du Gel
+    /// 🔒 Gel brisé : retire le Gel ; avec dégel, la carte subit des dégâts égaux à la valeur du Gel
     /// (sans Bouclier ni résistance).
     /// </summary>
     private void BreakIce(CardState card, CardState breaker, bool thaw)
@@ -665,7 +665,7 @@ public sealed partial class Duel
 
     // ================================================================ PV max, Spamtons, éléments, résurrection
 
-    /// <summary>🔒 Card.AddHpMaxModificator : les PV max changent, les dégâts subis restent (les PV suivent).</summary>
+    /// <summary>🔒 PV max modifiés : les PV max changent, les dégâts subis restent (les PV suivent).</summary>
     private void AddHpMax(CardState caster, CardState card, int value)
     {
         card.HpMax += value;
@@ -883,7 +883,7 @@ public sealed partial class Duel
         team is null || (useCardType ? card.Def.Element == team : rt.Def.Element == team);
 
     /// <summary>
-    /// 🔒 Player.AddBaseDamage : +N niveaux d'élément (tous les éléments connus si aucun). Mimétisme : chaque Tox
+    /// 🔒 Niveaux d'élément : +N niveaux d'élément (tous les éléments connus si aucun). Mimétisme : chaque Tox
     /// Mimétisme d'une carte adverse donne aussi +1 dans cet élément à son propriétaire.
     /// </summary>
     private void AddElementLevel(PlayerState target, string? element, int value, bool canMimetisme = true, CardState? source = null)
@@ -893,7 +893,7 @@ public sealed partial class Duel
                 AddElementLevel(Opponent(target.Id), element, 1, canMimetisme: false);
         if (element is null)
         {
-            // 🔒 Player.AddBaseDamage sans élément : tous les niveaux déjà connus du joueur changent.
+            // 🔒 Niveaux d'élément sans élément : tous les niveaux déjà connus du joueur changent.
             foreach (var k in target.ElementLevels.Keys.ToList())
             {
                 target.ElementLevels[k] += value;
@@ -907,7 +907,7 @@ public sealed partial class Duel
         Log.Add(Round, $"  J{target.Id + 1} : niveau {element} {value:+0;-0} → {target.Level(element)}.");
     }
 
-    /// <summary>🔒 Card.AddChanceCrit : bonus borné pour que la chance totale reste entre 0 et 100 %.</summary>
+    /// <summary>🔒 Chance de critique : bonus borné pour que la chance totale reste entre 0 et 100 %.</summary>
     private void AddCritChance(CardState card, CardState caster, string? team, double value, bool useCardType)
     {
         if (ImmuneTo(card, caster)) return;
@@ -916,7 +916,7 @@ public sealed partial class Duel
         Log.Add(Round, $"  {Name(card)} : chance de critique {value:+0.##;-0.##} %.");
     }
 
-    /// <summary>🔒 Card.AddChanceMiss : valeur arrondie, chance totale bornée entre 0 et 99 %.</summary>
+    /// <summary>🔒 Chance de rater : valeur arrondie, chance totale bornée entre 0 et 99 %.</summary>
     private void AddMissChance(CardState card, CardState caster, string? team, double value, bool useCardType)
     {
         if (ImmuneTo(card, caster)) return;
@@ -926,7 +926,7 @@ public sealed partial class Duel
         Log.Add(Round, $"  {Name(card)} : chance de rater {v:+0;-0} %.");
     }
 
-    /// <summary>🔒 Card.AddCritickDamageRatio : le multiplicateur total ne descend pas sous 1.</summary>
+    /// <summary>🔒 Dégâts critiques : le multiplicateur total ne descend pas sous 1.</summary>
     private void AddCritRatio(CardState card, CardState caster, string? team, double value, bool useCardType)
     {
         if (ImmuneTo(card, caster)) return;
@@ -943,7 +943,7 @@ public sealed partial class Duel
         Log.Add(Round, $"  {Name(card)} : dégâts de base {value:+0.##;-0.##}.");
     }
 
-    /// <summary>🔒 Card.AddDamageRatio : multiplie le ratio de dégâts de toutes les capacités (minimum 0).</summary>
+    /// <summary>🔒 Ratio de dégâts : multiplie le ratio de dégâts de toutes les capacités (minimum 0).</summary>
     private void MultiplyDamageRatio(CardState card, CardState caster, double value)
     {
         if (ImmuneTo(card, caster)) return;
@@ -951,7 +951,7 @@ public sealed partial class Duel
         Log.Add(Round, $"  {Name(card)} : ratio de dégâts × {value:0.##}.");
     }
 
-    /// <summary>🔒 Card.AddResistance : résistance bornée entre −50 et +50 ; sans élément, toutes les résistances.</summary>
+    /// <summary>🔒 Résistance : résistance bornée entre −50 et +50 ; sans élément, toutes les résistances.</summary>
     private void AddResistance(CardState card, CardState caster, string? element, double value)
     {
         if (ImmuneTo(card, caster)) return;
@@ -970,14 +970,14 @@ public sealed partial class Duel
             AddAllAbilityCooldown(ctx.Caster, ctx.Ability, card, (int)DrawValue(ctx.Ability.Actions[i], integer: true, ctx.Caster), null, false);
             return;
         }
-        // 🔒 Card.ResetAllCooldown : chaque recharge repart de la recharge de base de la capacité.
+        // 🔒 Toutes les recharges remises : chaque recharge repart de la recharge de base de la capacité.
         if (ImmuneTo(card, ctx.Caster)) return;
         foreach (var rt in card.Abilities) rt.CurrentCooldown = Math.Max(rt.Def.Cooldown, 0);
         Log.Add(Round, $"  Recharges de {Name(card)} remises au maximum.");
     }
 
     /// <summary>
-    /// 🔒 Card.AddAllAbilityCooldown : ajoute N à la recharge des capacités de la carte (minimum 0),
+    /// 🔒 Recharge ajoutée : ajoute N à la recharge des capacités de la carte (minimum 0),
     /// filtrées par élément, sauf la capacité en cours de lancer quand elle appartient au même joueur.
     /// </summary>
     private void AddAllAbilityCooldown(CardState caster, AbilityDef? castDef, CardState card, int value, string? team, bool useCardType)

@@ -46,7 +46,7 @@ public sealed partial class Duel
         _kb.Condition(id) is { } c && SupportedConditionClasses.Contains(c.Class);
 
     /// <summary>
-    /// 🔒 AbilityData.AreTriggerConditionsMet : chaque condition de déclenchement doit être vraie
+    /// 🔒 Conditions de déclenchement : chaque condition de déclenchement doit être vraie
     /// « au déclenchement » ET « comme condition de cible » sur la carte qui déclenche (le lanceur par défaut) ;
     /// le coût doit aussi être payable.
     /// </summary>

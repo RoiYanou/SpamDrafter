@@ -17,24 +17,25 @@
        Les barres entre elles se tirent à la souris pour régler la largeur de chacune. -->
   <Grid x:Name="RootGrid" Margin="12">
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="1.5*" MinWidth="230" />
+      <!-- Proportions de base choisies par l'utilisateur (cartes ≈ 54 %, deck en cours ≈ 24 %, mes decks ≈ 18 %). -->
+      <ColumnDefinition Width="1034*" MinWidth="230" />
       <ColumnDefinition Width="10" />
-      <ColumnDefinition Width="1.5*" MinWidth="230" />
+      <ColumnDefinition Width="424*" MinWidth="230" />
       <ColumnDefinition Width="10" />
-      <ColumnDefinition Width="1.7*" MinWidth="230" />
+      <ColumnDefinition Width="312*" MinWidth="230" />
     </Grid.ColumnDefinitions>
 
     <!-- 1. Sélection des cartes -->
     <Border Classes="panel" Padding="14">
       <DockPanel>
         <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Cartes" FontSize="22" Foreground="{StaticResource BrushYellow}" Margin="-24,-12,-24,-2" />
-        <v:CardGridPanel x:Name="Picker" ClickToAdd="True" DataContext="{Binding Browser}" TileWidth="104" TileHeight="148" />
+        <v:CardGridPanel SizeKey="deckbuilder" x:Name="Picker" ClickToAdd="True" DataContext="{Binding Browser}" TileWidth="187" TileHeight="266" />
       </DockPanel>
     </Border>
     <GridSplitter Classes="vgrip" Grid.Column="1" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" ToolTip.Tip="Tirer pour régler la largeur des colonnes" />
 
     <!-- 2. Construction du deck : tout l'essentiel en haut, les 4 cartes visibles sans défiler, le reste dans « Détails et repères ». -->
-    <Border Grid.Column="2" Classes="panel" Padding="14">
+    <Border x:Name="DeckZone" Grid.Column="2" Classes="panel" Padding="14">
     <Grid>
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
@@ -67,8 +68,8 @@
               <TextBlock Text="{Binding ChallengeBannerText}" FontSize="12" TextWrapping="Wrap" />
             </StackPanel>
             <!-- Croix : annule la restriction en cours (le deck devient libre ; ses cartes restent). -->
-            <Button Grid.Column="1" Content="✕" Classes="danger" VerticalAlignment="Top" Padding="8,2" FontSize="12" IsVisible="{Binding ChallengeCancelable}"
-                    Command="{Binding CancelChallengeCommand}" ToolTip.Tip="Annuler la restriction du challenge" />
+            <Button Grid.Column="1" Classes="danger" VerticalAlignment="Top" Padding="8,2" FontSize="12" IsVisible="{Binding ChallengeCancelable}"
+                    Command="{Binding CancelChallengeCommand}" ToolTip.Tip="Annuler la restriction du challenge"><v:CrossMark /></Button>
           </Grid>
         </Border>
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
@@ -88,6 +89,8 @@
           <Button Content="Présenter" Classes="showcase" Click="Present_Click" FontSize="12" Padding="9,4" ToolTip.Tip="Met le deck en scène et l'enregistre en image" />
           <Button Content="Copier" Classes="info" Command="{Binding CopyTextCommand}" FontSize="12" Padding="9,4"
                   ToolTip.Tip="Place le deck en texte dans le presse-papiers" />
+          <Button Content="Coller" Classes="info" Click="Paste_Click" FontSize="12" Padding="9,4"
+                  ToolTip.Tip="Affiche dans « Deck en cours » le deck copié (voir « Copier »)" />
         </WrapPanel>
       </StackPanel>
       <WrapPanel Grid.Row="3" ItemSpacing="10" LineSpacing="2" Margin="0,6,0,0">
@@ -103,7 +106,7 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:SlotViewModel">
               <Border BorderBrush="{StaticResource BrushControlBorder}" Background="#22000000" BorderThickness="1" CornerRadius="10" Padding="10,12,10,8" Margin="4"
-                      Opacity="{Binding DragOpacity}" Cursor="SizeAll" ToolTip.Tip="Maintenir le clic gauche pour déplacer la carte (clic droit : annuler)">
+                      Opacity="{Binding DragOpacity}" ToolTip.Tip="Maintenir le clic gauche pour déplacer la carte (clic droit : annuler)">
                 <Grid RowDefinitions="Auto,Auto" RowSpacing="8">
                   <!-- Place de la carte dans le deck (1 à 4). -->
                   <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-8,-8,0,0" ZIndex="5" Width="26" Height="26" CornerRadius="13"
@@ -112,11 +115,11 @@
                   </Border>
                   <!-- La même carte qu'en Bibliothèque, sans agrandissement au survol. Le ✕ est dans le coin haut droit de la case, jamais sur la carte. -->
                   <ContentControl Width="112" Height="165" HorizontalAlignment="Center" Content="{Binding Card}" ContentTemplate="{StaticResource CardThumbFlat}" />
-                  <Button Content="✕" Classes="danger" ClickMode="Press" MinWidth="34" MinHeight="30" HorizontalContentAlignment="Center" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-8,-8,0" Padding="8,3" FontSize="13" ZIndex="5"
+                  <Button Classes="danger" ClickMode="Press" MinWidth="34" MinHeight="30" HorizontalContentAlignment="Center" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-8,-8,0" Padding="8,3" FontSize="13" ZIndex="5"
                           ToolTip.Tip="Retirer cette carte du deck"
                           IsEnabled="{Binding $parent[UserControl].((vm:DeckBuilderViewModel)DataContext).CanEditCards}"
                           Command="{Binding $parent[UserControl].((vm:DeckBuilderViewModel)DataContext).RemoveCommand}"
-                          CommandParameter="{Binding}" />
+                          CommandParameter="{Binding}"><v:CrossMark /></Button>
                   <ComboBox Grid.Row="1" ItemsSource="{Binding TalentOptions}" SelectedItem="{Binding Talent}" HorizontalAlignment="Stretch" IsEnabled="{Binding IsEditable}" />
                 </Grid>
               </Border>
@@ -132,22 +135,21 @@
               <StackPanel Orientation="Horizontal" Spacing="8"><Viewbox Width="20" Height="20" VerticalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M6.5 13 C3.5 12.5 3 8 6 7 C6.5 4 10.5 3 12 5.5 C13.5 3 17.5 4 18 7 C21 8 20.5 12.5 17.5 13 V19.5 H6.5 Z" Fill="#F4F0FF" Stroke="#B9AEE0" StrokeThickness="1.2" StrokeJoin="Round" /><Path Data="M6.5 16.2 H17.5" Stroke="#B9AEE0" StrokeThickness="1.2" /></Canvas></Viewbox><TextBlock Text="Deck du chef" Classes="title" FontSize="16" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" /></StackPanel>
               <TextBlock Text="{Binding LockedNotice}" TextWrapping="Wrap" FontSize="13" />
             </StackPanel>
-            <Button Grid.Column="1" Content="✕" Classes="neutral" VerticalAlignment="Top" Padding="8,2" FontSize="12" ToolTip.Tip="Fermer cette information"
-                    Command="{Binding CloseGeneratedInfoCommand}" />
+            <Button Grid.Column="1" Classes="neutral" VerticalAlignment="Top" Padding="8,2" FontSize="12" ToolTip.Tip="Fermer cette information"
+                    Command="{Binding CloseGeneratedInfoCommand}"><v:CrossMark /></Button>
           </Grid>
         </Border>
       </Grid>
 
       <!-- « Détails et repères » : un menu qui s'ouvre vers le haut, par-dessus les cartes du deck en cours. -->
-      <Button x:Name="DetailsButton" Grid.Row="5" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="12,8" FontSize="13" Margin="0,0,0,0">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+      <v:Collapse x:Name="DetailsButton" Grid.Row="5" OpensUp="True" HorizontalAlignment="Stretch" FontSize="13" Padding="0">
+        <v:Collapse.Header>
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
           <TextBlock Text="Détails et repères" VerticalAlignment="Center" />
           <!-- N'apparaît qu'après un essai de sauvegarde qui a échoué. -->
           <TextBlock Grid.Column="1" Text="{Binding ErrorSummary}" Foreground="#FF9A9A" FontWeight="Bold" IsVisible="{Binding HasErrorSummary}" VerticalAlignment="Center" />
-          <TextBlock Grid.Column="2" Text="▴" HorizontalAlignment="Right" VerticalAlignment="Center" />
         </Grid>
-        <Button.Flyout>
-          <Flyout Placement="Top" FlyoutPresenterClasses="tight">
+        </v:Collapse.Header>
         <ScrollViewer MaxHeight="560" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" x:DataType="vm:DeckBuilderViewModel">
         <StackPanel Spacing="8" Margin="10,8,10,10">
           <Border IsVisible="{Binding HasErrorSummary}" Background="#33E85A6A" BorderBrush="#E07070" BorderThickness="1" CornerRadius="8" Padding="10,8">
@@ -177,14 +179,14 @@
           <!-- Repères du deck : emoji à choisir dans une liste, et couleur de sa barre dans « Mes decks ». -->
           <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Text="Repères :" VerticalAlignment="Center" Classes="hot" />
-            <Button x:Name="EmojiButton" Padding="10,3" MinWidth="48" ToolTip.Tip="Choisir un emoji pour ce deck">
-              <StackPanel Orientation="Horizontal" Spacing="6">
+            <v:Collapse x:Name="EmojiButton" FontSize="12" ButtonPadding="10,3" MinWidth="48" MenuWidth="350" ToolTip.Tip="Choisir un emoji pour ce deck">
+              <v:Collapse.Header>
+                <StackPanel Orientation="Horizontal" Spacing="6">
                 <TextBlock Text="{Binding DeckEmoji}" FontFamily="Segoe UI Emoji" FontSize="18" VerticalAlignment="Center" />
-                <TextBlock Text="Emoji ▾" FontSize="12" VerticalAlignment="Center" />
+                <TextBlock Text="Emoji" FontSize="12" VerticalAlignment="Center" />
               </StackPanel>
-              <Button.Flyout>
-                <Flyout Placement="BottomEdgeAlignedLeft">
-                  <StackPanel Spacing="8" Width="330" x:DataType="vm:DeckBuilderViewModel">
+              </v:Collapse.Header>
+              <StackPanel Spacing="8" Margin="8" x:DataType="vm:DeckBuilderViewModel">
                     <TextBlock Classes="title" Text="Choisis un emoji" FontSize="16" />
                     <ItemsControl ItemsSource="{Binding DeckEmojis}">
                       <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -197,9 +199,7 @@
                     </ItemsControl>
                     <Button Content="Aucun emoji" Tag="" Click="Emoji_Click" Padding="10,4" HorizontalAlignment="Left" />
                   </StackPanel>
-                </Flyout>
-              </Button.Flyout>
-            </Button>
+            </v:Collapse>
             <ItemsControl ItemsSource="{Binding DeckColorChoices}" VerticalAlignment="Center">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
@@ -214,8 +214,8 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Button Content="✕" Classes="neutral" Padding="7,1" FontSize="11" ToolTip.Tip="Enlever la couleur"
-                    Command="{Binding SetDeckColorCommand}" CommandParameter="" />
+            <Button Classes="neutral" Padding="7,1" FontSize="11" ToolTip.Tip="Enlever la couleur"
+                    Command="{Binding SetDeckColorCommand}" CommandParameter=""><v:CrossMark /></Button>
           </StackPanel></Viewbox>
           <Border IsVisible="{Binding HasStats}" Background="#14808080" CornerRadius="8" Padding="10">
             <StackPanel Spacing="3">
@@ -267,9 +267,7 @@
           </StackPanel>
         </StackPanel>
         </ScrollViewer>
-          </Flyout>
-        </Button.Flyout>
-      </Button>
+      </v:Collapse>
     </Grid>
     </Border>
     <GridSplitter Classes="vgrip" Grid.Column="3" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" ToolTip.Tip="Tirer pour régler la largeur des colonnes" />
@@ -279,7 +277,7 @@
     <DockPanel>
       <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Mes decks" FontSize="22" Foreground="{StaticResource BrushYellow}" Margin="-24,-12,-24,-2" />
       <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
-        <TextBox x:Name="DeckSearchBox" Text="{Binding DeckFilter}" PlaceholderText="Rechercher un deck…" />
+        <TextBox v:SearchHelp.Kind="deck" x:Name="DeckSearchBox" Text="{Binding DeckFilter}" PlaceholderText="Rechercher un deck…" />
         <v:Collapse HorizontalAlignment="Stretch" FontSize="12" Padding="0">
           <v:Collapse.Header>
             <StackPanel Orientation="Horizontal" Spacing="10">
@@ -307,9 +305,6 @@
       <!-- Gestion des decks : repliée de base pour gagner de la place. -->
       <v:Collapse DockPanel.Dock="Bottom" OpensUp="True" Header="Gérer les decks" HorizontalAlignment="Stretch" FontSize="12" Margin="0,8,0,0">
       <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="0,6,0,2">
-        <Button Content="Dupliquer" Command="{Binding DuplicateCommand}" Padding="12,6" ToolTip.Tip="Ctrl+D : enregistre une copie du deck en cours sous un nouveau nom" />
-        <Button Content="Coller…" Click="Paste_Click" Padding="12,6" ToolTip.Tip="Crée un deck à partir d'un texte copié (voir « Copier le deck »)" />
-        <Button Content="Supprimer" Command="{Binding DeleteCommand}" Classes="danger" Padding="12,6" />
         <Button Content="Sauvegarder mes decks…" Click="Backup_Click" FontSize="12" Padding="10,5" ToolTip.Tip="Enregistre tous tes decks dans un fichier .zip" />
         <Button Content="Restaurer…" Click="Restore_Click" FontSize="12" Padding="10,5" ToolTip.Tip="Remet les decks d'un fichier .zip (rien n'est supprimé)" />
       </WrapPanel>
@@ -327,7 +322,7 @@
               <Grid Height="60" ClipToBounds="True">
                 <v:DeckStrip Chips="{Binding Slots, Converter={x:Static vm:DeckChipsConverter.Instance}}" />
                 <Border Width="4" Margin="14,9,0,9" CornerRadius="2" HorizontalAlignment="Left" Background="{Binding Id, Converter={x:Static vm:DeckDecor.ColorBrush}}" />
-                <Grid Margin="30,0,12,0" ColumnDefinitions="Auto,Auto,Auto,Auto,*" ColumnSpacing="7" VerticalAlignment="Center">
+                <Grid Margin="30,0,12,0" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto" ColumnSpacing="7" VerticalAlignment="Center">
                   <TextBlock Text="★" Foreground="#FFD35A" IsVisible="{Binding Favorite}" VerticalAlignment="Center" />
                   <ContentControl Grid.Column="1" IsVisible="{Binding IsGenerated}" ToolTip.Tip="Deck du chef" VerticalAlignment="Center"><Viewbox Width="18" Height="18" VerticalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M6.5 13 C3.5 12.5 3 8 6 7 C6.5 4 10.5 3 12 5.5 C13.5 3 17.5 4 18 7 C21 8 20.5 12.5 17.5 13 V19.5 H6.5 Z" Fill="#F4F0FF" Stroke="#B9AEE0" StrokeThickness="1.2" StrokeJoin="Round" /><Path Data="M6.5 16.2 H17.5" Stroke="#B9AEE0" StrokeThickness="1.2" /></Canvas></Viewbox></ContentControl>
                   <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
@@ -340,6 +335,12 @@
                                  ToolTip.Tip="{Binding Name}">
                     <v:MarqueeText.Effect><DropShadowEffect OffsetX="0" OffsetY="1" BlurRadius="6" Color="#000000" Opacity="0.95" /></v:MarqueeText.Effect>
                   </v:MarqueeText>
+                  <!-- Le ✕ est dessiné (deux traits) et non écrit : une lettre se centre selon la police, un dessin se centre exactement. -->
+                  <Button Grid.Column="5" Classes="danger" Width="34" Height="30" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" VerticalAlignment="Center"
+                          Command="{Binding $parent[UserControl].((vm:DeckBuilderViewModel)DataContext).DeleteDeckCommand}" CommandParameter="{Binding}"
+                          ToolTip.Tip="Supprimer ce deck (une confirmation est demandée)">
+                    <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="2" StrokeLineCap="Round" Width="10" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Button>
                 </Grid>
               </Grid>
               <!-- Deck présélectionné : ses cartes juste dessous, et de quoi l'ouvrir ou le déplacer. -->

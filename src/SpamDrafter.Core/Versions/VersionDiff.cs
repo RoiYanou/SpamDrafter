@@ -25,6 +25,7 @@ public static class VersionDiff
             id => from.Descriptions.Talent(id), id => to.Descriptions.Talent(id), from.TalentName, to.TalentName);
         var changedAbilities = abilities.Where(a => a.Kind == ChangeKind.Changed).Select(a => a.Id).ToHashSet();
 
+        var hasTox = from.AllTox.Count > 0 && to.AllTox.Count > 0;   // sans liste de Tox dans l'une des versions, on ne compare pas
         var cards = new List<CardChange>();
         var fromCards = from.Cards.ToDictionary(c => c.Id);
         var toCards = to.Cards.ToDictionary(c => c.Id);
@@ -44,6 +45,9 @@ public static class VersionDiff
                 Compare("resistance." + el, a.Resistances.GetValueOrDefault(el).ToString(), b.Resistances.GetValueOrDefault(el).ToString());
             Compare("abilities", string.Join("|", a.Abilities), string.Join("|", b.Abilities));
             Compare("talents", string.Join("|", a.Talents), string.Join("|", b.Talents));
+            // Tox de base de la carte : « nom~rareté » (écrit avec les textes de chaque version : un Tox retiré garde son nom d'origine).
+            string ToxText(KnowledgeBase k, Card c) => string.Join("|", k.InnateTox(c).Select(t => k.ToxName(t) + "~" + (t.Rarity ?? "")));
+            if (hasTox) Compare("passives", ToxText(from, a), ToxText(to, b));
             // Une capacité que la carte garde dans les deux versions mais dont le contenu a changé.
             foreach (var ab in a.Abilities.Intersect(b.Abilities).Where(changedAbilities.Contains))
                 fields.Add(new FieldChange("ability.changed", ab, ab));

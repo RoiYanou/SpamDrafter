@@ -18,7 +18,16 @@ public sealed class Collapse : ContentControl
 {
     public static readonly StyledProperty<object?> HeaderProperty = AvaloniaProperty.Register<Collapse, object?>(nameof(Header));
     public static readonly StyledProperty<bool> IsOpenProperty = AvaloniaProperty.Register<Collapse, bool>(nameof(IsOpen));
+    public static readonly StyledProperty<double> MenuWidthProperty = AvaloniaProperty.Register<Collapse, double>(nameof(MenuWidth), double.NaN);
+    public static readonly StyledProperty<bool> AlignRightProperty = AvaloniaProperty.Register<Collapse, bool>(nameof(AlignRight));
+    public static readonly StyledProperty<Thickness> ButtonPaddingProperty = AvaloniaProperty.Register<Collapse, Thickness>(nameof(ButtonPadding), new Thickness(12, 8));
     public static readonly StyledProperty<bool> OpensUpProperty = AvaloniaProperty.Register<Collapse, bool>(nameof(OpensUp));
+    /// <summary>Largeur voulue du menu ouvert (au minimum celle du bouton) ; vide = celle du bouton.</summary>
+    public double MenuWidth { get => GetValue(MenuWidthProperty); set => SetValue(MenuWidthProperty, value); }
+    /// <summary>Vrai : le menu s'aligne sur le bord droit du bouton (bouton placé à droite de l'écran).</summary>
+    public bool AlignRight { get => GetValue(AlignRightProperty); set => SetValue(AlignRightProperty, value); }
+    public Thickness ButtonPadding { get => GetValue(ButtonPaddingProperty); set => SetValue(ButtonPaddingProperty, value); }
+    private PlacementMode Place => OpensUp ? (AlignRight ? PlacementMode.TopEdgeAlignedRight : PlacementMode.TopEdgeAlignedLeft) : (AlignRight ? PlacementMode.BottomEdgeAlignedRight : PlacementMode.BottomEdgeAlignedLeft);
     public object? Header { get => GetValue(HeaderProperty); set => SetValue(HeaderProperty, value); }
     public bool IsOpen { get => GetValue(IsOpenProperty); set => SetValue(IsOpenProperty, value); }
     /// <summary>Vrai : le menu s'ouvre vers le haut (menu placé en bas de son panneau).</summary>
@@ -41,7 +50,8 @@ public sealed class Collapse : ContentControl
             row.Children.Add(title);
             Grid.SetColumn(_arrow, 1);
             row.Children.Add(_arrow);
-            var button = new Button { Content = row, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 8) };
+            var button = new Button { Content = row, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = ButtonPadding };
+            button.Bind(Button.PaddingProperty, new Binding(nameof(ButtonPadding)) { Source = owner });
             button.Click += (_, _) => IsOpen = !IsOpen;
 
             var body = new ContentPresenter { Margin = new Thickness(0) };
@@ -55,16 +65,17 @@ public sealed class Collapse : ContentControl
             var scaleBox = new LayoutTransformControl { Child = frame };
             var popup = new Popup
             {
-                PlacementTarget = button, IsLightDismissEnabled = true, OverlayInputPassThroughElement = button,
+                PlacementTarget = button, IsLightDismissEnabled = false, OverlayInputPassThroughElement = button,
                 Child = scaleBox,
             };
             popup.Bind(Popup.IsOpenProperty, new Binding(nameof(IsOpen)) { Source = owner, Mode = BindingMode.TwoWay });
             // Le menu a la largeur (et l'échelle) du bouton ; il s'ouvre au-dessus ou au-dessous selon le sens voulu.
-            popup.Opened += (_, _) => { OverlayMenu.StyleFrame(this, frame); OverlayMenu.Fit(button, scaleBox, frame); };
-            popup.Placement = OpensUp ? PlacementMode.Top : PlacementMode.Bottom;
+            popup.Opened += (_, _) => { OverlayMenu.FreeOutside(popup, button, () => IsOpen = false); OverlayMenu.StyleFrame(this, frame); OverlayMenu.Fit(button, scaleBox, frame, MenuWidth); };
+            popup.Placement = Place;
             _popup = popup;
             Refresh();
-            var panel = new StackPanel();
+            button.VerticalAlignment = VerticalAlignment.Stretch;
+            var panel = new Grid();
             panel.Children.Add(button);
             panel.Children.Add(popup);
             return panel;
@@ -81,7 +92,7 @@ public sealed class Collapse : ContentControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == OpensUpProperty && _popup is not null) _popup.Placement = OpensUp ? PlacementMode.Top : PlacementMode.Bottom;
+        if ((change.Property == OpensUpProperty || change.Property == AlignRightProperty) && _popup is not null) _popup.Placement = Place;
         if (change.Property == IsOpenProperty || change.Property == OpensUpProperty) Refresh();
     }
 }

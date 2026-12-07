@@ -21,7 +21,7 @@ public sealed class ThemeTexture : Control
     {
         IsHitTestVisible = false;
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(66) };
-        _timer.Tick += (_, _) => { if (StarField.Animate) { _time += 0.066; InvalidateVisual(); } };
+        _timer.Tick += (_, _) => { if (StarField.Animate && !StarField.Paused) { _time += 0.066; InvalidateVisual(); } };
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); _timer.Start(); }

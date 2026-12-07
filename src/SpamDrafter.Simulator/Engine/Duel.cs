@@ -27,7 +27,7 @@ public sealed partial class Duel
 
     public PlayerState[] Players { get; }
     public int Round { get; private set; }
-    /// <summary>Carte qui subit le poison du début de tour en ce moment (🔒 1.32, GameLogic._poisonTickTarget).</summary>
+    /// <summary>Carte qui subit le poison du début de tour en ce moment (🔒 1.32).</summary>
     private CardState? _poisonTickTarget;
     public int CurrentPlayer { get; private set; }
     public int FirstPlayer { get; private set; }
@@ -37,7 +37,7 @@ public sealed partial class Duel
     public DuelLog Log { get; } = new();
     /// <summary>
     /// Ancienne règle du simulateur (avant le 29/11/2026) : capacités lançables alors que la boutique est ouverte. Le jeu les refuse
-    /// (🔒 GameServer.ReceiveCastCardAbility : « shopIsOn ») ; ne sert qu'à rejouer les parties enregistrées avant la correction.
+    /// (🔒 pas de capacité pendant la boutique) ; ne sert qu'à rejouer les parties enregistrées avant la correction.
     /// </summary>
     public bool CastsDuringShop { get; set; }
     /// <summary>Statistiques du duel (phase 8) ; null = non relevées (cas des copies de l'IA).</summary>
@@ -77,7 +77,7 @@ public sealed partial class Duel
                 _chosenTalents[card] = talent;
             }
             p.Board.Add(card);
-            // Passifs innés : Tox posés dès le départ (🔒 Card.SetAbilities, « isOriginal »).
+            // Passifs innés : Tox posés dès le départ (🔒).
             foreach (var uuid in def.InnatePassives)
                 if (_kb.Tox(uuid) is { } tox) AddTox(card, tox, isOriginal: true);
         }
@@ -192,7 +192,7 @@ public sealed partial class Duel
 
     /// <summary>
     /// Après chaque résolution : retire les cartes mortes (« ManageDiscard »), puis recalcule les recharges
-    /// qui baissent avec les cartes disparues (🔒 Card.SetGoneCardsCooldowns).
+    /// qui baissent avec les cartes disparues (🔒).
     /// </summary>
     private void UpdateOngoing()
     {
@@ -210,7 +210,7 @@ public sealed partial class Duel
     // ================================================================ mort et victoire (§7, §8.2)
 
     /// <summary>
-    /// 🔒 GameLogic.KillCard (§7) : Revanche → Reset → Cimetière et Vengeur → « ennemi tué » → Bomba →
+    /// 🔒 Mort d'une carte (§7) : Revanche → Reset → Cimetière et Vengeur → « ennemi tué » → Bomba →
     /// défausse (Provocation et Fumée retirées, 50 Spamtons, « mort d'une autre carte », « à ma mort »).
     /// </summary>
     private void KillCard(CardState killer, CardState target, AbilityDef? ability = null)
@@ -231,7 +231,7 @@ public sealed partial class Duel
             _insertNext = false;
         }
         // 🔒 1.32 : une carte tuée par le poison (début de tour) ne déclenche pas Reset, et Vengeur exclut la carte morte au lieu
-        // du tueur (GameLogic, _poisonTickTarget).
+        // du tueur.
         var poisonDeath = _kb.Rules132 && _poisonTickTarget == target;
         if (poisonDeath) _poisonTickTarget = null;
         if (!poisonDeath) ManageReset(killer, target, ability);
@@ -262,7 +262,7 @@ public sealed partial class Duel
     }
 
     /// <summary>
-    /// 🔒 GameLogic.ManageDiscard : retire du plateau les cartes mortes, fait revenir celles qui ont un Phénix,
+    /// 🔒 Défausse : retire du plateau les cartes mortes, fait revenir celles qui ont un Phénix,
     /// puis la dernière carte d'un joueur perd son Camouflage.
     /// </summary>
     private void SettleDeaths()

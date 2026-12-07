@@ -4,23 +4,32 @@
              xmlns:v="using:SpamDrafter.App.Views"
              x:Class="SpamDrafter.App.Views.LibraryTabsView"
              x:DataType="vm:LibraryTabsViewModel">
-  <!-- En-têtes seuls (TabControl sans contenu) ; les quatre vues restent en place et ne font que s'afficher ou se masquer : pas de reconstruction à chaque clic. -->
+  <!-- En-têtes seuls (TabControl sans contenu) ; les cinq vues restent en place et ne font que s'afficher ou se masquer : pas de reconstruction à chaque clic. -->
   <DockPanel>
-    <TabControl DockPanel.Dock="Top" SelectedIndex="{Binding SelectedTab}">
+    <Grid DockPanel.Dock="Top">
+    <TabControl SelectedIndex="{Binding SelectedTab}">
       <TabControl.Styles>
-        <!-- Les quatre sous-onglets ont la même taille. -->
+        <!-- Les cinq sous-onglets ont la même taille. -->
         <Style Selector="TabItem">
           <Setter Property="Width" Value="130" />
           <Setter Property="HorizontalContentAlignment" Value="Center" />
         </Style>
       </TabControl.Styles>
       <TabItem Header="Cartes" FontSize="18" Margin="16,12,6,8" />
+      <TabItem Header="Decks" FontSize="18" />
       <TabItem Header="Talents" FontSize="18" />
       <TabItem Header="Tox" FontSize="18" />
       <TabItem Header="Artistes" FontSize="18" />
     </TabControl>
+    <!-- Remet les colonnes de l'onglet Decks à leur largeur d'origine. -->
+    <!-- Même bouton que dans les autres onglets (Builder, Drafter, Génération, Tester) : visible seulement si les colonnes ne sont pas à leur largeur d'origine. -->
+    <Border HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,22,0" IsVisible="{Binding IsDecksTab}">
+      <Button x:Name="ResetDecks" Content="Réinitialiser les dimensions" IsVisible="False" Padding="10,4" FontSize="12" Classes="info" ToolTip.Tip="Remet les colonnes à leur largeur d'origine" />
+    </Border>
+    </Grid>
     <Grid>
       <v:LibraryView v:PageFx.Enter="True" DataContext="{Binding Cards}" IsVisible="{Binding $parent[v:LibraryTabsView].((vm:LibraryTabsViewModel)DataContext).IsCardsTab}" />
+      <v:DecksTabView x:Name="DecksPage" v:PageFx.Enter="True" DataContext="{Binding Decks}" IsVisible="{Binding $parent[v:LibraryTabsView].((vm:LibraryTabsViewModel)DataContext).IsDecksTab}" />
       <v:TalentsView v:PageFx.Enter="True" DataContext="{Binding Talents}" IsVisible="{Binding $parent[v:LibraryTabsView].((vm:LibraryTabsViewModel)DataContext).IsTalentsTab}" />
       <v:ToxView v:PageFx.Enter="True" DataContext="{Binding Tox}" IsVisible="{Binding $parent[v:LibraryTabsView].((vm:LibraryTabsViewModel)DataContext).IsToxTab}" />
       <v:ArtistsView v:PageFx.Enter="True" DataContext="{Binding Artists}" IsVisible="{Binding $parent[v:LibraryTabsView].((vm:LibraryTabsViewModel)DataContext).IsArtistsTab}" />

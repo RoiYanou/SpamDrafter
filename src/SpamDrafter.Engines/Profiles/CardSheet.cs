@@ -353,7 +353,7 @@ public sealed class CardSheet
     private const double MeanTurn = 5;
 
     /// <summary>
-    /// Ce que ses Tox changent pour le Cuisinier (🔒 effets lus dans le code du duel, voir <see cref="ToxProfiles"/>) ; les
+    /// Ce que ses Tox changent pour le Cuisinier (🔒 effets du duel, voir <see cref="ToxProfiles"/>) ; les
     /// effets qui ne changent que sa force (Brut, Érosion, Reset, Revanche, Bomba, Mystère…) sont joués par le simulateur et
     /// comptent dans les duels, pas dans les besoins.
     /// </summary>
@@ -528,7 +528,8 @@ public sealed class CardSheet
                     break;
                 case "EffectStealElement":
                     EnemyLevelsDrain += Math.Max(0, v) * perTurn;
-                    Generates["*"] = Generates.GetValueOrDefault("*") + Math.Max(0, v) * perTurn;
+                    // Vole des niveaux d'un élément précis : il compte comme une génération de cet élément (06/12/2026, remarque de l'utilisateur).
+                    Generates[any] = Generates.GetValueOrDefault(any) + Math.Max(0, v) * perTurn;
                     break;
                 case "EffectAddCooldown":
                     if (e.Int("targetToModify") == 20 && a.Target == "AllCardsBoard" && allTargets && v > 0) SlowsWholeBoard = true;
@@ -642,7 +643,7 @@ public sealed class CardSheet
         }
     }
 
-    /// <summary>🔒 Codes de statistique (« StatToModify ») lus dans le code du duel.</summary>
+    /// <summary>🔒 Codes de statistique des effets du duel.</summary>
     private void Stat(BrickDef e, ActionDef act, Side side, double v, double perTurn)
     {
         var stat = e.Int("StatToModify");

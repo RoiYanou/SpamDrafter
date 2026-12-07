@@ -133,7 +133,7 @@ public class HeuristiqueTests(ITestOutputHelper output)
     [Fact]
     public void Entre_deux_actions_rien_n_attend_dans_la_file()
     {
-        // 🔒 GameLogic.Update : les effets « à ma mort » d'une carte tuée au début du tour (overtime, poison)
+        // 🔒 les effets « à ma mort » d'une carte tuée au début du tour (overtime, poison)
         // se résolvent avant que le joueur agisse. Avant la correction, ils attendaient l'action suivante.
         if (Kb.Value is not { } kb) return;
         var rng = new Rng(8004);

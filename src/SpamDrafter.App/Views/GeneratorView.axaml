@@ -8,24 +8,25 @@
   <!-- Même disposition que le Deck builder : colonnes délimitées, largeur réglable à la souris. -->
   <Grid x:Name="RootGrid" Margin="12">
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="1.0*" MinWidth="220" />
+      <!-- Proportions de base choisies par l'utilisateur (cartes ≈ 49 %, cuisine ≈ 26 %, résultats ≈ 25 %, 07/12/2026). -->
+      <ColumnDefinition Width="873*" MinWidth="220" />
       <ColumnDefinition Width="10" />
-      <ColumnDefinition Width="1.4*" MinWidth="230" />
+      <ColumnDefinition Width="460*" MinWidth="230" />
       <ColumnDefinition Width="10" />
-      <ColumnDefinition Width="1.4*" MinWidth="260" />
+      <ColumnDefinition Width="433*" MinWidth="260" />
     </Grid.ColumnDefinitions>
 
     <!-- Sélecteur de cartes -->
     <Border Classes="panel" Padding="14">
     <DockPanel>
       <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Cartes" FontSize="22" Foreground="{StaticResource BrushYellow}" Margin="-24,-12,-24,-2" />
-      <v:CardGridPanel x:Name="Picker" ClickToAdd="True" DataContext="{Binding Browser}" TileWidth="104" TileHeight="148" />
+      <v:CardGridPanel SizeKey="cuisine" x:Name="Picker" ClickToAdd="True" DataContext="{Binding Browser}" TileWidth="187" TileHeight="266" />
     </DockPanel>
     </Border>
     <GridSplitter Classes="vgrip" Grid.Column="1" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" ToolTip.Tip="Tirer pour régler la largeur des colonnes" />
 
     <!-- Sélection, réglage, propositions -->
-    <Border Grid.Column="2" Classes="panel" Padding="14">
+    <Border x:Name="DeckZone" Grid.Column="2" Classes="panel" Padding="14">
     <DockPanel>
       <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Cuisine" FontSize="22" Foreground="{StaticResource BrushYellow}" Margin="-24,-12,-24,-2" />
       <!-- Les boutons et l'avancement restent toujours visibles en bas de la colonne. -->
@@ -45,42 +46,8 @@
         <TextBlock Text="{Binding Tip, StringFormat='Astuce : {0}'}" IsVisible="{Binding IsBusy}" TextWrapping="Wrap" FontSize="12"
                    Foreground="{StaticResource BrushYellow}" />
       </StackPanel>
-      <!-- Deux Cuisiniers à comparer (04/12/2026) : Type 1 sans l'oracle, Type 2 avec. -->
-      <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,2,0,8">
-        <!-- Type 2 (force) désactivé pour le moment (06/12/2026) : le choix est masqué, le Type 1 est la cuisine principale. -->
-        <TabStrip SelectedIndex="{Binding CookType}" IsEnabled="{Binding !IsBusy}" IsVisible="False">
-          <TabStripItem Content="Type 1" FontSize="16" ToolTip.Tip="Synergie : exploiter au mieux la carte imposée" />
-          <TabStripItem Content="Type 2" FontSize="16" ToolTip.Tip="Force : chercher des decks forts" />
-        </TabStrip>
-        <TextBlock Text="{Binding CookTypeText}" TextWrapping="Wrap" FontSize="12" Opacity="0.85" FontStyle="Italic" />
-      </StackPanel>
-      <ScrollViewer>
-      <StackPanel Spacing="8" Margin="0,0,8,0">
-        <v:Collapse Header="Comment ça marche ?" HorizontalAlignment="Stretch">
-          <v:MarkedText Source="{Binding HowItWorks}" TextWrapping="Wrap" FontSize="12" />
-        </v:Collapse>
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="{Binding FixedText}" Classes="hot" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Content="Tout effacer" Command="{Binding ClearCommand}" Classes="danger" Padding="10,5" />
-        </Grid>
-        <!-- Même rendu que « Deck en cours » du Builder : cartes en grille de 2, ✕ dans le coin, talent dessous. -->
-        <ItemsControl ItemsSource="{Binding Fixed}" VerticalAlignment="Top">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:FixedSlotViewModel">
-              <Border BorderBrush="{StaticResource BrushControlBorder}" Background="#22000000" BorderThickness="1" CornerRadius="10" Padding="10,12,10,8" Margin="4">
-                <Grid RowDefinitions="Auto,Auto" RowSpacing="8">
-                  <ContentControl Width="112" Height="165" HorizontalAlignment="Center" Content="{Binding Card}" ContentTemplate="{StaticResource CardThumbFlat}" />
-                  <Button Content="✕" Classes="danger" ClickMode="Press" MinWidth="34" MinHeight="30" HorizontalContentAlignment="Center" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-8,-8,0" Padding="8,3" FontSize="13" ZIndex="5"
-                          ToolTip.Tip="Retirer cette carte"
-                          Command="{Binding $parent[UserControl].((vm:GeneratorViewModel)DataContext).RemoveCommand}"
-                          CommandParameter="{Binding}" />
-                  <ComboBox Grid.Row="1" ItemsSource="{Binding TalentOptions}" SelectedItem="{Binding Talent}" HorizontalAlignment="Stretch" />
-                </Grid>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+      <!-- Réglages de la cuisine, juste au-dessus des boutons : orientation élémentaire et ingrédients écartés. -->
+      <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,8,0,0">
         <!-- Orientation élémentaire (06/12/2026) : éléments que les cartes ajoutées doivent exploiter ; aucun = cuisine par défaut. -->
         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,10,0,0">
           <TextBlock Text="Orientation élémentaire" Classes="hot" VerticalAlignment="Center" />
@@ -115,9 +82,45 @@
               <Border BorderBrush="{StaticResource BrushControlBorder}" Background="#22000000" BorderThickness="1" CornerRadius="8" Padding="8,3,3,3">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontSize="13" TextDecorations="Strikethrough" Opacity="0.85" />
-                  <Button Content="✕" Classes="danger" Padding="6,1" FontSize="11" ToolTip.Tip="Remettre cette carte"
-                          Command="{Binding $parent[UserControl].((vm:GeneratorViewModel)DataContext).ReinstateCommand}" CommandParameter="{Binding}" />
+                  <Button Classes="danger" Padding="6,1" FontSize="11" ToolTip.Tip="Remettre cette carte"
+                          Command="{Binding $parent[UserControl].((vm:GeneratorViewModel)DataContext).ReinstateCommand}" CommandParameter="{Binding}"><v:CrossMark /></Button>
                 </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+      <!-- Deux Cuisiniers à comparer (04/12/2026) : Type 1 sans l'oracle, Type 2 avec. -->
+      <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,2,0,8">
+        <!-- Type 2 (force) désactivé pour le moment (06/12/2026) : le choix est masqué, le Type 1 est la cuisine principale. -->
+        <TabStrip SelectedIndex="{Binding CookType}" IsEnabled="{Binding !IsBusy}" IsVisible="False">
+          <TabStripItem Content="Type 1" FontSize="16" ToolTip.Tip="Synergie : exploiter au mieux la carte imposée" />
+          <TabStripItem Content="Type 2" FontSize="16" ToolTip.Tip="Force : chercher des decks forts" />
+        </TabStrip>
+      </StackPanel>
+      <ScrollViewer>
+      <StackPanel Spacing="8" Margin="0,0,8,0">
+        <v:Collapse Header="Comment ça marche ?" HorizontalAlignment="Stretch">
+          <v:MarkedText Source="{Binding HowItWorks}" TextWrapping="Wrap" FontSize="12" />
+        </v:Collapse>
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="{Binding FixedText}" Classes="hot" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Content="Tout effacer" Command="{Binding ClearCommand}" Classes="danger" Padding="10,5" />
+        </Grid>
+        <!-- Même rendu que « Deck en cours » du Builder : cartes en grille de 2, ✕ dans le coin, talent dessous. -->
+        <ItemsControl ItemsSource="{Binding Fixed}" VerticalAlignment="Top">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:FixedSlotViewModel">
+              <Border BorderBrush="{StaticResource BrushControlBorder}" Background="#22000000" BorderThickness="1" CornerRadius="10" Padding="10,12,10,8" Margin="4">
+                <Grid RowDefinitions="Auto,Auto" RowSpacing="8">
+                  <ContentControl Width="112" Height="165" HorizontalAlignment="Center" Content="{Binding Card}" ContentTemplate="{StaticResource CardThumbFlat}" />
+                  <Button Classes="danger" ClickMode="Press" MinWidth="34" MinHeight="30" HorizontalContentAlignment="Center" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-8,-8,0" Padding="8,3" FontSize="13" ZIndex="5"
+                          ToolTip.Tip="Retirer cette carte"
+                          Command="{Binding $parent[UserControl].((vm:GeneratorViewModel)DataContext).RemoveCommand}"
+                          CommandParameter="{Binding}"><v:CrossMark /></Button>
+                  <ComboBox Grid.Row="1" ItemsSource="{Binding TalentOptions}" SelectedItem="{Binding Talent}" HorizontalAlignment="Stretch" />
+                </Grid>
               </Border>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -135,7 +138,7 @@
         <DockPanel>
           <TextBlock DockPanel.Dock="Top" Text="{Binding ResultMode}" FontSize="13" Opacity="0.85" Margin="0,4,0,0" />
           <TextBlock DockPanel.Dock="Top" IsVisible="{Binding !HasProposals}" Margin="0,12,0,0" TextWrapping="Wrap" Opacity="0.8" FontSize="14"
-                     Text="Les decks proposés par le Grand Cuisinier pour les ingrédients sélectionnés apparaîtront ici. Ils sont classés du plus fort au moins fort contre la méta ; leur note sur 100 se voit dans l'onglet Tester. Les autres cuisines sont dans l'onglet Historique." />
+                     Text="Les decks proposés par le Cuisinier pour les ingrédients sélectionnés apparaîtront ici. Ils sont classés du plus fort au moins fort contre la méta ; leur note sur 100 se voit dans l'onglet Tester. Les autres cuisines sont dans l'onglet Historique." />
           <ScrollViewer IsVisible="{Binding HasProposals}" Margin="0,8,0,0">
             <ItemsControl ItemsSource="{Binding Proposals}" Grid.IsSharedSizeScope="True">
               <ItemsControl.ItemTemplate>
@@ -144,10 +147,10 @@
               <Grid RowDefinitions="Auto"><Grid.RowDefinitions><RowDefinition Height="Auto" SharedSizeGroup="ProposalBox" /></Grid.RowDefinitions>
               <Border BorderBrush="{StaticResource BrushControlBorder}" Background="#22000000" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,8,10,10">
                 <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="6">
-                  <Button Grid.RowSpan="5" Content="✕" Classes="danger" ClickMode="Press" MinWidth="30" MinHeight="26" HorizontalContentAlignment="Center" HorizontalAlignment="Right" VerticalAlignment="Top"
+                  <Button Grid.RowSpan="5" Classes="danger" ClickMode="Press" MinWidth="30" MinHeight="26" HorizontalContentAlignment="Center" HorizontalAlignment="Right" VerticalAlignment="Top"
                           Margin="0,-4,-4,0" Padding="6,2" FontSize="12" ZIndex="5" ToolTip.Tip="Retirer cette proposition"
                           Command="{Binding $parent[UserControl].((vm:GeneratorViewModel)DataContext).RemoveProposalCommand}"
-                          CommandParameter="{Binding}" />
+                          CommandParameter="{Binding}"><v:CrossMark /></Button>
                   <WrapPanel ItemSpacing="10" LineSpacing="2" Margin="0,0,34,0">
                     <TextBlock Text="{Binding Title}" Classes="title" FontSize="18" VerticalAlignment="Center" />
                   </WrapPanel>
@@ -189,12 +192,11 @@
       </TabItem>
       <TabItem Header="Historique" FontSize="18">
         <DockPanel>
-          <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,6,0,6">
-            <TextBlock Text="Trier par" VerticalAlignment="Center" FontSize="13" Margin="0,0,8,0" />
-            <ComboBox Grid.Column="1" ItemsSource="{Binding HistorySortOptions}" SelectedItem="{Binding SelectedHistorySort}" MinWidth="160" FontSize="13" />
-            <Button Grid.Column="2" Content="Tout effacer" Command="{Binding ClearHistoryCommand}" Classes="danger" Padding="10,4" FontSize="13" Margin="8,0,0,0" />
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,6,0,6">
+            <TextBox Text="{Binding HistorySearch}" Watermark="Rechercher une carte…" FontSize="13" />
+            <Button Grid.Column="1" Content="Tout effacer" Command="{Binding ClearHistoryCommand}" Classes="danger" Padding="10,4" FontSize="13" Margin="8,0,0,0" />
           </Grid>
-          <TextBlock DockPanel.Dock="Top" IsVisible="{Binding !HasHistory}" Text="Aucune cuisine pour l'instant." Opacity="0.8" FontSize="14" />
+          <TextBlock DockPanel.Dock="Top" IsVisible="{Binding !HasHistory}" Text="{Binding HistoryEmptyText}" Opacity="0.8" FontSize="14" />
           <ScrollViewer>
             <ItemsControl ItemsSource="{Binding HistoryItems}">
               <ItemsControl.ItemTemplate>
@@ -204,12 +206,14 @@
                       <StackPanel Spacing="2">
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding BestText}" FontSize="13" Foreground="{StaticResource BrushYellow}" />
+                        <TextBlock FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasElements}"><Run Text="Orientation : " Foreground="#B3FFFFFF" /><Run Text="{Binding ElementsText}" /></TextBlock>
+                        <TextBlock FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasExcluded}"><Run Text="Écartées : " Foreground="#B3FFFFFF" /><Run Text="{Binding ExcludedText}" /></TextBlock>
                         <TextBlock Text="{Binding Subtitle}" FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
                       </StackPanel>
                       <Button Grid.Column="1" Content="Ouvrir" Classes="info" Padding="10,4" VerticalAlignment="Center" FontSize="13"
                               Command="{Binding $parent[UserControl].((vm:GeneratorViewModel)DataContext).OpenHistoryCommand}" CommandParameter="{Binding}" />
-                      <Button Grid.Column="2" Content="✕" Classes="danger" Padding="8,3" VerticalAlignment="Center" ToolTip.Tip="Retirer de l'historique"
-                              Command="{Binding $parent[UserControl].((vm:GeneratorViewModel)DataContext).RemoveHistoryCommand}" CommandParameter="{Binding}" />
+                      <Button Grid.Column="2" Classes="danger" Padding="8,3" VerticalAlignment="Center" ToolTip.Tip="Retirer de l'historique"
+                              Command="{Binding $parent[UserControl].((vm:GeneratorViewModel)DataContext).RemoveHistoryCommand}" CommandParameter="{Binding}"><v:CrossMark /></Button>
                     </Grid>
                   </Border>
                 </DataTemplate>

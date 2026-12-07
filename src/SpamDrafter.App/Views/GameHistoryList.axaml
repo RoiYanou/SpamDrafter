@@ -21,7 +21,7 @@
                     <TextBlock Text="{Binding DayText}" FontWeight="SemiBold" FontSize="14" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
                       <TextBlock Text="{Binding Headline}" FontSize="13" FontWeight="Bold" Foreground="{Binding Color}" />
-                      <TextBlock Text="{Binding CardName}" Opacity="0.75" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <v:MarqueeText Text="{Binding CardName}" Opacity="0.75" FontSize="12" VerticalAlignment="Center" />
                     </StackPanel>
                   </StackPanel>
                   <TextBlock Grid.Column="2" Text="{Binding Arrow}" Opacity="0.7" VerticalAlignment="Center" />

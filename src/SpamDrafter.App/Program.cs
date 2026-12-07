@@ -11,7 +11,16 @@ internal static class Program
         // Velopack doit passer en premier : il gère l'installation, la désinstallation et les redémarrages
         // après mise à jour, puis rend la main (sans effet quand l'application n'est pas installée).
         VelopackApp.Build().OnAfterUpdateFastCallback(_ => RefreshShortcutIcons()).Run();
-        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        CrashReport.Install();   // toute erreur imprévue laisse un rapport, montré au lancement suivant
+        try
+        {
+            BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        }
+        catch (Exception e)
+        {
+            CrashReport.TryWrite(e);
+            throw;
+        }
     }
 
     /// <summary>

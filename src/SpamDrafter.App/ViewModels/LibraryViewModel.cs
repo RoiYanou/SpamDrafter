@@ -246,8 +246,6 @@ public sealed class LibraryViewModel : ViewModelBase
     public IBrush ElementBrush { get; private set; } = Brushes.White;
     /// <summary>Le lore de la carte est affiché (bouton Lore en haut à droite de la fiche) ; refermé à chaque nouvelle carte.</summary>
     public bool ShowLore { get; private set; }
-    public RelayCommand ToggleLoreCommand => _toggleLore ??= new RelayCommand(_ => { ShowLore = !ShowLore; Raise(nameof(ShowLore)); });
-    private RelayCommand? _toggleLore;
     /// <summary>« Créature · Aelther · Ère prospère » : espèce, région, chronologie.</summary>
     public string LoreTags { get; private set; } = "";
     public string LoreText { get; private set; } = "";

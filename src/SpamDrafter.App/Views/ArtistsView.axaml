@@ -7,7 +7,7 @@
   <Grid ColumnDefinitions="360,*" Margin="12" ColumnSpacing="16" MaxWidth="1000" HorizontalAlignment="Stretch">
     <DockPanel>
       <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
-        <TextBox Text="{Binding Search}" PlaceholderText="Rechercher un artiste…" />
+        <TextBox v:SearchHelp.Kind="plain" Text="{Binding Search}" PlaceholderText="Rechercher un artiste…" />
         <ComboBox ItemsSource="{Binding SortOptions}" SelectedIndex="{Binding SortIndex}" HorizontalAlignment="Stretch" />
         <TextBlock Text="{Binding CountText}" Opacity="0.7" FontSize="12" />
       </StackPanel>
@@ -15,7 +15,7 @@
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:ArtistRow">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+              <v:MarqueeText Text="{Binding Name}" />
               <TextBlock Grid.Column="1" Text="{Binding Count}" Opacity="0.6" FontSize="12" />
             </Grid>
           </DataTemplate>

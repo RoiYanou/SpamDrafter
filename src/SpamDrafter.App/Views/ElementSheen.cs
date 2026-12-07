@@ -13,11 +13,12 @@ public static class ElementSheen
 {
     public static LinearGradientBrush Brush { get; } = Create();
 
-    private const double CycleSeconds = 3.6;
+    public const double CycleSeconds = 3.6;
     private static readonly DateTime Origin = DateTime.UtcNow;
     private static readonly DispatcherTimer Timer = Start();
 
-    private static LinearGradientBrush Create()
+    /// <summary>Un nouveau pinceau de reflet (un par carte animée : chaque carte démarre son éclat dès qu'elle s'anime).</summary>
+    public static LinearGradientBrush Create()
     {
         var brush = new LinearGradientBrush { StartPoint = new RelativePoint(-1.4, -1.4, RelativeUnit.Relative), EndPoint = new RelativePoint(-0.4, -0.4, RelativeUnit.Relative) };
         // L'éclat tient dans la bande 0,25–0,75 du dégradé ; le reste est transparent (pinceau « Pad » : transparent hors du dégradé).
@@ -40,6 +41,8 @@ public static class ElementSheen
     }
 
     private static long _lastScroll;
+    /// <summary>Millisecondes écoulées depuis le dernier défilement d'une liste de cartes.</summary>
+    public static long MsSinceScroll => Environment.TickCount64 - _lastScroll;
     /// <summary>Signale un défilement : le reflet est mis en pause un instant (il ne redessine plus toutes les cartes pendant que la liste bouge).</summary>
     public static void NoteScroll() { _lastScroll = Environment.TickCount64; State.On = false; }
 
@@ -71,13 +74,12 @@ public static class ElementSheen
     }
 
     /// <summary>Position de l'éclat : 0 = avant l'icône, 1 = après (au-delà de 1 : hors icône).</summary>
-    private static void Place(double progress)
+    private static void Place(double progress) => Place(Brush, progress);
+
+    public static void Place(LinearGradientBrush brush, double progress)
     {
         var s = -1.2 + progress * 2.4;   // début du dégradé, de -1,2 à +1,2 sur la diagonale
-        Brush.StartPoint = new RelativePoint(s, s, RelativeUnit.Relative);
-        Brush.EndPoint = new RelativePoint(s + 1, s + 1, RelativeUnit.Relative);
+        brush.StartPoint = new RelativePoint(s, s, RelativeUnit.Relative);
+        brush.EndPoint = new RelativePoint(s + 1, s + 1, RelativeUnit.Relative);
     }
-
-    /// <summary>Force la création du pinceau et du minuteur (appelé par les cartes).</summary>
-    public static void Ensure() => _ = Timer;
 }

@@ -25,9 +25,42 @@ public static class DeckBackup
         var tmp = zipPath + ".tmp";
         if (File.Exists(tmp)) File.Delete(tmp);
         using (var zip = ZipFile.Open(tmp, ZipArchiveMode.Create))
+        {
             foreach (var f in files) zip.CreateEntryFromFile(f, Path.GetFileName(f), CompressionLevel.Optimal);
+            // Collections, couleurs de tags et notes : sauvegardées avec les decks.
+            var organizer = Path.Combine(decksDirectory, DeckOrganizer.FileName);
+            if (File.Exists(organizer)) zip.CreateEntryFromFile(organizer, DeckOrganizer.FileName, CompressionLevel.Optimal);
+        }
         File.Move(tmp, zipPath, overwrite: true);
         return files.Count;
+    }
+
+    /// <summary>Écrit les decks choisis (et, si donnée, une collection à recréer chez celui qui les importe) dans un .zip à partager.</summary>
+    public static int CreateFor(IReadOnlyCollection<Deck> decks, DeckCollection? collection, string zipPath)
+    {
+        var tmp = zipPath + ".tmp";
+        if (File.Exists(tmp)) File.Delete(tmp);
+        var json = new JsonSerializerOptions { WriteIndented = true, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
+        using (var zip = ZipFile.Open(tmp, ZipArchiveMode.Create))
+        {
+            foreach (var d in decks)
+            {
+                var e = zip.CreateEntry(d.Id + ".json", CompressionLevel.Optimal);
+                using var w = new StreamWriter(e.Open());
+                w.Write(JsonSerializer.Serialize(d, json));
+            }
+            if (collection is not null)
+            {
+                var ids = decks.Select(d => d.Id).ToHashSet();
+                var shared = new OrganizerData();
+                shared.Collections.Add(new DeckCollection { Id = collection.Id, Name = collection.Name, Emoji = collection.Emoji, Color = collection.Color, DeckIds = collection.DeckIds.Where(ids.Contains).ToList() });
+                var e = zip.CreateEntry(DeckOrganizer.FileName, CompressionLevel.Optimal);
+                using var w = new StreamWriter(e.Open());
+                w.Write(JsonSerializer.Serialize(shared, json));
+            }
+        }
+        File.Move(tmp, zipPath, overwrite: true);
+        return decks.Count;
     }
 
     /// <summary>Restaure les decks d'un .zip dans le dossier des decks. Un fichier qui n'est pas un deck est ignoré et signalé.</summary>
@@ -62,6 +95,23 @@ public static class DeckBackup
                 if (!existing.TryGetValue(deck.Id, out var current)) { store.Save(deck); added++; continue; }
                 if ((deck.ModifiedUtc ?? DateTime.MinValue) > (current.ModifiedUtc ?? DateTime.MinValue)) { store.Save(deck); updated++; }
                 else skipped++;
+            }
+            // Collections de la sauvegarde : ajoutées à celles du joueur (rien n'est supprimé).
+            if (zip.GetEntry(DeckOrganizer.FileName) is { } org)
+            {
+                try
+                {
+                    using var s = org.Open();
+                    using var reader = new StreamReader(s);
+                    var other = JsonSerializer.Deserialize<OrganizerData>(reader.ReadToEnd());
+                    if (other is not null)
+                    {
+                        var mine = new DeckOrganizer(Path.Combine(decksDirectory, DeckOrganizer.FileName));
+                        mine.MergeFrom(other);
+                        mine.Save();
+                    }
+                }
+                catch (JsonException e) { problems.Add($"{DeckOrganizer.FileName} : {e.Message}"); }
             }
         }
         return new RestoreResult(added, updated, skipped, problems);

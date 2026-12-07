@@ -192,6 +192,18 @@ public sealed class TesterViewModel : ViewModelBase
     public bool HasNoteHint => _noteHint.Length > 0;
     /// <summary>Détail de la mesure (info-bulle).</summary>
     public string NoteDetail { get => _noteDetail; private set => Set(ref _noteDetail, value); }
+    /// <summary>Mode d'emploi synthétique de l'onglet (menu « Comment ça marche ? »).</summary>
+    public string HowItWorks =>
+        "• Choisis un deck de 4 cartes à gauche, puis « Tester ce deck » : une IA originale le fait jouer en duels simulés contre " +
+        "une méta synthétique." +
+        Environment.NewLine +
+        "• La note sur 100 vient de la part de duels gagnés (100 = au niveau d'un deck de la méta). La Fiche rapport explique l'idée de victoire, " +
+        "la façon de jouer, et les talents et Tox conseillés." +
+        Environment.NewLine +
+        "• « Comparer 2 decks » les fait s'affronter l'un contre l'autre." +
+        Environment.NewLine +
+        "• {{La note n'est qu'un indicateur}} : elle ne reflète pas vraiment les performances du deck en conditions réelles (adversaires humains, " +
+        "chance, choix de jeu, cartes possédées). Un deck bien noté peut décevoir en vrai, et un deck modeste peut très bien marcher.";
     /// <summary>Ce que mesure la note, en une phrase (contre la méta, ou des decks au hasard sans méta).</summary>
     public string NoteExplanation => _coordinator is null ? "" :
         DeckNote.Explanation(_coordinator.Synthetic.Meta.Count, _coordinator.Opponents == OpponentSource.Synthetic);

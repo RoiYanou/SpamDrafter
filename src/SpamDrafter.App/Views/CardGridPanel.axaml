@@ -7,20 +7,28 @@
   <!-- Liste de cartes en grand quadrillage (phase 13) : filtres en une barre, cartes en vignettes qui remplissent la largeur. -->
   <DockPanel>
     <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
-      <Grid x:Name="SearchRow" ColumnDefinitions="Auto,*" ColumnSpacing="6">
+      <Grid x:Name="SearchRow" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
         <Button Grid.Column="0" Click="ToggleFilters_Click" Padding="10,6" ToolTip.Tip="Réduire ou afficher le menu de tri et de filtres">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <TextBlock Text="{Binding FiltersToggleText}" />
             <TextBlock Text="● actif" Foreground="{StaticResource BrushYellow}" FontWeight="Bold" IsVisible="{Binding AnyFilterActive}" />
           </StackPanel>
         </Button>
-        <TextBox Grid.Column="1" x:Name="SearchBox" Text="{Binding Search}" PlaceholderText="Rechercher une carte, une capacité ou un talent…" />
+        <TextBox v:SearchHelp.Kind="card" Grid.Column="1" x:Name="SearchBox" Text="{Binding Search}" PlaceholderText="Rechercher une carte, une capacité ou un talent…" />
+        <!-- Taille des cartes : réglage propre à cette liste, retenu d'une fois sur l'autre. -->
+        <StackPanel x:Name="SizeBox" Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="False">
+          <TextBlock Text="🔍" FontFamily="Segoe UI Emoji" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+          <Slider x:Name="SizeSlider" Minimum="0.6" Maximum="1.8" Width="90" VerticalAlignment="Center" ToolTip.Tip="Taille des cartes (retenue pour cette liste)" />
+          <Button x:Name="SizeReset" Content="↺" Padding="7,3" ToolTip.Tip="Remettre la taille par défaut" />
+        </StackPanel>
       </Grid>
       <!-- Filtres (éléments, raretés, tri…) : un menu flottant par-dessus la liste de cartes, de la largeur de la barre de recherche, sur un fond translucide. -->
       <Popup x:Name="FilterPopup" Placement="Bottom" IsLightDismissEnabled="True" IsOpen="{Binding FiltersVisible, Mode=OneWay}">
         <LayoutTransformControl x:Name="FilterScale">
           <Border x:Name="FilterFrame" CornerRadius="12" BorderThickness="1.5" Padding="12" BoxShadow="0 6 18 0 #99000000">
-      <StackPanel Spacing="8">
+      <!-- Deux colonnes : icônes à gauche, tri / filtres / réinitialiser à droite (aucune place perdue). -->
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+      <StackPanel Spacing="8" MaxWidth="360" VerticalAlignment="Top">
       <!-- Éléments et raretés : cases à cocher, combinables à volonté (aucune cochée = toutes). -->
       <ItemsControl ItemsSource="{Binding ElementChoices}">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -42,18 +50,19 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-              <StackPanel Spacing="8">
+      </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="8" MinWidth="200" VerticalAlignment="Top">
           <ComboBox ItemsSource="{Binding SortOptions}" SelectedItem="{Binding Sort}" HorizontalAlignment="Stretch" />
           <!-- « Filtrer par » : un seul menu avec des sous-menus (Régions, Espèces, Périodes) construits dans le code. -->
           <Button x:Name="LoreButton" Classes="combo">
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="{Binding LoreSummary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <v:MarqueeText Text="{Binding LoreSummary}" VerticalAlignment="Center" />
               <Path Grid.Column="1" Data="M1,1.5 L4.5,5 L8,1.5" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.2" Width="10" Height="6" Stretch="Uniform" VerticalAlignment="Center" />
             </Grid>
           </Button>
-        </StackPanel>
               <Button Content="Réinitialiser" Click="ClearFilters_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,6" />
             </StackPanel>
+            </Grid>
           </Border>
         </LayoutTransformControl>
       </Popup>

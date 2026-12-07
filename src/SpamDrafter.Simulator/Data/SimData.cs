@@ -98,7 +98,7 @@ public sealed record CardDef(
     IReadOnlyList<string> Talents);
 
 /// <summary>
-/// Réglages du duel lus dans settings.json (GameplayData). Aucun réglage n'est codé en dur (règle n° 9) :
+/// Réglages du duel lus dans settings.json. Aucun réglage n'est codé en dur (règle n° 9) :
 /// une clé absente provoque une erreur au chargement.
 /// </summary>
 public sealed record DuelSettings(
@@ -126,7 +126,7 @@ public sealed record DuelSettings(
 public sealed record CurveKey(float Time, float Value, float InTangent, float OutTangent);
 
 /// <summary>
-/// Réglages de la boutique (📊 GameplayData) : listes de Tox par rareté (commun, rare, épique, légendaire),
+/// Réglages de la boutique (📊 réglages) : listes de Tox par rareté (commun, rare, épique, légendaire),
 /// courbes de rareté selon la chance, prix de relance, nombre de Tox, récompense pour passer, bannissements.
 /// </summary>
 public sealed record ShopSettings(

@@ -18,7 +18,7 @@ namespace SpamDrafter.Simulator.Learning;
 /// (règle n° 9) : une nouvelle version de SPAM change donc la <see cref="Signature"/>.
 /// </para>
 /// <para>
-/// Information cachée (🔒 Card.IsSmokeHidden, KI-030) : pour une cible adverse enfumée, l'emplacement, l'élément et les
+/// Information cachée (🔒, KI-030) : pour une cible adverse enfumée, l'emplacement, l'élément et les
 /// résistances ne sont pas donnés (le joueur ne sait pas quelle carte est là) ; ses PV restent les vrais PV, comme dans
 /// la position et la note actuelle (KI-030).
 /// </para>

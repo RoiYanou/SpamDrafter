@@ -5,7 +5,7 @@ namespace SpamDrafter.Engines.Profiles;
 
 /// <summary>
 /// Profil d'une carte (phase 8, lot G, D-050), lu dans les données du jeu : ce qu'elle UTILISE et ce qu'elle DONNE.
-/// Les codes de statistique viennent du code du jeu (🔒 EffectAddStat / EffectAddAllStat, « StatToModify ») :
+/// Codes de statistique des effets qui changent une statistique (🔒) :
 /// 1 = niveau d'élément, 25 = chance de critique, 40 = puissance critique. Les valeurs viennent des cartes (🃏).
 /// </summary>
 /// <param name="Uses">Éléments de ses attaques et soins : part de chaque élément (somme 1).</param>
@@ -17,7 +17,6 @@ namespace SpamDrafter.Engines.Profiles;
 public sealed record CardProfile(string CardId, string Element, IReadOnlyDictionary<string, double> Uses,
     IReadOnlyDictionary<string, double> Generates, double CritRatio, double CritChance, double GivesCrit, double GivesCritRatio)
 {
-    public double TotalGenerated => Generates.Values.Sum();
 }
 
 /// <summary>Profils de toutes les cartes et affinités entre cartes (combien une carte en aide une autre).</summary>

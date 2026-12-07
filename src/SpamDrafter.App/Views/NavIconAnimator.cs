@@ -10,9 +10,9 @@ namespace SpamDrafter.App.Views;
 
 /// <summary>
 /// Animations des icônes de la barre latérale, jouées en boucle tant que la souris reste sur l'onglet :
-/// Accueil (la porte s'ouvre), Bibliothèque (le livre s'ouvre), Deck Builder (les cubes se déplient dans le sens des aiguilles d'une montre, couleurs
+/// Bibliothèque (le livre s'ouvre), Deck Builder (les cubes se déplient dans le sens des aiguilles d'une montre, couleurs
 /// tirées au hasard à chaque tour), Drafter (les flèches se dessinent de gauche à droite), Contact (les trois points « écrivent »).
-/// Accueil et Bibliothèque restent ouverts quand leur onglet est sélectionné. Une seule horloge sert à toutes les icônes ; elle s'arrête quand plus rien ne bouge.
+/// La Bibliothèque reste ouverte quand son onglet est sélectionné. Une seule horloge sert à toutes les icônes ; elle s'arrête quand plus rien ne bouge.
 /// Avec « Désactiver les animations », seules les positions « ouvertes » (onglet sélectionné) sont appliquées, sans mouvement.
 /// </summary>
 public sealed class NavIconAnimator
@@ -72,70 +72,26 @@ public sealed class NavIconAnimator
         if (!busy) _timer.Stop();
     }
 
-    // ------------------------------------------------------------------ Accueil
-    public void AddHome(Button button, Path hole, Path door)
-    {
-        hole.Fill = new SolidColorBrush(Color.Parse("#4A1E0C"));
-        var slide = new TranslateTransform();
-        door.RenderTransform = slide;
-        Add(button, new HomeIcon(hole, slide));
-    }
-
-    private sealed class HomeIcon(Path hole, TranslateTransform slide) : Icon
-    {
-        private double _open = -1;
-        private static readonly Color Dark = Color.Parse("#4A1E0C"), Light = Color.Parse("#E8782E");
-        public override bool Step(double dt)
-        {
-            var hover = Hover;
-            if (hover) Time += dt;
-            // Au survol : la porte coulisse vers la gauche et disparaît, reste ouverte un instant, revient, et ça recommence (même si l'onglet est sélectionné).
-            // Sans survol : ouverte si l'onglet est sélectionné, fermée sinon.
-            var target = hover ? (Time % 2.4 < 1.3 ? 1 : 0) : Selected ? 1 : 0;
-            var start = _open < 0;
-            if (start) _open = target;
-            var moving = start ? true : Approach(ref _open, target, dt, 8);
-            var o = _open;
-            // Porte coulissante : le battant garde sa taille et glisse vers la gauche, rogné à l'embrasure (il disparaît dans le mur) ; l'intérieur apparaît (orange du contour).
-            slide.X = -5.6 * o;
-            ((SolidColorBrush)hole.Fill!).Color = Color.FromRgb((byte)(Dark.R + (Light.R - Dark.R) * o), (byte)(Dark.G + (Light.G - Dark.G) * o), (byte)(Dark.B + (Light.B - Dark.B) * o));
-            return moving || hover;
-        }
-    }
-
     // ------------------------------------------------------------------ Bibliothèque
-    public void AddBook(Button button, Canvas group, Canvas cover, Control coverOuter, Control coverInner)
-    {
-        // Le livre se recentre et rétrécit un peu en s'ouvrant (il passe de 13,5 à 27 de large) ; la couverture pivote autour du dos (x = 6).
-        var move = new TranslateTransform();
-        var scale = new ScaleTransform(1, 1);
-        group.RenderTransform = new TransformGroup { Children = { new TranslateTransform(12, 12), scale, new TranslateTransform(-12, -12), move } };
-        var flip = new ScaleTransform(1, 1);
-        cover.RenderTransform = new TransformGroup { Children = { new TranslateTransform(6, 12), flip, new TranslateTransform(-6, -12) } };
-        Add(button, new BookIcon(move, scale, flip, coverOuter, coverInner));
-    }
+    public void AddBook(Button button, BookGlyph glyph) => Add(button, new BookIcon(glyph));
 
-    private sealed class BookIcon(TranslateTransform move, ScaleTransform scale, ScaleTransform flip, Control outer, Control inner) : Icon
+    /// <summary>
+    /// Le livre (dessin : <see cref="BookGlyph"/>) : au survol il s'ouvre, reste ouvert un moment, se referme, et recommence ; sans survol, il est ouvert si
+    /// l'onglet est sélectionné, fermé sinon. L'ouverture avance à vitesse constante (0,9 s d'un bout à l'autre) ; les accélérations sont dans le dessin.
+    /// </summary>
+    private sealed class BookIcon(BookGlyph glyph) : Icon
     {
+        private const double Duration = 0.9, Cycle = 3.2, OpenPart = 1.9;
         private double _open = -1;
         public override bool Step(double dt)
         {
             var hover = Hover;
             if (hover) Time += dt;
-            var target = hover ? (Time % 2.6 < 1.4 ? 1 : 0) : Selected ? 1 : 0;   // survol : s'ouvre et se referme en boucle, même si l'onglet est sélectionné
-            var start = _open < 0;
-            if (start) _open = target;
-            var moving = start ? true : Approach(ref _open, target, dt, 4.5);
-            var o = _open;
-            var e = o * o * (3 - 2 * o);                          // départ et arrivée en douceur
-            move.X = 6 * e;
-            scale.ScaleX = scale.ScaleY = 1 - 0.18 * e;
-            flip.ScaleX = Math.Cos(Math.PI * e);                  // la couverture tourne comme une vraie page (vue de face : elle s'amincit puis se retourne)
-            flip.ScaleY = 1 + 0.07 * Math.Sin(Math.PI * e);       // et se soulève un peu au milieu du mouvement
-            var inside = flip.ScaleX < 0;
-            outer.IsVisible = !inside;
-            inner.IsVisible = inside;
-            return moving || hover;
+            var target = hover ? (Time % Cycle < OpenPart ? 1.0 : 0.0) : Selected ? 1.0 : 0.0;
+            if (_open < 0 || Motion.Reduce) _open = target;
+            else _open = target > _open ? Math.Min(target, _open + dt / Duration) : Math.Max(target, _open - dt / Duration);
+            glyph.Open = _open;
+            return _open != target || hover;
         }
     }
 

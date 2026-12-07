@@ -14,9 +14,6 @@ public static class SheetWriter
 {
     private static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
 
-    /// <summary>Écart minimal (en points de score) pour conseiller un Tox.</summary>
-    private const double ToxMinGap = 0.05;
-
     public static string ToText(SimKnowledge kb, AnalysisReport r)
     {
         var sb = new StringBuilder();

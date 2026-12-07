@@ -15,23 +15,22 @@ public sealed record DuelAction(ActionKind Kind, CastOption? Cast = null, ToxDef
     public static DuelAction Of(CastOption cast) => new(ActionKind.Cast, Cast: cast);
 }
 
-// Boutique de Tox (phase 6, lot D) — 🔒 InGameShop.cs, GameLogic.BuyItem / RerollShop / SkipShop, ShopRarityCurves.cs.
+// Boutique de Tox (phase 6, lot D) — 🔒 achat, relance, passage et courbes de rareté.
 public sealed partial class Duel
 {
     /// <summary>Tox proposés en ce moment (vide = boutique fermée).</summary>
     public List<ToxDef> ShopItems { get; } = new();
-    /// <summary>Tox bannis (pour les deux joueurs : 🔒 InGameShop.BanItem utilise la liste commune).</summary>
+    /// <summary>Tox bannis (pour les deux joueurs : 🔒 le bannissement utilise la liste commune).</summary>
     public HashSet<string> Banned { get; } = new();
     private readonly int[] _addedRerollCost = new int[2];
     private readonly int[] _banDone = new int[2];
     private readonly bool[] _boughtThisWindow = new bool[2];
 
     private ShopSettings Shop => _s.Shop;
-    private static readonly string[] RarityNames = ["common", "rare", "epic", "legendary"];
 
     // ================================================================ rareté selon la chance (§8.5)
 
-    /// <summary>🔒 ShopRarityCurves.Sample : courbe d'Hermite (tangentes non pondérées), bornée aux extrémités.</summary>
+    /// <summary>🔒 Courbe de rareté : courbe d'Hermite (tangentes non pondérées), bornée aux extrémités.</summary>
     public static float EvaluateCurve(IReadOnlyList<CurveKey> keys, float t)
     {
         var n = keys.Count;
@@ -55,7 +54,7 @@ public sealed partial class Duel
              + (-2f * u3 + 3f * u2) * b.Value + (u3 - u2) * dt * b.InTangent;
     }
 
-    /// <summary>🔒 InGameShop.EvaluateRarityGates : poids des 4 raretés (négatif → 0).</summary>
+    /// <summary>🔒 Poids des 4 raretés (négatif → 0).</summary>
     public float[] RarityGates(double luck)
     {
         var gates = new float[4];
@@ -63,7 +62,7 @@ public sealed partial class Duel
         return gates;
     }
 
-    /// <summary>🔒 InGameShop.RarityIndexForRoll : tirage de 0 à 999 converti en rareté.</summary>
+    /// <summary>🔒 Tirage de 0 à 999 converti en rareté.</summary>
     public static int RarityIndexForRoll(int roll, float[] gates)
     {
         var sum = gates[0] + gates[1] + gates[2] + gates[3];
@@ -75,7 +74,7 @@ public sealed partial class Duel
         return 3;
     }
 
-    /// <summary>Probabilités exactes (en %) de chaque rareté pour une chance donnée (comme InGameShop.ComputeRarityOdds).</summary>
+    /// <summary>Probabilités exactes (en %) de chaque rareté pour une chance donnée (comme le jeu).</summary>
     public double[] RarityOdds(double luck)
     {
         var gates = RarityGates(luck);
@@ -87,7 +86,7 @@ public sealed partial class Duel
     // ================================================================ ouverture et tirage
 
     /// <summary>
-    /// 🔒 InGameShop.RandomizeForPassives : 3 Tox différents, non bannis, tirés selon la chance du joueur
+    /// 🔒 Tox proposés : 3 Tox différents, non bannis, tirés selon la chance du joueur
     /// (Tox Chanceux : 25 % par rareté).
     /// </summary>
     private void RandomizeShop(PlayerState p)
@@ -114,7 +113,7 @@ public sealed partial class Duel
         if (Round % 2 == 0) RandomizeShop(p);
     }
 
-    /// <summary>🔒 InGameShop.GetSkipReward : selon le nombre de cartes sur le plateau (📊 skipPerCardAlive).</summary>
+    /// <summary>🔒 Récompense pour passer : selon le nombre de cartes sur le plateau (📊 skipPerCardAlive).</summary>
     public int SkipReward(PlayerState p)
     {
         if (p.Board.Count == 0 || Shop.SkipPerCardAlive.Count == 0) return 0;
@@ -130,7 +129,7 @@ public sealed partial class Duel
     /// <summary>Toutes les actions possibles du joueur actif : lancers, puis actions de boutique.</summary>
     public List<DuelAction> LegalActions()
     {
-        // 🔒 GameServer.ReceiveCastCardAbility : tant que la boutique propose des Tox, aucune capacité ne peut être lancée
+        // 🔒 tant que la boutique propose des Tox, aucune capacité ne peut être lancée
         // (acheter, relancer, bannir ou passer d'abord).
         var shopOpen = Phase == DuelPhase.Main && ShopItems.Count > 0;
         var result = shopOpen && !CastsDuringShop ? [] : LegalCasts().Select(DuelAction.Of).ToList();
@@ -170,7 +169,7 @@ public sealed partial class Duel
     // ================================================================ acheter, relancer, passer, bannir
 
     /// <summary>
-    /// 🔒 GameLogic.BuyItem : le Tox doit être proposé, non banni et payable ; la carte (vivante, au joueur) libère
+    /// 🔒 Achat : le Tox doit être proposé, non banni et payable ; la carte (vivante, au joueur) libère
     /// l'emplacement choisi si elle est pleine. La boutique se ferme. Petit Prix : achat gratuit (statut consommé).
     /// L'achat brise le Gel (📊) et révèle une carte camouflée (sauf Tox Camouflage).
     /// </summary>
@@ -207,7 +206,7 @@ public sealed partial class Duel
         Settle();
     }
 
-    /// <summary>🔒 Card.RemoveAbilityOrPassive : retire le Tox ou la capacité choisi pour faire de la place.</summary>
+    /// <summary>🔒 Place libérée : retire le Tox ou la capacité choisi pour faire de la place.</summary>
     private void RemoveOrigin(CardState card, string origin)
     {
         if (origin.StartsWith("T:") && int.TryParse(origin[2..], out var k) && k >= 0 && k < card.Toxes.Count)
@@ -223,7 +222,7 @@ public sealed partial class Duel
         else throw new InvalidOperationException($"Emplacement inconnu : {origin}.");
     }
 
-    /// <summary>🔒 GameLogic.RerollShop : nouveaux Tox contre 10 + 5 par relance déjà faite ce tour (Casino : 1ʳᵉ gratuite).</summary>
+    /// <summary>🔒 Relance : nouveaux Tox contre 10 + 5 par relance déjà faite ce tour (Casino : 1ʳᵉ gratuite).</summary>
     public void Reroll()
     {
         var p = Active;
@@ -239,7 +238,7 @@ public sealed partial class Duel
         Drain();
     }
 
-    /// <summary>🔒 GameLogic.SkipShop : passer donne la récompense (📊 +10) et la chance prévue (📊 +0) ; la boutique se ferme.</summary>
+    /// <summary>🔒 Passer : passer donne la récompense (📊 +10) et la chance prévue (📊 +0) ; la boutique se ferme.</summary>
     public void SkipShop()
     {
         var p = Active;
@@ -254,7 +253,7 @@ public sealed partial class Duel
     }
 
     /// <summary>
-    /// 🔒 InGameShop.BanItem : bannit ce Tox et tous ceux de même type et même élément, pour toute la partie
+    /// 🔒 Bannissement : bannit ce Tox et tous ceux de même type et même élément, pour toute la partie
     /// (📊 1 bannissement par joueur). Le Tox reste affiché mais ne peut plus être acheté.
     /// </summary>
     public void Ban(ToxDef item)
@@ -270,7 +269,7 @@ public sealed partial class Duel
         Log.Add(Round, $"J{p.Id + 1} bannit « {item.AssetName} » (et les Tox du même type).");
     }
 
-    /// <summary>Fin de tour : boutique vidée, surcoût de relance remis à 0 (🔒 GameLogic.EndTurn).</summary>
+    /// <summary>Fin de tour : boutique vidée, surcoût de relance remis à 0 (🔒).</summary>
     private void CloseShop(PlayerState active)
     {
         ShopItems.Clear();

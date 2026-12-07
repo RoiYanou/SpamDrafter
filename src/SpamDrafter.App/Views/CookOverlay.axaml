@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SpamDrafter.App.ViewModels"
+             xmlns:v="using:SpamDrafter.App.Views"
+             x:Class="SpamDrafter.App.Views.CookOverlay"
+             x:DataType="vm:GeneratorViewModel">
+  <!-- Fenêtre de progression d'une cuisine : le reste de l'écran s'assombrit (et ne reçoit plus de clics), le fond animé du thème est figé,
+       la barre avance, une petite scène de cuisine tirée au hasard s'anime, « Annuler » arrête le calcul. -->
+  <Border x:Name="Dim" Background="#B8120A24" IsVisible="{Binding IsBusy}" Opacity="0">
+    <Border Classes="panel" Background="{StaticResource BrushPanelSolid}" BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="2"
+            Padding="30,24" Width="440" HorizontalAlignment="Center" VerticalAlignment="Center" BoxShadow="0 12 40 0 #AA000000">
+      <StackPanel Spacing="14">
+        <v:CookScene x:Name="Scene" Width="92" Height="92" HorizontalAlignment="Center" />
+        <TextBlock Text="Le Cuisinier prépare tes decks" Classes="title glow" FontSize="20" HorizontalAlignment="Center" Foreground="{StaticResource BrushYellow}" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+          <TextBlock Text="{Binding CookStage}" FontSize="14" />
+          <TextBlock Text="{Binding CookDots}" FontSize="14" Width="20" />
+        </StackPanel>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" Height="10" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" Text="{Binding CookPercent}" FontSize="14" FontWeight="SemiBold" MinWidth="44" TextAlignment="Right" />
+        </Grid>
+        <TextBlock Text="{Binding Tip, StringFormat='Astuce : {0}'}" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource BrushYellow}" TextAlignment="Center" />
+        <Button x:Name="CancelButton" Content="Annuler" Command="{Binding CancelCommand}" Classes="danger" Padding="22,7" HorizontalAlignment="Center" />
+      </StackPanel>
+    </Border>
+  </Border>
+</UserControl>

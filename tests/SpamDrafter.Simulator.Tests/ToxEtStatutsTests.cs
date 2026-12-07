@@ -146,7 +146,7 @@ public class ToxEtStatutsTests
     [Fact]
     public void Les_eclaboussures_AoE_dissipent_la_Fumee_des_voisines()
     {
-        // 🔒 GameLogic.ResolveEffectTarget (SetSplashRevealCenter) + Card.DoAoeSplash (revealSmokeOnSplash).
+        // 🔒 Éclaboussures qui dissipent la Fumée.
         var w = new TestWorld();
         var me = w.Card("Moi", innate: [w.Tox("Aoe", 20)], abilities: w.Strike());
         var duel = w.Duel([me], [w.Card("A"), w.Card("B"), w.Card("C")]);
@@ -158,7 +158,7 @@ public class ToxEtStatutsTests
     [Fact]
     public void Retirer_une_Fumee_gardee_retire_seulement_sa_garde()
     {
-        // 🔒 Card.RemoveStatus : une Fumée « gardée » (posée sur le lanceur par son propre lancer) perd d'abord sa garde.
+        // 🔒 une Fumée « gardée » (posée sur le lanceur par son propre lancer) perd d'abord sa garde.
         var w = new TestWorld();
         var duel = w.Duel([w.Card("Moi")], [w.Card("Lui")]);
         var c = duel.Players[0].Board[0];
@@ -292,7 +292,7 @@ public class ToxEtStatutsTests
 
     [Theory]
     [InlineData("1.30", "fire")]    // 1.30 : élément de départ de la carte touchée
-    [InlineData("1.31", "water")]   // 1.31 : son élément actuel (Card.GetGainElement)
+    [InlineData("1.31", "water")]   // 1.31 : son élément actuel
     public void Sac_de_frappe_donne_l_element_de_la_carte_selon_la_version(string version, string expected)
     {
         var w = new TestWorld { GameVersion = version };
@@ -327,7 +327,7 @@ public class ToxEtStatutsTests
     [Fact]
     public void La_Fumee_se_dissipe_quand_la_carte_est_touchee_ou_lance_une_capacite()
     {
-        // 🔒 EffectExecutor.Execute (dispelSmokeOnHit) et GameLogic.AfterAbilityResolved (DispelSmokeOnHit du lanceur).
+        // 🔒 Fumée dissipée au coup, et après la résolution (Fumée du lanceur).
         var w = new TestWorld();
         var duel = w.Duel([w.Card("Moi", abilities: w.Strike(value: 10))], [w.Card("Lui")]);
         var me = duel.Players[0].Board[0];

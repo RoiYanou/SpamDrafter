@@ -310,7 +310,7 @@ public class LibraryTabsTests : IDisposable
         if (MakeTabs() is not { } w) return;
         var tabs = w.Tabs;
         tabs.Cards.Browser.Element = tabs.Cards.Browser.ElementOptions.First(o => o.Id == "fire");   // un filtre qui cache les cartes d'eau
-        tabs.SelectedTab = 1;
+        tabs.SelectedTab = 2;
         tabs.Talents.Selected = tabs.Talents.Rows.First(r => r.Name == "Blindage Partagé");
         var water = tabs.Talents.Cards.First(c => c.Card.Card.Element != "fire");
         tabs.Talents.OpenCardCommand.Execute(water);

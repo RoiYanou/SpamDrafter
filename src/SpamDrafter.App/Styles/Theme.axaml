@@ -397,6 +397,12 @@
     <Setter Property="BorderBrush" Value="{StaticResource BrushControlBorder}" />
     <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
     <Setter Property="MinHeight" Value="34" />
+    <!-- Le texte (et l'indication grisée) au milieu de la hauteur de la barre ; les zones de texte à plusieurs lignes le remettent en haut. -->
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <!-- Menus volants : fond translucide comme « Tri et filtres ». -->
+  <Style Selector="FlyoutPresenter">
+    <Setter Property="Background" Value="#E02B1B52" />
   </Style>
   <Style Selector="ComboBox">
     <Setter Property="Background" Value="{StaticResource BrushControl}" />
@@ -583,17 +589,7 @@
   <Style Selector="ListBox.decks">
     <Setter Property="Padding" Value="0,14,0,10" />
   </Style>
-  <!-- Listes qui défilent : leurs bords haut et bas s'estompent en douceur au lieu d'être coupés net. -->
-  <Style Selector="ListBox.grid, ListBox.decks, ListBox.rows">
-    <Setter Property="OpacityMask">
-      <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-        <GradientStop Color="#00000000" Offset="0" />
-        <GradientStop Color="#FF000000" Offset="0.04" />
-        <GradientStop Color="#FF000000" Offset="0.96" />
-        <GradientStop Color="#00000000" Offset="1" />
-      </LinearGradientBrush>
-    </Setter>
-  </Style>
+  <!-- Bords estompés des listes qui défilent : voir ScrollFade (seulement s'il y a du contenu au-dessus ou en dessous). -->
   <Style Selector="ListBox.grid ListBoxItem">
     <!-- Vertical réduit : le symbole de rareté (≈ 6 px) dépasse du cadre, ce qui rend l'écart entre les lignes égal à celui entre les colonnes. -->
     <!-- Aucune marge intérieure : la zone cliquable colle exactement à la carte (l'écart entre cartes vient de la marge extérieure, 9 × 6). -->
@@ -610,6 +606,10 @@
     <Setter Property="Background" Value="#554B2E8C" />
     <Setter Property="BorderBrush" Value="{StaticResource BrushYellow}" />
     <Setter Property="BorderThickness" Value="2" />
+  </Style>
+  <!-- La bordure de la case sélectionnée est prise sur sa marge : la case garde la même taille (sinon une carte clic-droitée agrandissait sa case et la dernière colonne passait à la ligne). -->
+  <Style Selector="ListBox.grid ListBoxItem:selected">
+    <Setter Property="Margin" Value="7,4" />
   </Style>
   <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource BrushSelectFill}" />

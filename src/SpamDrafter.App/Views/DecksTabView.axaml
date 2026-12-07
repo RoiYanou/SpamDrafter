@@ -1,0 +1,726 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SpamDrafter.App.ViewModels"
+             xmlns:v="using:SpamDrafter.App.Views"
+             xmlns:bmp="using:Avalonia.Media.Imaging"
+             x:Class="SpamDrafter.App.Views.DecksTabView"
+             x:DataType="vm:DecksTabViewModel"
+             Focusable="True">
+  <UserControl.Resources>
+    <!-- Une carte d'un deck, à la taille réglée au curseur (propre à chaque mode d'affichage). -->
+    <DataTemplate x:Key="ScaledChip" x:DataType="vm:DeckChip">
+      <Grid Width="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).ChipWidth}"
+            Height="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).ChipHeight}" ToolTip.Tip="{Binding TalentName}">
+        <Border IsVisible="{Binding IsEmpty}" BorderBrush="{StaticResource BrushViolet}" BorderThickness="1.5" CornerRadius="6" Opacity="0.8" />
+        <v:CardFace IsVisible="{Binding HasCard}" Item="{Binding Card}" TalentTag="{Binding TalentTag}" ShowRarity="True" HoverZoom="False" />
+      </Grid>
+    </DataTemplate>
+    <!-- Pastille de la version de SPAM de création : verte = version actuelle, ocre = autre version, orange = touché par une mise à jour, rouge = n'est plus valide. -->
+    <DataTemplate x:Key="VersionBadge" x:DataType="vm:DeckRow">
+      <Border Background="{Binding VersionBrush}" CornerRadius="9" Padding="7,1" VerticalAlignment="Center" HorizontalAlignment="Left" ToolTip.Tip="{Binding VersionTip}">
+        <StackPanel Orientation="Horizontal" Spacing="3">
+          <TextBlock Text="{Binding VersionIcon}" IsVisible="{Binding HasVersionIcon}" FontFamily="Segoe UI Emoji" FontSize="11" LineHeight="16" Padding="0,1,0,0" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding VersionLabel}" FontSize="11" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" />
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="NoteBadge" x:DataType="vm:DeckRow">
+      <Border CornerRadius="9" Padding="7,1" VerticalAlignment="Center" Background="{Binding NoteBrush}" IsVisible="{Binding HasNote}" ToolTip.Tip="{Binding NoteLabel}">
+        <TextBlock Text="{Binding NoteText}" FontSize="11" FontWeight="SemiBold" Foreground="#1B1233" />
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="TagBadge" x:DataType="vm:TagChip">
+      <Border Background="{Binding Brush}" CornerRadius="8" Padding="6,0,7,0" Margin="0,0,4,2">
+        <TextBlock Text="{Binding Label}" FontSize="11" Foreground="White" />
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="PreviewChip" x:DataType="vm:DeckChip">
+      <Grid Width="62" Height="88" ToolTip.Tip="{Binding TalentName}">
+        <Border IsVisible="{Binding IsEmpty}" BorderBrush="{StaticResource BrushViolet}" BorderThickness="1.5" CornerRadius="7" Opacity="0.8" />
+        <v:CardFace IsVisible="{Binding HasCard}" Item="{Binding Card}" TalentTag="{Binding TalentTag}" ShowRarity="True" HoverZoom="False" />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="ElementIcon" x:DataType="bmp:Bitmap">
+      <Image Source="{Binding}" Height="18" Margin="0,0,3,0" />
+    </DataTemplate>
+    <DataTemplate x:Key="TraitIcon" x:DataType="vm:TraitChip">
+      <Border Margin="4,0,0,0" Padding="4,1,6,1" CornerRadius="9" Background="#33FFC93C" ToolTip.Tip="{Binding Tip}" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="3">
+          <Image Source="{Binding Icon}" Height="14" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding Label}" FontSize="10" VerticalAlignment="Center" />
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <Style Selector="WrapPanel.toolbar > :is(Control)">
+      <Setter Property="Height" Value="40" />
+    </Style>
+    <!-- Decks : même aspect que dans le Deck builder (fond d'illustrations, contour qui s'éclaire au survol) -->
+    <Style Selector="Border.deckRow">
+      <Setter Property="Background" Value="#33000000" />
+      <Setter Property="BorderBrush" Value="{StaticResource BrushControlBorder}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="Border.deckRowThin">
+      <Setter Property="Background" Value="#1A000000" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="Border.deckRow:pointerover, Border.deckRowThin:pointerover">
+      <Setter Property="BorderBrush" Value="{StaticResource BrushAccentLight}" />
+    </Style>
+    <!-- Collections : chaque entrée est une petite carte délimitée ; le contour s'éclaire au survol -->
+    <Style Selector="Border.sideRow">
+      <Setter Property="Background" Value="#22000000" />
+      <Setter Property="BorderBrush" Value="#33FFFFFF" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Border.sideRow:pointerover">
+      <Setter Property="Background" Value="#2EFFFFFF" />
+      <Setter Property="BorderBrush" Value="{StaticResource BrushAccentLight}" />
+    </Style>
+    <Style Selector="Button.tb">
+      <Setter Property="Padding" Value="12,8" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid x:Name="MainGrid" Margin="12">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="2.5*" MinWidth="170" />
+      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="12*" MinWidth="420" />
+      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="3*" MinWidth="220" />
+    </Grid.ColumnDefinitions>
+
+    <!-- ===================== Colonne de gauche : collections ===================== -->
+    <Border Classes="panel" Padding="10">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,8,0,0">
+          <TextBox x:Name="NewCollectionBox" Text="{Binding NewCollectionName}" PlaceholderText="Nom de la collection…" />
+          <StackPanel Spacing="6">
+            <Button Content="＋ Collection" Command="{Binding NewCollectionCommand}" Padding="8,5" FontSize="12" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    ToolTip.Tip="Crée une collection (avec les decks cochés, s'il y en a)" />
+            <Button Content="✨ Depuis les filtres" ToolTip.ShowOnDisabled="True" Command="{Binding NewSmartCollectionCommand}" Padding="8,5" FontSize="12" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    ToolTip.Tip="Collection intelligente : elle se remplit toute seule avec les decks qui respectent les filtres actuels (tags, origine, version, favoris)" />
+          </StackPanel>
+        </StackPanel>
+        <ScrollViewer Classes="fade">
+          <ItemsControl ItemsSource="{Binding Sidebar}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SideEntry">
+                <Grid>
+                  <StackPanel IsVisible="{Binding IsHeader}" Margin="0,12,0,4" Spacing="3">
+                    <TextBlock Text="{Binding Title}" Classes="hint" FontSize="11" FontWeight="Bold" Margin="6,0,0,0" />
+                    <Border Height="1" Background="{StaticResource BrushPanelEdge}" />
+                  </StackPanel>
+                  <Border x:Name="SideRow" Classes="sideRow" IsVisible="{Binding !IsHeader}" CornerRadius="8" Padding="6,5" Margin="{Binding RowMargin}" Tag="side" Opacity="{Binding RowOpacity}"
+                          Tapped="Side_Tapped" PointerPressed="Side_PointerPressed" PointerMoved="Side_PointerMoved" PointerReleased="Side_PointerReleased" PointerCaptureLost="Side_CaptureLost">
+                    <Grid ColumnDefinitions="22,4,*,Auto,Auto,Auto" ColumnSpacing="6">
+                      <Border IsVisible="{Binding IsSelected}" Grid.ColumnSpan="6" Background="#334F9BE0" CornerRadius="8" Margin="-6,-5" IsHitTestVisible="False" />
+                      <Border IsVisible="{Binding IsDropHover}" Grid.ColumnSpan="6" BorderBrush="{StaticResource BrushYellow}" BorderThickness="2" CornerRadius="8" Margin="-6,-5" IsHitTestVisible="False" />
+                      <Border Grid.ColumnSpan="6" IsVisible="{Binding DropBefore}" Height="3" CornerRadius="2" Background="{StaticResource BrushYellow}" VerticalAlignment="Top" Margin="-6,-6,-6,0" IsHitTestVisible="False" />
+                      <Border Grid.ColumnSpan="6" IsVisible="{Binding DropAfter}" Height="3" CornerRadius="2" Background="{StaticResource BrushYellow}" VerticalAlignment="Bottom" Margin="-6,0,-6,-6" IsHitTestVisible="False" />
+                      <Grid Grid.Column="0" Height="24" VerticalAlignment="Center">
+                        <TextBlock Text="↳" IsVisible="{Binding IsChild}" FontSize="14" Opacity="0.6" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Icon}" IsVisible="{Binding ShowIcon}" FontFamily="Segoe UI Emoji" FontSize="14" LineHeight="22" Padding="0,2,0,0"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Viewbox Width="17" Height="17" IsVisible="{Binding ShowChef}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                          <Canvas Width="24" Height="24">
+                            <Path Data="M6.5 13 C3.5 12.5 3 8 6 7 C6.5 4 10.5 3 12 5.5 C13.5 3 17.5 4 18 7 C21 8 20.5 12.5 17.5 13 V19.5 H6.5 Z" Fill="#F4F0FF" Stroke="#B9AEE0" StrokeThickness="1.2" StrokeJoin="Round" />
+                            <Path Data="M6.5 16.2 H17.5" Stroke="#B9AEE0" StrokeThickness="1.2" />
+                          </Canvas>
+                        </Viewbox>
+                      </Grid>
+                      <Border Grid.Column="1" Width="4" Height="14" CornerRadius="2" Background="{Binding Accent}" VerticalAlignment="Center" />
+                      <v:MarqueeText Grid.Column="2" Text="{Binding Title}" FontSize="{Binding TitleSize}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="3" Text="📌" FontSize="10" IsVisible="{Binding IsPinned}" VerticalAlignment="Center" FontFamily="Segoe UI Emoji" />
+                      <TextBlock Grid.Column="4" Text="{Binding CountText}" Opacity="0.6" FontSize="12" VerticalAlignment="Center" MinWidth="22" TextAlignment="Right" />
+                      <TextBlock Grid.Column="5" Text="{Binding Arrow}" IsVisible="{Binding IsGroup}" FontSize="12" VerticalAlignment="Center" Opacity="0.8" Margin="2,0,0,0" />
+                    </Grid>
+                  </Border>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+    <GridSplitter Grid.Column="1" Classes="vgrip" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" ToolTip.Tip="Tirer pour régler la largeur des colonnes" />
+
+    <!-- ===================== Centre : barre d'outils, filtres, decks ===================== -->
+    <Border Grid.Column="2" Classes="panel" Padding="12">
+      <DockPanel>
+        <!-- Titre, annuler / rétablir -->
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="{Binding CurrentTitle}" Classes="title glow" FontSize="22" Foreground="{StaticResource BrushYellow}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding CountText}" Classes="hint" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+          <TextBlock Grid.Column="1" Text="{Binding Status}" Classes="hint" VerticalAlignment="Center" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" MaxWidth="460" Margin="10,0,10,0" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <Button Content="↶" Command="{Binding UndoCommand}" Padding="9,4" ToolTip.Tip="{Binding UndoTip}" />
+            <Button Content="↷" Command="{Binding RedoCommand}" Padding="9,4" ToolTip.Tip="{Binding RedoTip}" />
+          </StackPanel>
+        </Grid>
+
+        <!-- Recherche -->
+        <TextBox DockPanel.Dock="Top" v:SearchHelp.Kind="deck" x:Name="SearchBox" Text="{Binding Search}" PlaceholderText="Rechercher un deck, une carte, un talent, un tag, une note…" Margin="0,0,0,8" />
+
+        <!-- Une seule ligne : tri et filtres, affichage, taille, tags, importer / exporter, corbeille, collection -->
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="10,0,0,0" DockPanel.Dock="Right" HorizontalAlignment="Right">
+            <TextBlock Text="Taille" Classes="hint" VerticalAlignment="Center" Padding="0,0,5,0" />
+            <Slider Minimum="0.6" Maximum="1.8" TickFrequency="0.05" Value="{Binding ScaleValue}" Width="110" VerticalAlignment="Center"
+                    ToolTip.Tip="Taille des vignettes et des cartes (propre à ce mode d'affichage, retenue d'une fois sur l'autre)" />
+            <TextBlock Text="{Binding ScaleText}" Classes="hint" VerticalAlignment="Center" Width="40" />
+            <Button Content="↺" Command="{Binding ResetScaleCommand}" Padding="8,4" ToolTip.Tip="Remettre la taille par défaut" />
+          </StackPanel>
+        <WrapPanel Classes="toolbar" ItemSpacing="6" LineSpacing="6">
+          <v:Collapse Header="{Binding FiltersHeader}" MinWidth="270" FontSize="12" Padding="0">
+            <StackPanel Spacing="8" Margin="10,8,10,10">
+              <ComboBox ItemsSource="{Binding SortOptions}" SelectedItem="{Binding Sort}" HorizontalAlignment="Stretch" />
+              <ComboBox ItemsSource="{Binding OriginOptions}" SelectedItem="{Binding OriginFilter}" HorizontalAlignment="Stretch" />
+              <TextBlock Text="Version de création" Classes="hint" />
+              <ComboBox ItemsSource="{Binding VersionOptions}" SelectedItem="{Binding VersionFilter}" HorizontalAlignment="Stretch" />
+              <CheckBox Content="⭐ Favoris seulement" IsChecked="{Binding FavoritesOnly}" />
+              <CheckBox Content="📄 Sans collection" IsChecked="{Binding UnfiledOnly}" />
+              <CheckBox IsChecked="{Binding PrecisionOnly}" ToolTip.Tip="Au moins une carte rate des coups, et le deck apporte de la précision">
+                <StackPanel Orientation="Horizontal" Spacing="5"><Image Source="{Binding PrecisionIcon}" Height="16" /><TextBlock Text="Joue sur la précision" /></StackPanel>
+              </CheckBox>
+              <CheckBox IsChecked="{Binding CritOnly}" ToolTip.Tip="Au moins une carte profite des critiques (dégâts critiques supérieurs à 2 ou effet en cas de critique), et le deck apporte de la chance de critique">
+                <StackPanel Orientation="Horizontal" Spacing="5"><Image Source="{Binding CritIcon}" Height="16" /><TextBlock Text="Joue sur les critiques" /></StackPanel>
+              </CheckBox>
+              <TextBlock Text="Éléments utilisés (le deck doit les utiliser tous)" Classes="hint" TextWrapping="Wrap" />
+              <ItemsControl ItemsSource="{Binding ElementChoices}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ElementChoice">
+                    <Button Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).ToggleElementFilterCommand}" CommandParameter="{Binding}"
+                            Padding="5,3" Margin="0,0,4,4" Classes.primary="{Binding IsOn}" ToolTip.Tip="{Binding Name}">
+                      <Image Source="{Binding Icon}" Width="22" Height="22" />
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <CheckBox IsChecked="{Binding ImpactedOnly}" IsVisible="{Binding HasImpacted}">
+                <TextBlock Text="⚠️ Touchés par une mise à jour de SPAM" TextWrapping="Wrap" />
+              </CheckBox>
+              <TextBlock Text="Tags (clique pour filtrer)" Classes="hint" />
+              <ItemsControl ItemsSource="{Binding TagRows}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:TagRow">
+                    <Button Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).ToggleTagFilterCommand}" CommandParameter="{Binding}"
+                            Padding="8,2" Margin="0,0,4,4" FontSize="12" Classes.primary="{Binding IsFiltered}" ToolTip.Tip="{Binding CountText}">
+                      <TextBlock Text="{Binding Name, StringFormat='# {0}'}" />
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <CheckBox IsChecked="{Binding TagModeAll}">
+                <TextBlock Text="{Binding TagModeText, StringFormat='Le deck doit avoir : {0}'}" TextWrapping="Wrap" FontSize="12" />
+              </CheckBox>
+              <Button Content="Réinitialiser les filtres" Command="{Binding ClearFiltersCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,5" />
+            </StackPanel>
+          </v:Collapse>
+
+          <v:Collapse Header="{Binding ViewModeName, StringFormat='Affichage : {0}'}" Width="210" FontSize="12" Padding="0" MenuWidth="210" ToolTip.Tip="Façon d'afficher les decks : liste, vignettes, grille ou tableau">
+            <StackPanel Spacing="4" Margin="6">
+                  <Button Content="☰  Liste détaillée" Command="{Binding SetModeCommand}" CommandParameter="list" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Classes.primary="{Binding IsList}" Click="CloseFlyout_Click" />
+                  <Button Content="▦  Grandes vignettes" Command="{Binding SetModeCommand}" CommandParameter="large" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Classes.primary="{Binding IsLarge}" Click="CloseFlyout_Click" />
+                  <Button Content="▪▪  Grille compacte" Command="{Binding SetModeCommand}" CommandParameter="compact" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Classes.primary="{Binding IsCompact}" Click="CloseFlyout_Click" />
+                  <Button Content="▤  Tableau" Command="{Binding SetModeCommand}" CommandParameter="table" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Classes.primary="{Binding IsTable}" Click="CloseFlyout_Click" />
+                </StackPanel>
+          </v:Collapse>
+
+
+          <!-- Gestion des tags : s'ouvre par-dessus les decks -->
+          <v:Collapse x:Name="TagsMenu" Header="# Tags" FontSize="12" Padding="0" MenuWidth="420" ToolTip.Tip="Créer, renommer, supprimer, colorer les tags">
+            <StackPanel Spacing="8" Margin="8">
+              <TextBox x:Name="NewTagBox" Text="{Binding NewTag}" PlaceholderText="Nom d'un nouveau tag…" />
+              <WrapPanel ItemSpacing="6" LineSpacing="6">
+                <Button Content="Créer le tag" Command="{Binding CreateTagCommand}" Padding="10,5" />
+                <Button Content="Créer et ajouter aux decks cochés" Command="{Binding AddNewTagCommand}" Padding="10,5" />
+              </WrapPanel>
+              <TextBlock Classes="hint" FontSize="12" TextWrapping="Wrap"
+                         Text="Entrée valide un nouveau nom (un nom déjà pris fusionne les deux tags). La pastille colorée change la couleur." />
+              <TextBlock Text="Aucun tag pour l'instant." Classes="hint" IsVisible="{Binding !HasTagRows}" />
+              <ScrollViewer MaxHeight="300">
+                <ItemsControl ItemsSource="{Binding TagRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TagRow">
+                      <Border Tag="tag" CornerRadius="8" Padding="4" Margin="0,1" Background="Transparent">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="5">
+                          <Button Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).CycleTagColorCommand}" CommandParameter="{Binding}"
+                                  Width="22" Height="22" Padding="0" CornerRadius="11" Background="{Binding Brush}" ToolTip.Tip="Changer la couleur" VerticalAlignment="Center" />
+                          <TextBox Grid.Column="1" Text="{Binding EditName}" KeyDown="TagName_KeyDown" LostFocus="TagName_LostFocus" Padding="6,3" MinHeight="0" />
+                          <TextBlock Grid.Column="2" Text="{Binding CountText}" Classes="hint" VerticalAlignment="Center" Width="58" />
+                          <Button Grid.Column="3" Content="Filtrer" Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).ToggleTagFilterCommand}" CommandParameter="{Binding}"
+                                  Padding="8,3" FontSize="12" Classes.primary="{Binding IsFiltered}" />
+                          <Button Grid.Column="4" Content="＋" Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).AddTagCommand}" CommandParameter="{Binding Name}"
+                                  Padding="8,3" FontSize="12" ToolTip.Tip="Ajouter ce tag aux decks cochés" />
+                          <Button Grid.Column="5" Content="−" Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).RemoveTagCommand}" CommandParameter="{Binding Name}"
+                                  Padding="9,3" FontSize="12" ToolTip.Tip="Retirer ce tag des decks cochés" />
+                          <Button Grid.Column="6" Content="✕" Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).DeleteTagCommand}" CommandParameter="{Binding}"
+                                  Classes="danger" Padding="8,3" FontSize="12" ToolTip.Tip="Supprimer ce tag partout" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </StackPanel>
+          </v:Collapse>
+
+          <Button Content="Importer…" Click="Import_Click" Classes="tb" ToolTip.Tip="Remet les decks (et collections) d'un fichier .zip ; rien n'est supprimé" />
+          <v:Collapse Header="Exporter" FontSize="12" Padding="0" MenuWidth="260" ToolTip.Tip="Fichier .zip à donner à un ami (ou pour sauvegarder)">
+            <StackPanel Spacing="4" Margin="6">
+                  <Button Content="Tous les decks" Command="{Binding ExportAllCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Click="CloseFlyout_Click" />
+                  <Button Content="Decks sélectionnés" Command="{Binding ExportCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Click="CloseFlyout_Click" />
+                  <TextBlock Text="Une collection :" Classes="hint" Margin="2,6,0,0" />
+                  <TextBlock Text="Aucune collection pour l'instant." Classes="hint" IsVisible="{Binding !HasExportChoices}" />
+                  <ScrollViewer MaxHeight="240">
+                    <ItemsControl ItemsSource="{Binding ExportChoices}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CollectionChoice">
+                          <Button Content="{Binding Name}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,5" Background="Transparent" Margin="0,1"
+                                  Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).ExportCollectionCommand}" CommandParameter="{Binding}" Click="CloseFlyout_Click" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </StackPanel>
+          </v:Collapse>
+          <Button Content="🗑 Corbeille" Click="Trash_Click" Classes="tb" ToolTip.Tip="Les decks supprimés restent 30 jours à la corbeille" />
+
+          <!-- Collection ouverte (seulement les collections créées par le joueur) -->
+          <v:Collapse x:Name="ModifyCollectionButton" Header="Modifier la collection" FontSize="12" Padding="0" MenuWidth="360" IsVisible="{Binding IsUserCollection}" ToolTip.Tip="Renommer, épingler, déplacer, emoji, couleur, supprimer">
+            <StackPanel Spacing="8" Margin="8">
+                  <TextBox x:Name="CollectionNameBox" Text="{Binding CollectionName}" KeyDown="CollectionName_KeyDown" LostFocus="CollectionName_LostFocus"
+                           ToolTip.Tip="Nom de la collection (Entrée pour valider)" />
+                  <TextBlock Text="✨ Collection intelligente : elle se remplit toute seule." Classes="hint" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding IsSmartCollection}" />
+                  <WrapPanel ItemSpacing="6" LineSpacing="6">
+                    <Button Content="📌 Épingler" Command="{Binding TogglePinCommand}" Padding="10,5" FontSize="12" ToolTip.Tip="Épingler en haut de la liste" Classes.primary="{Binding CurrentPinned}" />
+                    <Button Content="▲ Monter" Command="{Binding MoveCollectionUpCommand}" Padding="10,5" FontSize="12" />
+                    <Button Content="▼ Descendre" Command="{Binding MoveCollectionDownCommand}" Padding="10,5" FontSize="12" />
+                  </WrapPanel>
+                  <TextBlock Text="Emoji" Classes="hint" />
+                  <ItemsControl ItemsSource="{Binding Emojis}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Button Padding="4" Background="Transparent"
+                                Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).SetEmojiCommand}" CommandParameter="{Binding}">
+                          <TextBlock Text="{Binding}" FontFamily="Segoe UI Emoji" FontSize="18" LineHeight="27" Padding="0,3,0,0" />
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Text="Couleur" Classes="hint" />
+                  <ItemsControl ItemsSource="{Binding Colors}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Button Width="24" Height="24" Padding="0" CornerRadius="12" Background="{Binding}" ToolTip.Tip="Couleur de la collection"
+                                Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).SetColorCommand}" CommandParameter="{Binding}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Button Content="Supprimer la collection" Command="{Binding DeleteCollectionCommand}" Classes="danger" Padding="10,6" FontSize="12" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                          ToolTip.Tip="Les decks ne sont pas supprimés (annulable)" Click="CloseFlyout_Click" />
+                </StackPanel>
+          </v:Collapse>
+        </WrapPanel>
+        </DockPanel>
+
+        <!-- Barre d'actions : toujours là, largeur du compteur réservée jusqu'à « 100 decks sélectionnés » -->
+        <Border DockPanel.Dock="Top" Background="#334F9BE0" CornerRadius="10" Padding="8" Margin="0,0,0,8">
+          <WrapPanel ItemSpacing="6" LineSpacing="6">
+            <TextBlock Text="{Binding SelectionText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="2,0,6,0" Width="178" />
+            <Button Content="Tout" Command="{Binding SelectAllCommand}" Padding="8,4" FontSize="12" ToolTip.Tip="Tout sélectionner (Ctrl+A)" />
+            <Button Content="Inverser" Command="{Binding InvertSelectionCommand}" Padding="8,4" FontSize="12" />
+            <Button Content="Aucun" Command="{Binding ClearSelectionCommand}" Padding="8,4" FontSize="12" ToolTip.Tip="Échap" />
+            <Border Width="1" Height="22" Background="#44FFFFFF" Margin="2,0" />
+            <v:Collapse Header="📁 Ajouter à une collection" FontSize="12" Padding="0" MenuWidth="260" IsVisible="{Binding !IsTrash}" IsEnabled="{Binding HasSelection}">
+              <StackPanel Spacing="4" Margin="8">
+                    <TextBlock Text="Choisis une collection" Classes="hint" />
+                    <TextBlock Text="Aucune collection : crée-en une à gauche." Classes="hint" IsVisible="{Binding !HasCollectionChoices}" />
+                    <ItemsControl ItemsSource="{Binding CollectionChoices}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CollectionChoice">
+                          <Button Content="{Binding Name}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,4" Background="Transparent"
+                                  Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).AddToCollectionCommand}" CommandParameter="{Binding}" Click="CloseFlyout_Click" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+            </v:Collapse>
+            <Button Content="Retirer de cette collection" Command="{Binding RemoveFromCollectionCommand}" Padding="10,4" FontSize="12" IsVisible="{Binding CanRemoveFromCurrent}" />
+            <v:Collapse Header="# Tag" FontSize="12" Padding="0" MenuWidth="280" IsVisible="{Binding !IsTrash}" IsEnabled="{Binding HasSelection}">
+              <StackPanel Spacing="6" Margin="8">
+                    <TextBox Text="{Binding NewTag}" PlaceholderText="Nouveau tag…" />
+                    <Button Content="Ajouter ce tag aux decks cochés" Command="{Binding AddNewTagCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                    <TextBlock Text="Tags existants (clic = ajouter)" Classes="hint" />
+                    <ItemsControl ItemsSource="{Binding TagRows}">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TagRow">
+                          <Button Content="{Binding Name, StringFormat='# {0}'}" Padding="8,2" Margin="0,0,4,4" FontSize="12"
+                                  Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).AddTagCommand}" CommandParameter="{Binding Name}" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="Retirer un tag des decks cochés" Classes="hint" />
+                    <ItemsControl ItemsSource="{Binding SelectedTags}">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                          <Button Content="{Binding StringFormat='✕ {0}'}" Padding="8,2" Margin="0,0,4,4" FontSize="12"
+                                  Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).RemoveTagCommand}" CommandParameter="{Binding}" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+            </v:Collapse>
+            <Button Content="⭐ Favori" Command="{Binding ToggleFavoriteCommand}" Padding="10,4" FontSize="12" IsVisible="{Binding !IsTrash}" />
+            <Button Content="✔ Marquer comme vérifié" Command="{Binding MarkCheckedCommand}" Padding="10,4" FontSize="12" IsVisible="{Binding !IsTrash}"
+                    ToolTip.Tip="Les decks passent à la version actuelle de SPAM (leurs cartes ne changent pas)" />
+            <Button Content="Copier en texte" Command="{Binding CopyTextCommand}" Padding="10,4" FontSize="12" IsVisible="{Binding !IsTrash}" />
+            <Button Content="🗑 Supprimer" Command="{Binding DeleteCommand}" Classes="danger" Padding="10,4" FontSize="12" IsVisible="{Binding !IsTrash}" ToolTip.Tip="Mis à la corbeille (Suppr) : annulable" />
+            <Button Content="↩ Restaurer" Command="{Binding RestoreCommand}" Padding="10,4" FontSize="12" IsVisible="{Binding IsTrash}" />
+            <Button Content="Supprimer pour de bon" Command="{Binding PurgeCommand}" Classes="danger" Padding="10,4" FontSize="12" IsVisible="{Binding IsTrash}" />
+          </WrapPanel>
+        </Border>
+
+        <Button DockPanel.Dock="Top" Content="Vider la corbeille" Command="{Binding EmptyTrashCommand}" IsVisible="{Binding IsTrash}" Classes="danger" Padding="10,4" FontSize="12"
+                HorizontalAlignment="Left" Margin="0,0,0,8" />
+
+        <!-- Confirmation -->
+        <Border DockPanel.Dock="Top" IsVisible="{Binding HasConfirm}" Background="#44B03A3A" CornerRadius="10" Padding="10" Margin="0,0,0,8">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <TextBlock Text="{Binding ConfirmText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="Oui" Command="{Binding ConfirmYesCommand}" Classes="danger" Padding="14,5" />
+            <Button Grid.Column="2" Content="Non" Command="{Binding ConfirmNoCommand}" Padding="14,5" />
+          </Grid>
+        </Border>
+
+
+        <!-- Liste vide -->
+        <TextBlock Text="{Binding EmptyText}" IsVisible="{Binding IsEmptyList}" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" TextWrapping="Wrap" />
+
+        <Grid>
+          <!-- ============ Mode liste détaillée ============ -->
+          <ScrollViewer Classes="fade" x:Name="ListScroll" IsVisible="{Binding IsList}">
+            <ItemsControl ItemsSource="{Binding ListSource}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DeckRow">
+                  <Border Tag="row" Classes="deckRow" CornerRadius="10" Margin="0,0,6,6" Padding="10,8" Opacity="{Binding DragOpacity}"
+                          Tapped="Row_Tapped" PointerPressed="Row_PointerPressed" PointerMoved="Row_PointerMoved" PointerReleased="Row_PointerReleased" PointerCaptureLost="Row_CaptureLost">
+                    <Grid ColumnDefinitions="Auto,0,Auto,2*,2*,2*" ColumnSpacing="10">
+                      <!-- Fond du deck dessiné comme dans le Deck builder et le Drafter (DeckStrip seul, sans voile violet : suit le thème). -->
+                      <v:DeckStrip Grid.ColumnSpan="6" Margin="-10,-8" Chips="{Binding Chips}" IsHitTestVisible="False" />
+                      <Border Grid.ColumnSpan="6" IsVisible="{Binding IsSelected}" Background="#334F9BE0" CornerRadius="10" Margin="-10,-8" IsHitTestVisible="False" />
+                      <!-- Couleur du deck : liseré contre le bord gauche ; la case à cocher est centrée entre ce bord et la première carte. -->
+                      <Border Width="4" Margin="-10,-8,0,-8" HorizontalAlignment="Left" CornerRadius="10,0,0,10" Background="{Binding ColorBrush}" IsHitTestVisible="False" />
+                      <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" MinWidth="0" Width="20" Margin="10,0,0,0" ToolTip.Tip="Sélectionner ce deck" />
+                      <Border Grid.Column="1" Width="0" />
+                      <ItemsControl Grid.Column="2" ItemsSource="{Binding Chips}" ItemTemplate="{StaticResource ScaledChip}" VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="5" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      </ItemsControl>
+                      <!-- Nom et éléments utilisés -->
+                      <StackPanel Grid.Column="3" Spacing="4" VerticalAlignment="Center" ClipToBounds="True">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7">
+                          <ContentControl Content="{Binding Deck}" ContentTemplate="{StaticResource DeckMarks}" />
+                          <v:MarqueeText Grid.Column="1" Text="{Binding Name}" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" />
+                        </Grid>
+                        <WrapPanel ItemSpacing="6" LineSpacing="4" MinHeight="20" IsVisible="{Binding !InTrash}">
+                          <TextBlock Text="{Binding ElementsLabel}" Classes="hint" FontSize="11" Padding="2,0,2,0" VerticalAlignment="Center" IsVisible="{Binding HasElements}" />
+                          <ItemsControl ItemsSource="{Binding Elements}" ItemTemplate="{StaticResource ElementIcon}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          </ItemsControl>
+                          <ItemsControl ItemsSource="{Binding Traits}" ItemTemplate="{StaticResource TraitIcon}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          </ItemsControl>
+                        </WrapPanel>
+                      </StackPanel>
+                      <!-- Version et note en haut, tags dessous -->
+                      <StackPanel Grid.Column="4" Spacing="6" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <ContentControl Content="{Binding}" ContentTemplate="{StaticResource VersionBadge}" />
+                          <ContentControl Content="{Binding}" ContentTemplate="{StaticResource NoteBadge}" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding Tags}" ItemTemplate="{StaticResource TagBadge}" IsVisible="{Binding HasTags}">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding DeletedText}" Classes="hint" FontSize="11" IsVisible="{Binding InTrash}" />
+                      </StackPanel>
+                      <!-- Colonne de droite, séparée par un trait : collections, date, decks proches, ma note -->
+                      <Border Grid.Column="5" BorderBrush="{StaticResource BrushPanelEdge}" BorderThickness="1,0,0,0" Padding="12,0,0,0" VerticalAlignment="Stretch">
+                        <StackPanel Spacing="4" VerticalAlignment="Center">
+                          <v:MarqueeText Text="{Binding CollectionsLabel, StringFormat='📁 {0}'}" FontSize="12" Opacity="0.85" IsVisible="{Binding HasCollections}" />
+                          <TextBlock Text="{Binding Modified, StringFormat='🕒 Modifié le {0}'}" Classes="hint" FontSize="11" Padding="0,0,4,0" />
+                          <v:MarqueeText Text="{Binding NearBadge}" FontSize="11" Opacity="0.75" IsVisible="{Binding HasNear}" />
+                          <v:MarqueeText Text="{Binding NoteLine}" FontSize="11" FontStyle="Italic" Opacity="0.75" IsVisible="{Binding HasPersonalNote}" />
+                        </StackPanel>
+                      </Border>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+
+          <!-- ============ Mode tableau ============ -->
+          <DockPanel IsVisible="{Binding IsTable}" Grid.IsSharedSizeScope="True">
+            <Grid DockPanel.Dock="Top" ColumnSpacing="10" Margin="10,0,22,4">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" SharedSizeGroup="t0" />
+                <ColumnDefinition Width="*" MinWidth="130" />
+                <ColumnDefinition Width="Auto" SharedSizeGroup="t2" />
+                <ColumnDefinition Width="Auto" SharedSizeGroup="t3" />
+                <ColumnDefinition Width="Auto" SharedSizeGroup="t4" />
+                <ColumnDefinition Width="Auto" SharedSizeGroup="t5" />
+                <ColumnDefinition Width="*" MinWidth="80" />
+                <ColumnDefinition Width="Auto" SharedSizeGroup="t7" />
+              </Grid.ColumnDefinitions>
+              <CheckBox IsChecked="{Binding AllShownSelected, Mode=OneWay}" Click="SelectAllShown_Click" ToolTip.Tip="Tout cocher / décocher" />
+              <Button Grid.Column="1" Content="Nom ▾" Tag="name" Click="HeaderSort_Click" Background="Transparent" Padding="4,2" HorizontalAlignment="Left" />
+              <TextBlock Grid.Column="2" Text="Cartes" Classes="hint" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="3" Text="Éléments" Classes="hint" VerticalAlignment="Center" />
+              <Button Grid.Column="4" Content="Note ▾" Tag="note" Click="HeaderSort_Click" Background="Transparent" Padding="4,2" />
+              <Button Grid.Column="5" Content="Version ▾" Tag="version" Click="HeaderSort_Click" Background="Transparent" Padding="4,2" />
+              <TextBlock Grid.Column="6" Text="Tags" Classes="hint" VerticalAlignment="Center" />
+              <Button Grid.Column="7" Content="Modifié ▾" Tag="recent" Click="HeaderSort_Click" Background="Transparent" Padding="4,2" />
+            </Grid>
+            <ScrollViewer Classes="fade">
+              <ItemsControl ItemsSource="{Binding TableSource}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:DeckRow">
+                    <Border Tag="row" Classes="deckRowThin" CornerRadius="8" Margin="0,0,6,2" Padding="10,4" Opacity="{Binding DragOpacity}"
+                            Tapped="Row_Tapped" PointerPressed="Row_PointerPressed" PointerMoved="Row_PointerMoved" PointerReleased="Row_PointerReleased" PointerCaptureLost="Row_CaptureLost">
+                      <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="t0" />
+                          <ColumnDefinition Width="*" MinWidth="130" />
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="t2" />
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="t3" />
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="t4" />
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="t5" />
+                          <ColumnDefinition Width="*" MinWidth="80" />
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="t7" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.ColumnSpan="8" IsVisible="{Binding IsSelected}" Background="#334F9BE0" CornerRadius="8" Margin="-10,-4" IsHitTestVisible="False" />
+                        <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" MinWidth="0" />
+                        <Grid Grid.Column="1" ColumnDefinitions="4,Auto,*" ColumnSpacing="6" VerticalAlignment="Center">
+                          <Border Width="4" Height="18" CornerRadius="2" Background="{Binding ColorBrush}" />
+                          <ContentControl Grid.Column="1" Content="{Binding Deck}" ContentTemplate="{StaticResource DeckMarks}" />
+                          <v:MarqueeText Grid.Column="2" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </Grid>
+                        <ItemsControl Grid.Column="2" ItemsSource="{Binding Chips}" ItemTemplate="{StaticResource ScaledChip}" VerticalAlignment="Center">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <ItemsControl Grid.Column="3" ItemsSource="{Binding Elements}" ItemTemplate="{StaticResource ElementIcon}" VerticalAlignment="Center" MinWidth="70">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <Grid Grid.Column="4" MinWidth="64">
+                          <ContentControl Content="{Binding}" ContentTemplate="{StaticResource NoteBadge}" HorizontalAlignment="Left" />
+                        </Grid>
+                        <ContentControl Grid.Column="5" Content="{Binding}" ContentTemplate="{StaticResource VersionBadge}" MinWidth="104" />
+                        <ItemsControl Grid.Column="6" ItemsSource="{Binding Tags}" ItemTemplate="{StaticResource TagBadge}" VerticalAlignment="Center" ClipToBounds="True">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <TextBlock Grid.Column="7" Text="{Binding Modified}" Classes="hint" VerticalAlignment="Center" MinWidth="76" Padding="0,0,4,0" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </DockPanel>
+
+          <!-- ============ Grandes vignettes ============ -->
+          <ScrollViewer Classes="fade" x:Name="LargeScroll" IsVisible="{Binding IsLarge}">
+            <ItemsControl ItemsSource="{Binding LargeSource}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DeckRow">
+                  <Border Tag="row" Classes="deckRow" Width="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).TileWidth}" CornerRadius="12" Margin="0,0,10,10" Padding="10"
+                          Opacity="{Binding DragOpacity}"
+                          Tapped="Row_Tapped" PointerPressed="Row_PointerPressed" PointerMoved="Row_PointerMoved" PointerReleased="Row_PointerReleased" PointerCaptureLost="Row_CaptureLost">
+                    <Grid>
+                      <v:DeckStrip Margin="-10" Chips="{Binding Chips}" IsHitTestVisible="False" />
+                      <Border IsVisible="{Binding IsSelected}" Background="#334F9BE0" CornerRadius="12" Margin="-10" IsHitTestVisible="False" />
+                      <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="Auto,4,Auto,*" ColumnSpacing="6">
+                          <CheckBox IsChecked="{Binding IsSelected}" MinWidth="0" VerticalAlignment="Center" />
+                          <Border Grid.Column="1" Width="4" Height="18" CornerRadius="2" Background="{Binding ColorBrush}" />
+                          <ContentControl Grid.Column="2" Content="{Binding Deck}" ContentTemplate="{StaticResource DeckMarks}" />
+                          <v:MarqueeText Grid.Column="3" Text="{Binding Name}" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Chips}" ItemTemplate="{StaticResource ScaledChip}" HorizontalAlignment="Center">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" MinHeight="22">
+                          <ItemsControl ItemsSource="{Binding Elements}" ItemTemplate="{StaticResource ElementIcon}" VerticalAlignment="Center">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          </ItemsControl>
+                          <ContentControl Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource NoteBadge}" />
+                          <ContentControl Grid.Column="2" Content="{Binding}" ContentTemplate="{StaticResource VersionBadge}" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Tags}" ItemTemplate="{StaticResource TagBadge}" IsVisible="{Binding HasTags}">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+
+          <!-- ============ Grille compacte ============ -->
+          <ScrollViewer Classes="fade" x:Name="CompactScroll" IsVisible="{Binding IsCompact}">
+            <ItemsControl ItemsSource="{Binding CompactSource}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DeckRow">
+                  <Border Tag="row" Classes="deckRow" Width="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).TileWidth}" CornerRadius="10" Margin="0,0,8,8" Padding="8,6"
+                          Opacity="{Binding DragOpacity}"
+                          Tapped="Row_Tapped" PointerPressed="Row_PointerPressed" PointerMoved="Row_PointerMoved" PointerReleased="Row_PointerReleased" PointerCaptureLost="Row_CaptureLost">
+                    <Grid>
+                      <v:DeckStrip Margin="-8,-6" Chips="{Binding Chips}" IsHitTestVisible="False" />
+                      <Border IsVisible="{Binding IsSelected}" Background="#334F9BE0" CornerRadius="10" Margin="-8,-6" IsHitTestVisible="False" />
+                      <StackPanel Spacing="5">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
+                          <CheckBox IsChecked="{Binding IsSelected}" MinWidth="0" VerticalAlignment="Center" />
+                          <v:MarqueeText Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                          <Border Grid.Column="2" Width="9" Height="9" CornerRadius="5" Background="{Binding VersionBrush}" VerticalAlignment="Center" ToolTip.Tip="{Binding VersionTip}" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Chips}" ItemTemplate="{StaticResource ScaledChip}" HorizontalAlignment="Center">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </DockPanel>
+    </Border>
+
+    <!-- ===================== Droite : aperçu rapide (toujours présent) ===================== -->
+    <GridSplitter Grid.Column="3" Classes="vgrip" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" ToolTip.Tip="Tirer pour régler la largeur des colonnes" />
+    <Border Grid.Column="4" Classes="panel" Padding="12">
+      <DockPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+          <TextBlock Text="Aperçu du deck" Classes="title" FontSize="18" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Content="✕" Command="{Binding ClosePreviewCommand}" IsVisible="{Binding HasPreview}" Padding="8,3" ToolTip.Tip="Vider l'aperçu (Échap)" />
+        </Grid>
+        <TextBlock Text="Clic droit sur un deck pour voir son aperçu ici, sans le sélectionner. Un clic gauche le coche."
+                   Classes="hint" TextWrapping="Wrap" IsVisible="{Binding !HasPreview}" />
+        <ScrollViewer Classes="fade" IsVisible="{Binding HasPreview}">
+          <StackPanel Spacing="10" DataContext="{Binding}" Margin="0,0,6,0">
+            <TextBox x:Name="PreviewNameBox" Text="{Binding PreviewName}" FontWeight="Bold" FontSize="16" KeyDown="PreviewName_KeyDown" LostFocus="PreviewName_LostFocus"
+                     ToolTip.Tip="Renommer le deck (F2, puis Entrée)" />
+            <ItemsControl ItemsSource="{Binding Preview.Chips}" ClipToBounds="False" ItemTemplate="{StaticResource PreviewChip}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <WrapPanel ItemSpacing="8" LineSpacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding Preview.HasElements}">
+                <TextBlock Text="{Binding Preview.ElementsLabel}" Classes="hint" FontSize="11" Padding="2,0,2,0" VerticalAlignment="Center" />
+                <ItemsControl ItemsSource="{Binding Preview.Elements}" ItemTemplate="{StaticResource ElementIcon}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+              </StackPanel>
+              <ItemsControl ItemsSource="{Binding Preview.Traits}" ItemTemplate="{StaticResource TraitIcon}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
+              <ContentControl Content="{Binding Preview}" ContentTemplate="{StaticResource NoteBadge}" />
+              <ContentControl Content="{Binding Preview}" ContentTemplate="{StaticResource VersionBadge}" />
+            </WrapPanel>
+            <WrapPanel ItemSpacing="6" LineSpacing="6">
+              <Button Content="Ouvrir dans le Deck builder" Command="{Binding OpenCommand}" Classes="primary" Padding="10,5" />
+              <Button Content="Mesurer la note" Command="{Binding RateCommand}" Padding="10,5" ToolTip.Tip="Ouvre l'onglet Tester sur ce deck ; la note s'affichera ici ensuite" />
+            </WrapPanel>
+
+            <TextBlock Text="Version de SPAM de création" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Preview.VersionSummary}" TextWrapping="Wrap" FontSize="12" LineHeight="17" />
+            <WrapPanel IsVisible="{Binding Preview.HasVersionItems}" ItemSpacing="10" LineSpacing="2">
+              <TextBlock Text="▲ amélioré" Foreground="#5FD68F" FontSize="11" />
+              <TextBlock Text="▼ affaibli" Foreground="#FF7A7A" FontSize="11" />
+              <TextBlock Text="◆ mixte" Foreground="#B8B3C9" FontSize="11" />
+            </WrapPanel>
+            <ItemsControl ItemsSource="{Binding Preview.VersionItems}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:VersionLine">
+                  <Border Margin="0,0,0,6" Padding="9,6" CornerRadius="6" Background="#1CFFFFFF" BorderBrush="{Binding Brush}" BorderThickness="3,0,0,0">
+                    <StackPanel Spacing="2">
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                        <TextBlock Text="{Binding Marker}" Foreground="{Binding Brush}" FontSize="11" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding Title}" Foreground="{Binding Brush}" FontWeight="Bold" FontSize="13" TextWrapping="Wrap" />
+                      </Grid>
+                      <TextBlock Text="{Binding Head}" IsVisible="{Binding HasHead}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" LineHeight="17" />
+                      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="2" IsVisible="{Binding IsSplit}">
+                        <TextBlock Text="Avant" FontSize="11" Opacity="0.6" VerticalAlignment="Top" Margin="0,1,0,0" />
+                        <TextBlock Grid.Column="1" Text="{Binding Before}" FontSize="12" Opacity="0.85" TextWrapping="Wrap" LineHeight="17" />
+                        <TextBlock Grid.Row="1" Text="Après" FontSize="11" Foreground="{Binding Brush}" VerticalAlignment="Top" Margin="0,1,0,0" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding After}" FontSize="12" TextWrapping="Wrap" LineHeight="17" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="Tags" FontWeight="SemiBold" IsVisible="{Binding Preview.HasTags}" />
+            <ItemsControl ItemsSource="{Binding Preview.Tags}" ItemTemplate="{StaticResource TagBadge}" IsVisible="{Binding Preview.HasTags}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <TextBlock Text="Collections" FontWeight="SemiBold" IsVisible="{Binding Preview.HasCollections}" />
+            <TextBlock Text="{Binding Preview.CollectionsLabel}" TextWrapping="Wrap" FontSize="12" IsVisible="{Binding Preview.HasCollections}" />
+            <TextBlock Text="Decks proches (3 cartes en commun ou plus, talents ignorés)" FontWeight="SemiBold" TextWrapping="Wrap" IsVisible="{Binding Preview.HasNear}" />
+            <ItemsControl ItemsSource="{Binding Preview.NearDecks}" IsVisible="{Binding Preview.HasNear}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:NearDeck">
+                  <Border Background="#26000000" CornerRadius="8" Padding="6" Margin="0,0,0,6">
+                    <StackPanel Spacing="4">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <v:MarqueeText Text="{Binding Name}" FontWeight="SemiBold" FontSize="12" />
+                        <TextBlock Grid.Column="1" Text="{Binding Info}" FontSize="11" Foreground="{StaticResource BrushYellow}" />
+                      </Grid>
+                      <ItemsControl ItemsSource="{Binding Chips}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:NearChip">
+                            <Border Margin="2" Opacity="{Binding Fade}" Height="62" ToolTip.Tip="{Binding Chip.TalentName}"
+                                    BorderBrush="{StaticResource BrushYellow}" BorderThickness="{Binding Edge}" CornerRadius="6">
+                              <v:CardFace Item="{Binding Chip.Card}" IsVisible="{Binding Chip.HasCard}" HoverZoom="False" />
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="Ma note" FontWeight="SemiBold" />
+            <TextBox Text="{Binding PreviewNote}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" VerticalContentAlignment="Top" PlaceholderText="Ex. : bon contre le feu, à jouer en premier…" />
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

@@ -15,7 +15,7 @@ namespace SpamDrafter.Simulator.Learning;
 /// tour, statuts, Tox…) et non par leur identifiant : le réseau peut ainsi juger une carte qu'il a rarement vue.
 /// </para>
 /// <para>
-/// Information cachée (🔒 Card.IsSmokeHidden, KI-030) : le joueur ne sait pas quelle carte adverse enfumée est à quel
+/// Information cachée (🔒, KI-030) : le joueur ne sait pas quelle carte adverse enfumée est à quel
 /// emplacement ; les cartes adverses cachées sont donc rangées entre elles dans l'ordre du deck, pas dans l'ordre réel.
 /// Comme la note actuelle (KI-030), leurs PV restent les vrais PV.
 /// </para>

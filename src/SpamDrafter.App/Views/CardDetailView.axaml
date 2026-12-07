@@ -42,7 +42,7 @@
     <KeyBinding Gesture="Escape" Command="{Binding CloseOverlayCommand}" />
   </UserControl.KeyBindings>
     <Border x:Name="Backdrop" Background="#99120A24" IsVisible="{Binding HasOverlay}">
-      <Border Classes="panel" Background="Transparent" BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="2"
+      <Border x:Name="Sheet" Classes="panel" Background="Transparent" BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="2"
               Padding="22,22,6,22" Margin="36,28" MaxWidth="980" MaxHeight="660" HorizontalAlignment="Center" VerticalAlignment="Center"
               BoxShadow="0 12 40 0 #AA000000">
       <Grid>
@@ -74,7 +74,9 @@
         <!-- Fiche « vitrine » : la grande carte s'incline avec la souris et se retourne quand on change d'affichage. Elle passe devant le reste. -->
         <Border x:Name="Hero" ZIndex="10" Width="300" Height="430" VerticalAlignment="Top" RenderTransformOrigin="50%,50%">
           <Grid>
-            <v:CardFace Item="{Binding Browser.Selected}" ImageOverride="{Binding Image}" ShowName="True" ShowRarity="True" ShowElement="{Binding ShowCardInfo}" ShowIncome="{Binding ShowCardInfo}" ShowAbilities="{Binding ShowCardInfo}" CreditBelowAbilities="True" HoverZoom="False" Holo="True" Credit="{Binding ArtistCredit}" CreditCommand="{Binding OpenArtistCommand}" />
+            <v:CardFace x:Name="HeroFace" VerticalAlignment="Top" Item="{Binding Browser.Selected}" ImageOverride="{Binding Image}" ShowName="True" ShowRarity="True" ShowElement="{Binding ShowCardInfo}" ShowIncome="{Binding ShowCardInfo}" ShowAbilities="{Binding ShowCardInfo}" CreditBelowAbilities="True" HoverZoom="False" Holo="True" Credit="{Binding ArtistCredit}" CreditCommand="{Binding OpenArtistCommand}" />
+            <!-- Éclat de lumière qui traverse la carte à l'ouverture de la fiche. -->
+            <Border x:Name="Sweep" CornerRadius="14" Margin="3" VerticalAlignment="Top" IsHitTestVisible="False" Opacity="0" />
           </Grid>
         </Border>
         <!-- Affichage de la carte : carte de base ou skin alternatif (retenu comme affichage par défaut). -->
@@ -219,8 +221,8 @@
       </StackPanel>
     </ScrollViewer>
     <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,22,0" Spacing="6" Width="48">
-      <Button Content="✕" Classes="neutral" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding CloseOverlayCommand}" Padding="0,4" FontSize="16"
-              ToolTip.Tip="Fermer la fiche (Échap ou clic en dehors)" />
+      <Button Classes="neutral" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding CloseOverlayCommand}" Padding="0,4" FontSize="16"
+              ToolTip.Tip="Fermer la fiche (Échap ou clic en dehors)"><v:CrossMark /></Button>
       <Button Content="Lore" IsVisible="{Binding HasLore}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,4" FontSize="12"
               ToolTip.Tip="Lire le lore de la carte">
         <Button.Flyout>

@@ -20,7 +20,7 @@
         <TextBlock Text="{Binding Message}" Classes="good" TextWrapping="Wrap" Margin="0,0,0,4" />
         <StackPanel Spacing="8" Margin="0,0,0,6" DataContext="{Binding Decks}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
                     x:DataType="vm:DeckBuilderViewModel">
-          <TextBox Text="{Binding DeckFilter}" PlaceholderText="Rechercher un deck…" />
+          <TextBox v:SearchHelp.Kind="deck" Text="{Binding DeckFilter}" PlaceholderText="Rechercher un deck…" />
           <v:Collapse HorizontalAlignment="Stretch" FontSize="12" Padding="0">
             <v:Collapse.Header>
               <StackPanel Orientation="Horizontal" Spacing="10">
@@ -77,6 +77,9 @@
         <TabItem Header="Un deck" FontSize="18" />
         <TabItem Header="Comparer 2 decks" FontSize="18" />
       </TabControl>
+      <v:Collapse DockPanel.Dock="Top" Header="Comment ça marche ?" HorizontalAlignment="Stretch" Margin="0,0,0,8">
+        <v:MarkedText Source="{Binding HowItWorks}" TextWrapping="Wrap" FontSize="12" />
+      </v:Collapse>
       <!-- Aucun deck choisi -->
       <StackPanel IsVisible="{Binding ShowNoSelection}" Spacing="8" Margin="0,16,0,0">
         <TextBlock Text="Choisis un deck à gauche pour le tester." TextWrapping="Wrap" />
@@ -87,8 +90,8 @@
         <StackPanel Spacing="8" Margin="0,8,10,8">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBlock Text="{Binding SelectedTitle}" Classes="title" FontSize="20" TextWrapping="Wrap" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Content="✕" Classes="danger" Padding="9,3" VerticalAlignment="Top" Command="{Binding ClearSelectionCommand}"
-                    ToolTip.Tip="Retirer ce deck" />
+            <Button Grid.Column="1" Classes="danger" Padding="9,3" VerticalAlignment="Top" Command="{Binding ClearSelectionCommand}"
+                    ToolTip.Tip="Retirer ce deck"><v:CrossMark /></Button>
           </Grid>
           <ItemsControl ClipToBounds="False" ItemsSource="{Binding SelectedChips}" ItemTemplate="{StaticResource DeckChipLarge}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="12" LineSpacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -131,7 +134,7 @@
               <StackPanel Spacing="6">
                 <Grid ColumnDefinitions="*,Auto">
                   <Button Classes="toggle" Classes.on="{Binding ActiveA}" Content="Deck A" Command="{Binding ActivateACommand}" Padding="10,4" HorizontalAlignment="Left" />
-                  <Button Grid.Column="1" Content="✕" Classes="danger" Padding="9,3" Command="{Binding ClearACommand}" IsVisible="{Binding HasA}" ToolTip.Tip="Retirer ce deck" />
+                  <Button Grid.Column="1" Classes="danger" Padding="9,3" Command="{Binding ClearACommand}" IsVisible="{Binding HasA}" ToolTip.Tip="Retirer ce deck"><v:CrossMark /></Button>
                 </Grid>
                 <TextBlock Text="{Binding TitleA}" Classes="title" FontSize="16" TextWrapping="Wrap" Foreground="{x:Static v:CompareColors.A}" />
                 <ItemsControl ItemsSource="{Binding ChipsA}" ItemTemplate="{StaticResource DeckChipTemplate}" IsVisible="{Binding HasA}">
@@ -144,7 +147,7 @@
               <StackPanel Spacing="6">
                 <Grid ColumnDefinitions="*,Auto">
                   <Button Classes="toggle" Classes.on="{Binding ActiveB}" Content="Deck B" Command="{Binding ActivateBCommand}" Padding="10,4" HorizontalAlignment="Left" />
-                  <Button Grid.Column="1" Content="✕" Classes="danger" Padding="9,3" Command="{Binding ClearBCommand}" IsVisible="{Binding HasB}" ToolTip.Tip="Retirer ce deck" />
+                  <Button Grid.Column="1" Classes="danger" Padding="9,3" Command="{Binding ClearBCommand}" IsVisible="{Binding HasB}" ToolTip.Tip="Retirer ce deck"><v:CrossMark /></Button>
                 </Grid>
                 <TextBlock Text="{Binding TitleB}" Classes="title" FontSize="16" TextWrapping="Wrap" Foreground="{x:Static v:CompareColors.B}" />
                 <ItemsControl ItemsSource="{Binding ChipsB}" ItemTemplate="{StaticResource DeckChipTemplate}" IsVisible="{Binding HasB}">

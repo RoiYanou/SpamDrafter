@@ -75,9 +75,6 @@ public static class CookNeeds
         return File.Exists(path) ? JsonSerializer.Deserialize<Dictionary<string, NeedCorrection>>(File.ReadAllText(path), Json) ?? new() : new();
     }
 
-    public static void SaveCorrections(string path, Dictionary<string, NeedCorrection> corrections) =>
-        File.WriteAllText(path, JsonSerializer.Serialize(corrections, Json));
-
     /// <summary>Nombre de cartes capables de couvrir un besoin à partir duquel son poids est plein (réglage de l'outil, ≈ 10 % des cartes).</summary>
     public const int RareHelpers = 15;
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SimKnowledge, Dictionary<string, HashSet<string>>> ResDown = new();

@@ -50,7 +50,6 @@ public sealed record AnalysisSettings
     public bool MetaIsSynthetic { get; init; }
     /// <summary>Nom des adversaires dans les rapports.</summary>
     public string MetaPlural => MetaIsSynthetic ? "decks de la méta synthétique" : "decks de référence";
-    public string MetaSingular => MetaIsSynthetic ? "deck de la méta synthétique" : "deck de référence";
     /// <summary>Paires de duels contre chaque deck de référence pour le score deck par deck (joueur rapide).</summary>
     public int MetaPairs { get; init; } = 10;
     /// <summary>Paires de duels par adversaire pour classer les decks de référence entre eux (joueur rapide).</summary>

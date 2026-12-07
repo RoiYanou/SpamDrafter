@@ -6,7 +6,7 @@
              x:DataType="vm:CardBrowser">
   <DockPanel>
     <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
-      <TextBox x:Name="SearchBox" Text="{Binding Search}" PlaceholderText="Rechercher une carte, une capacité ou un talent…" />
+      <TextBox v:SearchHelp.Kind="card" x:Name="SearchBox" Text="{Binding Search}" PlaceholderText="Rechercher une carte, une capacité ou un talent…" />
       <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
         <ComboBox ItemsSource="{Binding ElementOptions}" SelectedItem="{Binding Element}" HorizontalAlignment="Stretch">
           <ComboBox.ItemTemplate>

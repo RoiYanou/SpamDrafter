@@ -9,7 +9,7 @@ namespace SpamDrafter.App.Views;
 
 /// <summary>
 /// Texte d'une ligne avec un contour noir (nom des capacités sur les cartes) : le texte noir est dessiné autour du texte de couleur, décalé dans
-/// 16 directions, puis le texte de couleur par-dessus. Centré dans sa largeur, coupé par « … » s'il est trop long.
+/// 16 directions, puis le texte de couleur par-dessus. Centré dans sa largeur ; trop long, il est estompé sur son bord (pas de « … ») et défile quand la souris est sur la carte.
 /// </summary>
 public sealed class OutlinedText : Control
 {
@@ -26,7 +26,7 @@ public sealed class OutlinedText : Control
     public FontWeight FontWeight { get => GetValue(FontWeightProperty); set => SetValue(FontWeightProperty, value); }
     public IBrush? Foreground { get => GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
 
-    // ----- Défilement au survol de la carte : un texte coupé par « … » défile de droite à gauche tant que la souris est sur la carte -----
+    // ----- Défilement au survol de la carte : un texte trop long défile de droite à gauche tant que la souris est sur la carte -----
     private CardFace? _card;
     private DispatcherTimer? _timer;
     private DateTime _since;
@@ -100,7 +100,7 @@ public sealed class OutlinedText : Control
     {
         MaxTextWidth = double.IsInfinity(maxWidth) || maxWidth < 1 ? double.MaxValue : maxWidth,
         MaxLineCount = 1,
-        Trimming = TextTrimming.CharacterEllipsis,
+        Trimming = TextTrimming.None,
         TextAlignment = double.IsInfinity(maxWidth) || maxWidth < 1 ? TextAlignment.Left : TextAlignment.Center,
     };
 
@@ -134,6 +134,21 @@ public sealed class OutlinedText : Control
         return new Size(width + 2 * outline, f.Height + 2 * outline);
     }
 
+    /// <summary>Bords estompés (14 px) : à gauche si le début du texte est caché, à droite si la fin l'est.</summary>
+    private IBrush FadeBrush(bool left, bool right)
+    {
+        var f = Math.Min(0.4, 14 / Math.Max(1, Bounds.Width));
+        return new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
+            GradientStops =
+            {
+                new GradientStop(left ? Colors.Transparent : Colors.Black, 0), new GradientStop(Colors.Black, left ? f : 0),
+                new GradientStop(Colors.Black, right ? 1 - f : 1), new GradientStop(right ? Colors.Transparent : Colors.Black, 1),
+            },
+        };
+    }
+
     public override void Render(DrawingContext context)
     {
         if (string.IsNullOrEmpty(Text) || Bounds.Width < 1) return;
@@ -143,12 +158,15 @@ public sealed class OutlinedText : Control
         var travel = natural - width;
         FormattedText black, fore;
         double x;
+        bool fadeLeft = false, fadeRight = false;
         _scrolling = _timer is not null && travel > 0.5;
         if (_scrolling)
         {
             // Texte trop long et souris sur la carte : il défile (largeur naturelle, rogné à la zone), de droite à gauche.
             black = NaturalBlack; fore = NaturalFore;
-            x = outline - Offset(travel);
+            var off = Offset(travel);
+            x = outline - off;
+            fadeLeft = off > 0.5; fadeRight = off < travel - 0.5;
         }
         else if (travel <= 0.5)
         {
@@ -158,10 +176,13 @@ public sealed class OutlinedText : Control
         }
         else
         {
-            black = Format(Brushes.Black, width); fore = Format(Foreground ?? Brushes.White, width);   // coupé par « … »
+            // Trop long, souris absente : le début du texte, estompé sur le bord droit (comme les autres textes de l'application).
+            black = NaturalBlack; fore = NaturalFore;
             x = outline;
+            fadeRight = true;
         }
         using var clip = context.PushClip(new Rect(Bounds.Size));
+        using var fade = fadeLeft || fadeRight ? context.PushOpacityMask(FadeBrush(fadeLeft, fadeRight), new Rect(Bounds.Size)) : default;
         const int steps = 12;
         for (var i = 0; i < steps; i++)
         {

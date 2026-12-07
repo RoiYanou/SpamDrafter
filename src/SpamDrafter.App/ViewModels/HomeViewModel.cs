@@ -26,9 +26,6 @@ public static class Tips
         "Dans « Mes decks », les flèches ▲ ▼ montent ou descendent un deck pour choisir ton propre ordre.",
     };
 
-    /// <summary>L'astuce du jour (la même toute la journée).</summary>
-    public static string OfTheDay(DateOnly day) => All[Math.Abs(day.DayNumber) % All.Count];
-
     private static readonly Random Rng = new();
     public static string Any() => All[Rng.Next(All.Count)];
 }
@@ -183,6 +180,8 @@ public sealed class HomeViewModel : ViewModelBase
         }
     }
     public string CardOfDayName => CardOfDay?.Name ?? "";
+    /// <summary>« Élément · Rareté · PV » de la carte du jour.</summary>
+    public string CardOfDaySummary => CardOfDay?.Summary ?? "";
     /// <summary>« Illustration : Nom » de l'artiste de la carte du jour (ou de son skin).</summary>
     public string CardOfDayCredit
     {
@@ -241,7 +240,7 @@ public sealed class HomeViewModel : ViewModelBase
     {
         $"SPAM {_kb.Manifest.GameVersion} · {_kb.Cards.Count} cartes",
         $"{_kb.Cards.Sum(c => c.Skins?.Count ?? 0)} skins alternatifs, à choisir dans la fiche d'une carte",
-        "Nouvelle identité visuelle : cadres de rareté, sons, animations, thèmes par élément",
+        "Nouveau : onglet Decks dans la Bibliothèque, nouveaux sons, cuisine plus fluide",
     };
 
     public IReadOnlyList<Achievement> Achievements
@@ -265,7 +264,7 @@ public sealed class HomeViewModel : ViewModelBase
         var today = ParisClock.Today(_utcNow());
         if (today == _day) return;
         _day = today;
-        foreach (var n in new[] { nameof(CardOfDay), nameof(CardOfDayName), nameof(CardOfDayCredit), nameof(CardOfDayImage) }) Raise(n);
+        foreach (var n in new[] { nameof(CardOfDay), nameof(CardOfDayName), nameof(CardOfDaySummary), nameof(CardOfDayCredit), nameof(CardOfDayImage) }) Raise(n);
         OpenCardOfDayCommand.RaiseCanExecuteChanged();
     }
 

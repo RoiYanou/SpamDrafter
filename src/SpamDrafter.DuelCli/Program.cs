@@ -34,7 +34,7 @@ var analyse = false;
 var useMeta = true;
 double? guided = null;
 var cheapReps = 0;   // Étape 1d (P-034) : duels moins chers (nombre de répétitions à 1 paire)
-string? metaRanking = null, simVsReal = null, ideas = null, ideasPick = null, ideaCook = null, training = null, rejudge = null, trapTrial = null, trapPlayer = null, sessionDuels = null, tipGames = null, tipSample = null, coherenceDecks = null, judgeDecks = null, checkDecks = null; var trainingBestPairs = 4; var ideasPairs = 0;   // Étape 1b (P-034) : decks de vrais joueurs, classement simulé contre réel
+string? metaRanking = null, simVsReal = null, ideas = null, ideasPick = null, training = null, rejudge = null, trapTrial = null, trapPlayer = null, sessionDuels = null, tipGames = null, tipSample = null, coherenceDecks = null, judgeDecks = null, checkDecks = null; var trainingBestPairs = 4; var ideasPairs = 0;   // Étape 1b (P-034) : decks de vrais joueurs, classement simulé contre réel
 var metaTest = 0;
 var metaCards = 1;
 var sheet = false;
@@ -210,7 +210,6 @@ for (var i = 0; i < args.Length; i++)
         case "--idees-victoire": ideas = args[++i]; break;
         case "--idees-parties": ideasPairs = int.Parse(args[++i]); break;   // D-116 : ajouter ce que montrent les duels
         case "--idees-numeros": ideasPick = args[++i]; break;
-        case "--cuisiner-idee": ideaCook = args[++i]; break;
         case "--entrainement": training = args[++i]; break;
         case "--paires-meilleur": trainingBestPairs = int.Parse(args[++i]); break;
         case "--pieges-essai": trapTrial = args[++i]; break;   // D-117 partie B : essai sur les pièges validés ; --joueur-teste, --suites, --sortie
@@ -1672,47 +1671,6 @@ if (training is not null)
     var outT = learnOutput ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(training))!, "seances.json");
     new TrainingPlanFile(kb.GameVersion, DateTime.Now, fast.Split(':')[0], fastPairs, "idee:guide-plan", bestPairs, confirmed).Save(outT);
     Console.WriteLine($"Programme enregistré : {outT} ({confirmed.Count} séances, {wT.Elapsed.TotalMinutes:0.0} min).");
-    return 0;
-}
-
-if (ideaCook is not null)
-{
-    // Étape 4 (P-034) : pour chaque deck choisi d'un fichier de méta, on donne SON porteur au Cuisinier par idée et au Cuisinier
-    // actuel ; on mesure : cartes retrouvées du vrai deck, force (même juge pour les deux), cohérence calculée, temps.
-    var decksC = SyntheticMeta.Load(ideaCook, kb);
-    var pickC = ideasPick?.Split(',').Select(x => int.Parse(x.Trim()) - 1).ToList() ?? Enumerable.Range(0, decksC.Count).ToList();
-    var pol = "politique:" + Path.Combine(knowledgeDir, "meta", "politique.bin");
-    var judge = "idee:" + pol;
-    var fieldC = decksC.Select(m => m.Deck).ToList();
-    var (oracleC, _) = SpamDrafter.Engines.Oracle.DeckOracle.TryLoad(kb, knowledgeDir);
-    string Names(IReadOnlyList<DuelSlot> d) => string.Join(", ", d.Select(x => kb.CardName(kb.Card(x.CardId)) + (x.TalentId is { } t ? $" [{kb.Text("Talent.Name." + t) ?? t}]" : "")));
-    var finalSet = new EvaluationSettings { Player = judge, PairsPerOpponent = 4, Seed = seed ^ 0xF17A1UL, CollectStats = false };
-    var rowsC = new List<(int K, int FoundNew, int FoundOld, double New, double Old, double CohNew, double CohOld, double SecNew, double SecOld)>();
-    foreach (var k in pickC)
-    {
-        var real = decksC[k].Deck;
-        var carrier = SpamDrafter.Engines.Planning.VictoryIdea.Of(kb, real).Carriers.FirstOrDefault()?.Sheet.CardId ?? real[0].CardId;
-        var sel = new List<FixedCard> { new(carrier) };
-        var resNew = IdeaCook.Cook(kb, sel, fieldC, new IdeaCookSettings { Player = judge, Seed = seed });
-        var w = System.Diagnostics.Stopwatch.StartNew();
-        var resOld = GrandCuisinier.Cook(kb, sel, CookSettings.Default with { Seed = seed, Meta = fieldC, Oracle = oracleC });
-        var secOld = w.Elapsed.TotalSeconds;
-        var bestNew = resNew.Best[0].Deck;
-        var bestOld = resOld.Proposals[0].Deck;
-        var ev = DeckEvaluator.EvaluateMany(kb, [bestNew, bestOld], ReferenceField.Of(fieldC), finalSet);
-        int Found(IReadOnlyList<DuelSlot> d) => d.Count(x => x.CardId != carrier && real.Any(r => r.CardId == x.CardId));
-        var foundNew = resNew.Best.Max(b => Found(b.Deck));
-        rowsC.Add((k, foundNew, Found(bestOld), ev[0].Score, ev[1].Score, IdeaCook.Coherence(kb, bestNew), IdeaCook.Coherence(kb, bestOld), resNew.Elapsed.TotalSeconds, secOld));
-        Console.WriteLine($"=== {k + 1}. porteur {kb.CardName(kb.Card(carrier))} · vrai deck : {Names(real)}");
-        foreach (var b in resNew.Best) Console.WriteLine($"  idée ({kb.CardName(kb.Card(b.CarrierId))}) : {Names(b.Deck)} · course {100 * b.Score:0} % · cohérence {100 * b.Coherence:0} % · retrouvées {Found(b.Deck)}");
-        Console.WriteLine($"  Cuisinier actuel : {Names(bestOld)}");
-        Console.WriteLine($"  Juge commun (4 paires × 49) : par idée {100 * ev[0].Score:0.0} % · actuel {100 * ev[1].Score:0.0} % (± {100 * ev[0].Margin95:0.0}) ; " +
-                          $"cohérence {100 * IdeaCook.Coherence(kb, bestNew):0} % / {100 * IdeaCook.Coherence(kb, bestOld):0} % ; temps {resNew.Elapsed.TotalSeconds:0} s / {secOld:0} s ; {resNew.Candidates} candidats, {resNew.Duels} duels");
-    }
-    Console.WriteLine();
-    Console.WriteLine($"Bilan ({rowsC.Count} decks) : au moins 2 cartes retrouvées : par idée {rowsC.Count(r => r.FoundNew >= 2)} · actuel {rowsC.Count(r => r.FoundOld >= 2)} ; " +
-                      $"force moyenne {100 * rowsC.Average(r => r.New):0.0} % / {100 * rowsC.Average(r => r.Old):0.0} % ; cohérence {100 * rowsC.Average(r => r.CohNew):0} % / {100 * rowsC.Average(r => r.CohOld):0} % ; " +
-                      $"temps moyen {rowsC.Average(r => r.SecNew):0} s / {rowsC.Average(r => r.SecOld):0} s.");
     return 0;
 }
 

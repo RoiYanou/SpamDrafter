@@ -177,7 +177,6 @@ public sealed class KnowledgeBase
     /// <summary>Nom d'une capacité de carte (clé « Card.Ability.&lt;id&gt; ») ; à défaut, son identifiant.</summary>
     public string AbilityName(string id) { var key = "Card.Ability." + id; return _texts.TryGetValue(key, out var v) ? v : id; }
     public string TalentName(string id) => Text("Talent.Name." + id);
-    public string TalentDescription(string id) => Text("Talent.Description." + id);
     public string ElementName(string id) => Text("Element.Name." + id);
     /// <summary>Nom de la rareté ; « Commune » (texte du jeu) s'écrit « Commun » dans l'application (demande de l'utilisateur).</summary>
     public string RarityName(string id) => Text("Rarity.Name." + id.Replace("rarity-", "")) is "Commune" ? "Commun" : Text("Rarity.Name." + id.Replace("rarity-", ""));

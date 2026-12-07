@@ -9,7 +9,7 @@ public enum StatusKind
     Frozen,
     Silenced,
     Paralysed,
-    /// <summary>Provocation (« Protection » dans le code du jeu) : rend les alliées « Protégées ».</summary>
+    /// <summary>Provocation (« Protection » dans le jeu) : rend les alliées « Protégées ».</summary>
     Taunt,
     Shield,
     Stealth,
@@ -33,7 +33,7 @@ public sealed class Status
     /// <summary>Carte qui a posé le statut (poison, gel) ; null = la carte elle-même.</summary>
     public CardState? Caster { get; }
     /// <summary>
-    /// 🔒 CardStatus.mustKeepForSmoke : Fumée posée sur le lanceur lui-même (Player.ShuffleBoard) ; elle résiste à la
+    /// 🔒 Fumée posée sur le lanceur lui-même ; elle résiste à la
     /// première dissipation (celle qui suit son propre lancer).
     /// </summary>
     public bool KeepForSmoke { get; set; }
@@ -56,7 +56,7 @@ public sealed class AbilityState
     /// <summary>Activations restantes ; null = illimité.</summary>
     public int? ActivationsLeft { get; set; }
 
-    // Bonus ajoutés aux valeurs de la capacité (🔒 Card.AddChanceCrit, AddChanceMiss, AddBaseDamage…).
+    // Bonus ajoutés aux valeurs de la capacité (🔒 critique, raté, niveaux d'élément…).
     public double BonusCrit { get; set; }
     public double BonusMiss { get; set; }
     public double BonusCritRatio { get; set; }
@@ -79,14 +79,14 @@ public sealed class AbilityState
     {
         Def = def;
         MaxCooldown = def.Cooldown;
-        CurrentCooldown = def.Cooldown - 1;   // 🔒 Card.AddAbility : départ à « recharge − 1 »
+        CurrentCooldown = def.Cooldown - 1;   // 🔒 départ à « recharge − 1 »
         ActivationsLeft = def.NumberOfActivation > 0 ? def.NumberOfActivation : null;
     }
 
     /// <summary>Copie (phase 7) : tous les champs sont des valeurs ou des données fixes.</summary>
     internal AbilityState Clone() => (AbilityState)MemberwiseClone();
 
-    /// <summary>🔒 Card.ResetForResurrection : état neuf.</summary>
+    /// <summary>🔒 état neuf.</summary>
     public void Reset()
     {
         MaxCooldown = Def.Cooldown;
@@ -132,9 +132,9 @@ public sealed class CardState
     /// <summary>Emplacement x = 1 à 4 (§1.2 : 1ʳᵉ carte du deck en x = 4).</summary>
     public int Slot { get; set; }
     public string Element { get; set; }
-    /// <summary>PV max (« hp » dans le code du jeu).</summary>
+    /// <summary>PV max.</summary>
     public int HpMax { get; set; }
-    /// <summary>Dégâts subis (« damage » dans le code du jeu).</summary>
+    /// <summary>Dégâts subis.</summary>
     public int Damage { get; set; }
     public int Hp => Math.Max(HpMax - Damage, 0);
     public bool IsAlive => Hp > 0;
@@ -164,7 +164,7 @@ public sealed class CardState
     public int Income => IncomeBonus + Def.GoldIncome;
 
     /// <summary>
-    /// 🔒 Card.GetAbilitiesRuntimeID : une capacité enchaînée nommée « Echo&lt;nom&gt;_n » partage les
+    /// 🔒 une capacité enchaînée nommée « Echo&lt;nom&gt;_n » partage les
     /// statistiques de la capacité « &lt;nom&gt; » de la carte. Null si la carte n'a pas cette capacité.
     /// </summary>
     public AbilityState? Runtime(string abilityId)
@@ -214,7 +214,7 @@ public sealed class CardState
         Killer = map(Killer);
     }
 
-    /// <summary>🔒 Card.ResetForResurrection : PV, élément, résistances, statuts et capacités d'origine.</summary>
+    /// <summary>🔒 PV, élément, résistances, statuts et capacités d'origine.</summary>
     public void ResetForResurrection()
     {
         Statuses.Clear();
@@ -234,7 +234,7 @@ public sealed class CardState
     public bool Has(StatusKind kind) => Statuses.Any(s => s.Kind == kind);
     public Status? Get(StatusKind kind) => Statuses.FirstOrDefault(s => s.Kind == kind);
     public int StatusValue(StatusKind kind) => Statuses.Where(s => s.Kind == kind).Sum(s => s.Value);
-    /// <summary>🔒 Card.RemoveStatus : retire le statut ; une Fumée « gardée » perd seulement sa garde (elle reste).</summary>
+    /// <summary>🔒 retire le statut ; une Fumée « gardée » perd seulement sa garde (elle reste).</summary>
     public void Remove(StatusKind kind)
     {
         for (var i = Statuses.Count - 1; i >= 0; i--)
@@ -261,25 +261,25 @@ public sealed class CardState
         existing.Value += value;
         existing.Duration = Math.Max(existing.Duration, duration);
         existing.Permanent = existing.Permanent || duration == 0;
-        existing.KeepForSmoke = keepForSmoke;                     // 🔒 Card.AddStatus
+        existing.KeepForSmoke = keepForSmoke;                     // 🔒 statut posé
     }
 
-    /// <summary>🔒 Card.IsCamouflaged : Tox Camouflage, pas révélée, et ne provoque pas.</summary>
+    /// <summary>🔒 Tox Camouflage, pas révélée, et ne provoque pas.</summary>
     public bool IsCamouflaged => HasTox("SolCamouflage") && !Has(StatusKind.Revealed) && !Has(StatusKind.Taunt);
 
     /// <summary>
-    /// 🔒 Card.IsSmokeHidden : carte enfumée, sans Provocation et non camouflée. Dans le jeu, son identité est masquée
+    /// 🔒 carte enfumée, sans Provocation et non camouflée. Dans le jeu, son identité est masquée
     /// pour l'adversaire (🔒 HiddenInfoMask) : le Grand Joueur ne doit pas s'en servir (KI-030).
     /// </summary>
     public bool IsSmokeHidden => Has(StatusKind.Smoked) && !Has(StatusKind.Taunt) && !IsCamouflaged;
 
-    /// <summary>🔒 Card.IsSilencedOrFrozen.</summary>
+    /// <summary>🔒 Réduite au silence ou gelée.</summary>
     public bool IsSilencedOrFrozen => Has(StatusKind.Silenced) || Has(StatusKind.Frozen);
 
-    /// <summary>🔒 Card.CanDoAbilities : ni réduite au silence, ni gelée.</summary>
+    /// <summary>🔒 ni réduite au silence, ni gelée.</summary>
     public bool CanDoAbilities => !IsSilencedOrFrozen;
 
-    /// <summary>🔒 Card.CanDoActivatedAbilities : ni paralysée, ni réduite au silence, ni gelée.</summary>
+    /// <summary>🔒 ni paralysée, ni réduite au silence, ni gelée.</summary>
     public bool CanDoActivatedAbilities =>
         !Has(StatusKind.Paralysed) && !Has(StatusKind.Silenced) && !Has(StatusKind.Frozen);
 
@@ -315,7 +315,7 @@ public sealed class PlayerState
         return p;
     }
 
-    /// <summary>🔒 Player.AddSpamton : jamais négatif.</summary>
+    /// <summary>🔒 Spamtons : jamais négatif.</summary>
     public void AddSpamtons(int value) => Spamtons = Math.Max(0, Spamtons + value);
 
     public double Level(string element) => ElementLevels.GetValueOrDefault(element);

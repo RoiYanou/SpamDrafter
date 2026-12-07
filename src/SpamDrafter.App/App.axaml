@@ -22,7 +22,7 @@
           <Color x:Key="SystemAccentColorLight1">#FFD866</Color>
           <Color x:Key="SystemAccentColorLight2">#FFE394</Color>
           <Color x:Key="SystemAccentColorLight3">#FFEDB8</Color>
-          <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#2B1B52" />
+          <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#E02B1B52" />
           <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#8A6BD6" />
           <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="#4B2E8C" />
           <SolidColorBrush x:Key="ComboBoxItemBackgroundPressed" Color="#5B3AA8" />

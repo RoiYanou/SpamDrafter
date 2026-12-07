@@ -1,0 +1,24 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SpamDrafter.App.Views.CrashWindow"
+        Title="SpamDrafter s'est fermé de façon inattendue" Width="720" Height="560" MinWidth="520" MinHeight="400" WindowStartupLocation="CenterOwner">
+  <!-- Montré au lancement qui suit un plantage : le joueur peut copier le rapport et l'envoyer (rien n'est envoyé tout seul). -->
+  <Border Background="{StaticResource BrushNight}">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12" Margin="22">
+      <TextBlock x:Name="Heading" Classes="title glow" Text="Oups, SpamDrafter a planté" FontSize="28" Foreground="{StaticResource BrushYellow}" />
+      <TextBlock x:Name="Intro" Grid.Row="1" TextWrapping="Wrap" FontSize="14" LineHeight="21"
+                 Text="La dernière fois, l'application s'est fermée à cause d'une erreur imprévue. Désolé ! Tu peux aider à la corriger en envoyant ce rapport sur Discord (onglet « Contact » en bas à gauche). Il ne contient aucune donnée personnelle : seulement les versions, le système et le détail de l'erreur." />
+      <Border Grid.Row="2" Background="#33000000" BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10">
+        <ScrollViewer HorizontalScrollBarVisibility="Auto">
+          <SelectableTextBlock x:Name="ReportText" FontFamily="Consolas, Cascadia Mono, monospace" FontSize="12" Margin="12,10" />
+        </ScrollViewer>
+      </Border>
+      <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="10">
+        <Button Classes="primary" Content="Copier le rapport" Click="Copy_Click" Padding="14,6" />
+        <Button Content="Ouvrir le dossier" Click="OpenFolder_Click" Padding="14,6" />
+        <Button Content="Fermer" Click="Close_Click" Padding="14,6" />
+        <TextBlock x:Name="Message" VerticalAlignment="Center" Foreground="{StaticResource BrushTextSecondary}" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</Window>

@@ -88,8 +88,6 @@ public sealed record PoolDeck(IReadOnlyList<DuelSlot> Deck, string Origin);
 public sealed record EquilibriumRound(int Iteration, int Pool, double Gap, int Support, int Tried, int Added, double BestResponse,
     long Duels, int Errors, double Minutes, double ScreenBest = double.NaN, int Verified = 0);
 
-public sealed record EquilibriumProgress(int Iteration, string Step, double Fraction);
-
 /// <summary>
 /// Méta par équilibre (phase 21, plan §0 bis.4, méthode « double oracle ») : une méta = des decks <b>avec leur part de jeu</b>.
 /// <list type="number">

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Avalonia.Threading;
 
 namespace SpamDrafter.App.Views;
 
@@ -16,12 +17,18 @@ public partial class CardGridPanel : UserControl
     /// <summary>Nombre de colonnes imposé (0 : autant que la largeur en permet). Les vignettes s'agrandissent pour remplir la ligne.</summary>
     public static readonly StyledProperty<int> ColumnsProperty = AvaloniaProperty.Register<CardGridPanel, int>(nameof(Columns));
     public int Columns { get => GetValue(ColumnsProperty); set => SetValue(ColumnsProperty, value); }
+    /// <summary>Clé du réglage de taille de cette liste (« library », « builder »…). Vide : pas de curseur.</summary>
+    public static readonly StyledProperty<string> SizeKeyProperty = AvaloniaProperty.Register<CardGridPanel, string>(nameof(SizeKey), "");
+    public string SizeKey { get => GetValue(SizeKeyProperty); set => SetValue(SizeKeyProperty, value); }
+    public bool HasSizeKey => SizeKey.Length > 0;
+    /// <summary>Taille réglée au curseur (1 = d'origine).</summary>
+    private double Scale => HasSizeKey ? TileScales.Get(SizeKey) : 1.0;
     public double TileWidth { get => GetValue(TileWidthProperty); set => SetValue(TileWidthProperty, value); }
     public double TileHeight { get => GetValue(TileHeightProperty); set => SetValue(TileHeightProperty, value); }
     /// <summary>Taille réellement affichée : les vignettes sont ajustées pour remplir chaque ligne, donc le même espace partout (côtés, haut, bas, entre les cartes).</summary>
     public double FitWidth { get => GetValue(FitWidthProperty); private set => SetValue(FitWidthProperty, value); }
     public double FitHeight { get => GetValue(FitHeightProperty); private set => SetValue(FitHeightProperty, value); }
-    /// <summary>Vrai (sélections de cartes des onglets de deck) : un clic gauche ajoute directement la carte, sans la présélectionner.</summary>
+    /// <summary>Vrai (sélections de cartes des onglets de deck) : un clic gauche (relâché sans glisser) ajoute la carte, sans la présélectionner ; glisser de haut en bas fait défiler, de côté dépose la carte sur le deck.</summary>
     public static readonly StyledProperty<bool> ClickOpensDetailProperty = AvaloniaProperty.Register<CardGridPanel, bool>(nameof(ClickOpensDetail));
     /// <summary>Vrai (Bibliothèque) : un clic gauche ouvre la fiche rapide, comme un clic droit (elle suit le joueur d'un onglet à l'autre).</summary>
     public bool ClickOpensDetail { get => GetValue(ClickOpensDetailProperty); set => SetValue(ClickOpensDetailProperty, value); }
@@ -37,11 +44,14 @@ public partial class CardGridPanel : UserControl
     {
         var sv = List.Scroll as ScrollViewer;
         var avail = (sv is { Viewport.Width: > 0 } ? sv.Viewport.Width : List.Bounds.Width) - List.Padding.Left - List.Padding.Right;
-        if ((Columns <= 0 && avail < TileWidth) || TileWidth <= 0 || avail <= 0) return;
+        var scale = Scale;
+        var tileWidth = TileWidth * scale;
+        if ((Columns <= 0 && avail < tileWidth) || TileWidth <= 0 || avail <= 0) return;
         avail -= 4;   // marge de sécurité : sans elle, une dernière colonne « juste » ne tient pas et passe à la ligne
-        var columns = Columns > 0 ? Columns : Math.Max(1, (int)Math.Floor(avail / (TileWidth + Around)));
+        // Le curseur grossit les cartes (moins de colonnes) ou les réduit (plus de colonnes).
+        var columns = Columns > 0 ? Math.Max(1, (int)Math.Round(Columns / scale)) : Math.Max(1, (int)Math.Floor(avail / (tileWidth + Around)));
         var width = Math.Floor((avail / columns - Around) * 2) / 2;
-        if (Columns <= 0) width = Math.Min(width, TileWidth * 1.35);   // une seule colonne dans un panneau large : la carte ne devient pas géante
+        if (Columns <= 0) width = Math.Min(width, tileWidth * 1.35);   // une seule colonne dans un panneau large : la carte ne devient pas géante
         if (Math.Abs(width - FitWidth) < 0.5) return;
         FitWidth = width; FitHeight = width * TileHeight / TileWidth;
     }
@@ -52,18 +62,44 @@ public partial class CardGridPanel : UserControl
         DataContextChanged += (_, _) => BuildLoreMenu();
         FilterPopup.PlacementTarget = SearchRow;
         FilterPopup.OverlayInputPassThroughElement = SearchRow;
-        FilterPopup.Opened += (_, _) => { OverlayMenu.StyleFrame(this, FilterFrame); OverlayMenu.Fit(SearchRow, FilterScale, FilterFrame); };
+        FilterPopup.Opened += (_, _) => { OverlayMenu.FreeOutside(FilterPopup, SearchRow, () => { if (DataContext is ViewModels.CardBrowser fc) fc.FiltersCollapsed = true; }); OverlayMenu.StyleFrame(this, FilterFrame); OverlayMenu.Fit(SearchRow, FilterScale, FilterFrame); };
         // Un clic en dehors du menu le ferme : on le range aussi dans le réglage (le bouton « Filtres » repasse en position fermée).
         FilterPopup.Closed += (_, _) => { if (DataContext is ViewModels.CardBrowser fb && fb.FiltersVisible) fb.FiltersCollapsed = true; };
         List.DoubleTapped += (_, _) => { if (!ClickToAdd) CardActivated?.Invoke(this, EventArgs.Empty); };
         List.AddHandler(PointerPressedEvent, OnTilePressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        List.AddHandler(PointerMovedEvent, OnTileMoved, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        List.AddHandler(PointerReleasedEvent, OnTileReleased, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        List.AddHandler(PointerCaptureLostEvent, (_, _) => { DragGhost.Hide(); _pressedTile?.ClearValue(OpacityProperty); _pressedCard = null; _pressedTile = null; _mode = PressMode.Undecided; }, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         List.SizeChanged += (_, _) => Fit();
-        List.TemplateApplied += (_, _) => { if (List.Scroll is ScrollViewer sv) { sv.ScrollChanged += (_, _) => { ElementSheen.NoteScroll(); Fit(); }; } Fit(); };
-        PropertyChanged += (_, e) => { if (e.Property == TileWidthProperty || e.Property == TileHeightProperty || e.Property == ColumnsProperty) Fit(); };
+        List.AddHandler(PointerWheelChangedEvent, (_, _) => _inertia.Stop(), Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);   // la molette reprend la main
+        DetachedFromVisualTree += (_, _) => _inertia.Stop();
+        List.TemplateApplied += (_, _) => { if (List.Scroll is ScrollViewer sv) { sv.ScrollChanged += (_, _) => { ElementSheen.NoteScroll(); Fit(); }; sv.LayoutUpdated += (_, _) => ScrollBench.TryStart(sv, SizeKey); } Fit(); };
+        PropertyChanged += (_, e) => { if (e.Property == TileWidthProperty || e.Property == TileHeightProperty || e.Property == ColumnsProperty) Fit(); if (e.Property == SizeKeyProperty) LoadSize(); };
+        SizeSlider.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != Avalonia.Controls.Primitives.RangeBase.ValueProperty || _loadingSize || !HasSizeKey) return;
+            TileScales.Set(SizeKey, SizeSlider.Value);
+            SizeReset.IsEnabled = Math.Abs(Scale - 1.0) > 0.001;
+            FitWidth = 0; Fit();
+        };
+        SizeReset.Click += (_, _) => { TileScales.Reset(SizeKey); LoadSize(); FitWidth = 0; Fit(); };
+        AttachedToVisualTree += (_, _) => LoadSize();
         SearchBox.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape && DataContext is ViewModels.CardBrowser b) { b.Search = ""; e.Handled = true; }
         };
+    }
+
+    private bool _loadingSize;
+
+    private void LoadSize()
+    {
+        _loadingSize = true;
+        SizeBox.IsVisible = HasSizeKey;
+        SizeSlider.Value = Scale;
+        SizeReset.IsEnabled = Math.Abs(Scale - 1.0) > 0.001;
+        _loadingSize = false;
+        FitWidth = 0; Fit();
     }
 
     /// <summary>Menu « Filtrer par » : Régions, Espèces, Périodes, chacun avec ses valeurs en sous-menu, et « Aucun filtre ».</summary>
@@ -99,26 +135,138 @@ public partial class CardGridPanel : UserControl
     private void ClearFilters_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
         (DataContext as ViewModels.CardBrowser)?.ClearFilters();
 
-    /// <summary>Clic gauche sur une vignette : ajout direct (rebond de la vignette), la carte n'est pas gardée comme sélection.</summary>
+    // ----- Clic, défilement et glisser-déposer sur les vignettes (sélecteurs de cartes) -----
+    private enum PressMode { Undecided, Scroll, Drop }
+    private ViewModels.CardItem? _pressedCard;
+    private ListBoxItem? _pressedTile;
+    private Point _pressedAt;
+    private double _pressedOffset;
+    private PressMode _mode;
+
+    /// <summary>Zone où l'on dépose une carte glissée vers la gauche ou la droite (le deck en cours) ; null : le glisser-déposer est désactivé.</summary>
+    public Control? DropTarget { get; set; }
+
+    private const double MoveThreshold = 6;
+
+    private readonly ScrollInertia _inertia = new();   // légère inertie du défilement à la souris
+
+    /// <summary>
+    /// Clic gauche sur une vignette (sélecteurs de cartes, Bibliothèque) : rien ne se passe tout de suite. Au relâchement sans déplacement, la carte est
+    /// ajoutée (Bibliothèque : sa fiche s'ouvre) (rebond de la vignette) ; si la souris glisse d'abord vers le haut ou le bas, la liste défile ; si elle glisse d'abord vers
+    /// la gauche ou la droite, la carte devient un fantôme sous le curseur et s'ajoute en la déposant sur le deck.
+    /// </summary>
     private void OnTilePressed(object? sender, PointerPressedEventArgs e)
     {
-        if (ClickOpensDetail && e.GetCurrentPoint(List).Properties.IsLeftButtonPressed
-            && (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>() is { DataContext: ViewModels.CardItem opened }
-            && TopLevel.GetTopLevel(this)?.DataContext is ViewModels.MainViewModel main)
+        if (DataContext is not ViewModels.CardBrowser) return;
+        var props = e.GetCurrentPoint(List).Properties;
+        // Appui sur le fond (entre les cartes, sous la dernière ligne) : la liste défile quand même en glissant, sans rien choisir.
+        if (_pressedCard is null && props.IsLeftButtonPressed && e.Pointer.Type == PointerType.Mouse && List.Scroll is ScrollViewer bg
+            && e.Source is Visual src && !src.GetSelfAndVisualAncestors().TakeWhile(v => !ReferenceEquals(v, List)).Any(v => v is ListBoxItem or Avalonia.Controls.Primitives.ScrollBar or Avalonia.Controls.Primitives.Thumb or Button))
         {
-            main.OpenCardDetail(opened);
+            _bgPress = true; _bgActive = false;
+            _pressedAt = e.GetPosition(List); _pressedOffset = bg.Offset.Y;
+            _inertia.Stop(); _inertia.Begin(bg);
+            return;
+        }
+        // Clic droit sur une case de carte (même à côté de la carte : symbole de rareté, bord) : la fiche s'ouvre, comme sur la carte elle-même,
+        // et la case n'est jamais « sélectionnée » (son cadre jaune la faisait ressortir de la grille).
+        if (_pressedCard is null && props.IsRightButtonPressed && (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>() is { DataContext: ViewModels.CardItem rc })
+        {
+            if (TopLevel.GetTopLevel(this)?.DataContext is ViewModels.MainViewModel mw) mw.OpenCardDetail(rc);
             e.Handled = true;
             return;
         }
-        if (!ClickToAdd || DataContext is not ViewModels.CardBrowser b || !e.GetCurrentPoint(List).Properties.IsLeftButtonPressed) return;
+        if (!ClickToAdd && !ClickOpensDetail) return;
+        if (_pressedCard is not null && props.IsRightButtonPressed) { EndPress(e); e.Handled = true; return; }   // clic droit en plein déplacement : annulé
+        if (!props.IsLeftButtonPressed) return;
         if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>() is not { DataContext: ViewModels.CardItem card } tile) return;
+        _pressedCard = card; _pressedTile = tile;
+        _pressedAt = e.GetPosition(List);
+        _inertia.Stop();   // poser la souris arrête la liste qui glissait encore
+        if (List.Scroll is ScrollViewer start) _inertia.Begin(start);
+        _pressedOffset = (List.Scroll as ScrollViewer)?.Offset.Y ?? 0;
+        _mode = PressMode.Undecided;
+        e.Pointer.Capture(List);
+        e.Handled = true;   // la liste ne présélectionne pas la carte
+    }
+
+    private bool _bgPress, _bgActive;   // glissement parti du fond de la liste
+
+    private void OnTileMoved(object? sender, PointerEventArgs e)
+    {
+        if (_bgPress && List.Scroll is ScrollViewer bg)
+        {
+            var at0 = e.GetPosition(List);
+            var dy0 = at0.Y - _pressedAt.Y;
+            if (!_bgActive)
+            {
+                if (Math.Abs(dy0) < MoveThreshold || Math.Abs(dy0) <= Math.Abs(at0.X - _pressedAt.X)) return;
+                _bgActive = true;
+                e.Pointer.Capture(List);
+            }
+            bg.Offset = new Vector(bg.Offset.X, Math.Max(0, _pressedOffset - dy0));
+            _inertia.Move();
+            return;
+        }
+        if (_pressedCard is null) return;
+        var at = e.GetPosition(List);
+        var dx = at.X - _pressedAt.X; var dy = at.Y - _pressedAt.Y;
+        if (_mode == PressMode.Undecided)
+        {
+            if (Math.Abs(dx) < MoveThreshold && Math.Abs(dy) < MoveThreshold) return;
+            // Le premier mouvement décide : de côté = glisser-déposer (si une zone de dépôt existe), de haut en bas = défilement.
+            _mode = Math.Abs(dx) > Math.Abs(dy) && DropTarget is not null ? PressMode.Drop : PressMode.Scroll;
+            if (_mode == PressMode.Drop && _pressedTile is not null)
+            {
+                DragGhost.Show(this, _pressedCard, _pressedTile.Bounds.Size, e);
+                _pressedTile.Opacity = 0.35;   // la carte restée à sa place devient fantomatique
+            }
+        }
+        if (_mode == PressMode.Scroll && List.Scroll is ScrollViewer sv)
+        {
+            sv.Offset = new Vector(sv.Offset.X, Math.Max(0, _pressedOffset - dy));   // la liste suit la souris, comme au doigt
+            _inertia.Move();
+        }
+        else if (_mode == PressMode.Drop)
+            DragGhost.Move(e);
+    }
+
+    private void OnTileReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_bgPress)
+        {
+            var was = _bgActive;
+            _bgPress = false; _bgActive = false;
+            if (was) { _inertia.Release(); if (e.Pointer.Captured == List) e.Pointer.Capture(null); }
+            return;
+        }
+        if (_pressedCard is null || e.InitialPressMouseButton != MouseButton.Left) return;
+        var card = _pressedCard; var tile = _pressedTile; var mode = _mode;
+        var opened = ClickOpensDetail && mode == PressMode.Undecided ? card : null;
+        var overTarget = DropTarget is { } zone && new Rect(zone.Bounds.Size).Contains(e.GetPosition(zone));
+        EndPress(e);
+        if (mode == PressMode.Scroll) _inertia.Release();
+        if (opened is not null)   // Bibliothèque : le clic (relâché sans glisser) ouvre la fiche rapide
+        {
+            if (TopLevel.GetTopLevel(this)?.DataContext is ViewModels.MainViewModel main) main.OpenCardDetail(opened);
+            return;
+        }
+        if (!ClickToAdd || DataContext is not ViewModels.CardBrowser b) return;
+        if (mode == PressMode.Scroll || (mode == PressMode.Drop && !overTarget)) return;   // la sélection ne se fait pas si la souris a glissé
         b.Selected = card;
         CardActivated?.Invoke(this, EventArgs.Empty);
         b.Selected = null;
         // Le rebond est sur la carte agrandie au survol (celle que le joueur voit) ; à défaut, sur la vignette.
-        if (tile.FindDescendantOfType<CardFace>() is not { } face || !face.BounceZoom()) Bounce.Run(tile);
+        if (tile is not null && (tile.FindDescendantOfType<CardFace>() is not { } face || !face.BounceZoom())) Bounce.Run(tile);
         ViewModels.Sounds.Play(ViewModels.SoundKind.Pop);
-        e.Handled = true;
+    }
+
+    private void EndPress(PointerEventArgs e)
+    {
+        DragGhost.Hide();
+        _pressedTile?.ClearValue(OpacityProperty);
+        _pressedCard = null; _pressedTile = null; _mode = PressMode.Undecided;
+        if (e.Pointer.Captured == List) e.Pointer.Capture(null);
     }
 
     /// <summary>Ajout d'une carte demandé (clic gauche, ou double-clic ailleurs).</summary>

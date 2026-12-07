@@ -15,16 +15,7 @@ public partial class TesterView : UserControl
             if (DataContext is TesterViewModel { IsCompare: true } && DeckList.SelectedItem is not null)
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => DeckList.SelectedItem = null);
         };
-        // Comme dans le Drafter : un clic sur le deck déjà choisi le désélectionne.
-        DeckList.AddHandler(Avalonia.Input.InputElement.PointerPressedEvent, (_, e) =>
-        {
-            if (!e.GetCurrentPoint(DeckList).Properties.IsLeftButtonPressed || e.ClickCount > 1) return;
-            var source = e.Source as Avalonia.Visual;
-            if (Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Avalonia.Controls.ListBoxItem>(source) is { IsSelected: true })
-            {
-                DeckList.SelectedItem = null;
-                e.Handled = true;
-            }
-        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        // Comme dans le Drafter : un clic sur le deck déjà choisi le désélectionne (au relâchement, voir DragScroll).
+        DragScroll.SetToggleSelection(DeckList, true);
     }
 }

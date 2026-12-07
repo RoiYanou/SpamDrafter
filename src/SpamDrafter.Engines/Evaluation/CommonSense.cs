@@ -9,7 +9,7 @@ namespace SpamDrafter.Engines.Evaluation;
 
 /// <summary>
 /// Phase R1 (D-111) : fautes de bon sens. Contrôles <b>généraux</b>, calculés depuis les règles du simulateur et les données
-/// (aucun cas écrit pour une carte, D-108). Chaque sorte dit si elle est sûre (🔒, suit le code du duel) ou probable (🟡).
+/// (aucun cas écrit pour une carte, D-108). Chaque sorte dit si elle est sûre (🔒, suit les règles du duel) ou probable (🟡).
 /// </summary>
 public enum FaultKind
 {

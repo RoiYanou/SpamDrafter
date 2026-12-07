@@ -111,7 +111,7 @@ public static class ChallengeCatalog
         new("meme-lettre", "Jouer au moins 2 cartes qui commencent par la même lettre", "Au moins 2 des 4 cartes ont un nom qui commence par la même lettre.", ChallengeKind.SharedFirstLetter),
         new("regard-gauche", "Jouer des cartes qui regardent vers la gauche", "Chaque carte regarde vers la gauche (point de vue de l'observateur).", ChallengeKind.FacingLeft),
         new("regard-droite", "Jouer des cartes qui regardent vers la droite", "Chaque carte regarde vers la droite (point de vue de l'observateur).", ChallengeKind.FacingRight),
-        new("quadrupedes", "Jouer des cartes quadripèdes", "Chaque carte représente un animal à quatre pattes.", ChallengeKind.Quadruped),
+        new("quadrupedes", "Jouer des cartes quadrupèdes", "Chaque carte représente un animal à quatre pattes.", ChallengeKind.Quadruped),
         new("deux-meme-element", "Jouer au plus 2 cartes du même élément", "Pas plus de 2 cartes d'un même élément dans le deck.", ChallengeKind.AtMostTwoSameElement),
         new("quatre-meme-element", "Jouer 4 cartes du même élément", "Les 4 cartes ont le même élément.", ChallengeKind.FourSameElement),
         new("avec-vetements", "Jouer des cartes qui ont des vêtements", "Chaque carte représente un personnage vêtu.", ChallengeKind.WearsClothes),

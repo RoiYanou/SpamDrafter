@@ -2,10 +2,22 @@ using System.Runtime.InteropServices;
 
 namespace SpamDrafter.App.ViewModels;
 
-public enum SoundKind { Click, Select, Tab, Success, Error, Pop, Page, Title1, Title2, Title3, Metal1, Metal2, Metal3 }
+/// <summary>Les sons de l'application. Les trois bruits métalliques restent en dernier (tirés au hasard par leur rang).</summary>
+public enum SoundKind
+{
+    Click, Select, Tab, Success, Error, Pop, Page, Title1, Title2, Title3,
+    /// <summary>Ouverture et fermeture de la fiche d'une carte.</summary>
+    Open, Close,
+    /// <summary>Carte retirée d'un deck.</summary>
+    Remove,
+    /// <summary>Jeux : mauvaise réponse, partie gagnée et perdue.</summary>
+    Wrong, Win, Lose,
+    Metal1, Metal2, Metal3,
+}
 
 /// <summary>
-/// Effets sonores doux et ludiques : des fichiers .wav ou .ogg embarqués (dossier Assets/Sounds), lus puis joués ;
+/// Effets sonores doux et instrumentaux (marimba, kalimba, harpe, vibraphone, glockenspiel) : des fichiers .wav ou .ogg embarqués
+/// (dossier Assets/Sounds), lus puis joués ;
 /// un son dont le fichier manque retombe sur un son fabriqué par le programme. Jamais de son tiré du jeu (D-019). Windows seulement pour
 /// l'instant (D-012) ; ailleurs, silence. Un son qui échoue ne gêne jamais l'application.
 /// </summary>
@@ -16,6 +28,12 @@ public static class Sounds
     private static double _volume = 0.5;
 
     public static bool Enabled { get; set; } = true;
+
+    /// <summary>
+    /// Silence au lancement (demande de l'utilisateur) : aucun son tant que le joueur n'a ni cliqué ni appuyé sur une touche.
+    /// Les listes qui se remplissent, les succès chargés ou l'onglet rouvert ne font donc aucun bruit à l'ouverture.
+    /// </summary>
+    public static bool StartupQuiet { get; set; } = true;
 
     /// <summary>Volume de 0 à 1 (les sons déjà fabriqués sont refaits au prochain besoin).</summary>
     public static double Volume
@@ -42,7 +60,7 @@ public static class Sounds
 
     public static void Play(SoundKind kind)
     {
-        if (!Enabled || _volume <= 0 || !OperatingSystem.IsWindows()) return;
+        if (!Enabled || StartupQuiet || _volume <= 0 || !OperatingSystem.IsWindows()) return;
         try
         {
             byte[] wav;
@@ -75,30 +93,34 @@ public static class Sounds
     // ----- Banque de sons embarqués -----
 
     /// <summary>
-    /// Fichier embarqué de chaque son et vitesse de
-    /// lecture (1 = d'origine ; plus bas = plus grave). Choisis pour leur douceur : notes pincées, « bongs » graves, petits clics ronds.
+    /// Fichier embarqué de chaque son, durée maximale (un son plus long est coupé en douceur) et niveau relatif (1 = le plus fort).
+    /// Tous les sons instrumentaux sont dans la même tonalité (do majeur) pour former un ensemble cohérent ; ils sont déjà
+    /// adoucis et coupés dans leur fichier. Les sons fréquents (clic, liste) sont les plus courts et les plus discrets ;
+    /// les jingles (réussite, partie gagnée) durent jusqu'à environ une seconde.
     /// </summary>
-    private static readonly Dictionary<SoundKind, (string File, double Rate)> Bank = new()
+    private static readonly Dictionary<SoundKind, (string File, double MaxSeconds, double Gain)> Bank = new()
     {
-        // Vitesses < 1 : les sons sont ralentis, donc plus graves et plus ronds (retour du joueur : « trop aigus »).
-        [SoundKind.Click] = ("select_007", 0.62),
-        [SoundKind.Select] = ("toggle_004", 0.65),
-        [SoundKind.Tab] = ("toggle_002", 0.68),
-        [SoundKind.Pop] = ("pluck_001", 0.68),
-        [SoundKind.Success] = ("confirmation_001", 0.75),
-        [SoundKind.Error] = ("error_008", 0.8),
-        [SoundKind.Title1] = ("pluck_002", 0.66),
-        [SoundKind.Title2] = ("pluck_002", 0.76),
-        [SoundKind.Title3] = ("pluck_002", 0.88),
-        // Page qui se tourne : .ogg lu avec NVorbis.
-        [SoundKind.Page] = ("book_flip_2", 1.0),
+        [SoundKind.Click] = ("sd_click", 0.2, 0.7),          // marimba feutré
+        [SoundKind.Select] = ("sd_select", 0.25, 0.65),      // kalimba
+        [SoundKind.Tab] = ("sd_tab", 0.4, 0.75),             // harpe, deux notes qui montent
+        [SoundKind.Pop] = ("sd_pop", 0.3, 0.8),              // kalimba (carte ajoutée)
+        [SoundKind.Remove] = ("sd_remove", 0.3, 0.75),       // kalimba plus grave (carte retirée)
+        [SoundKind.Success] = ("sd_success", 0.9, 0.9),      // arpège de vibraphone
+        [SoundKind.Error] = ("sd_error", 0.6, 0.8),          // vibraphone grave qui descend
+        [SoundKind.Title1] = ("sd_title1", 0.5, 0.75),       // glockenspiel adouci
+        [SoundKind.Title2] = ("sd_title2", 0.5, 0.75),
+        [SoundKind.Title3] = ("sd_title3", 0.5, 0.75),
+        [SoundKind.Page] = ("sd_flip", 0.45, 0.75),          // carte qui se retourne : glissando de harpe
+        [SoundKind.Open] = ("sd_open", 1.6, 0.7),            // fiche ouverte : un scintillement de carillons
+        [SoundKind.Close] = ("sd_close", 0.4, 0.7),          // fiche fermée : kalimba qui redescend
+        [SoundKind.Wrong] = ("sd_wrong", 0.35, 0.75),
+        [SoundKind.Win] = ("sd_win", 1.15, 0.95),
+        [SoundKind.Lose] = ("sd_lose", 0.9, 0.8),
         // Trois bruits métalliques (clic sur la carte de la fiche) : fonds de casseroles en cuivre (7 et 8 cm) et de poêle en aluminium (26 cm).
-        [SoundKind.Metal1] = ("metal_cuivre_7cm", 1.0),
-        [SoundKind.Metal2] = ("metal_cuivre_8cm", 1.0),
-        [SoundKind.Metal3] = ("metal_alu_26cm", 1.0),
+        [SoundKind.Metal1] = ("metal_cuivre_7cm", 0.38, 1.0),
+        [SoundKind.Metal2] = ("metal_cuivre_8cm", 0.38, 1.0),
+        [SoundKind.Metal3] = ("metal_alu_26cm", 0.38, 1.0),
     };
-
-    private const double MaxSeconds = 0.38;   // moins de 400 ms (directives §5) : un son plus long est coupé en douceur
 
     /// <summary>Lit un son embarqué (.wav PCM 16 bits ou .ogg) en mono flottant ; null s'il manque ou s'il est illisible.</summary>
     private static (float[] Samples, int Rate)? LoadMono(string file)
@@ -147,30 +169,25 @@ public static class Sounds
         return all.Count == 0 ? null : (all.ToArray(), reader.SampleRate);
     }
 
-    /// <summary>Son de la banque libre : mono, adouci (filtre passe-bas), coupé à 380 ms avec une fin en fondu, au niveau discret, ralenti selon sa vitesse ; null s'il manque.</summary>
+    /// <summary>Son de la banque : mono, coupé à sa durée maximale avec une fin en fondu, à son niveau relatif (discret) ; null s'il manque.</summary>
     private static byte[]? FromBank(SoundKind kind, double volume)
     {
         if (!Bank.TryGetValue(kind, out var entry)) return null;
         try
         {
             if (LoadMono(entry.File) is not var (mono, rate)) return null;
-            // Durée entendue = longueur / (fréquence × vitesse) : on garde de quoi faire au plus 380 ms.
-            var keep = Math.Min(mono.Length, (int)(MaxSeconds * rate * entry.Rate));
+            var keep = Math.Min(mono.Length, (int)(entry.MaxSeconds * rate));
             if (keep <= 0) return null;
-            // Passe-bas très doux : enlève l'éclat des aigus.
-            float y = 0;
-            // (Pas pour les bruits métalliques : leur éclat fait justement leur caractère.)
-            if (kind < SoundKind.Metal1) for (var i = 0; i < keep; i++) { y += 0.32f * (mono[i] - y); mono[i] = y; }
-            var fade = Math.Min(keep / 3, (int)(0.06 * rate * entry.Rate));
+            var fade = Math.Min(keep / 3, (int)(0.05 * rate));
             for (var i = 0; i < fade; i++) mono[keep - 1 - i] *= (float)i / fade;
             var peak = Math.Max(1e-4f, mono.Take(keep).Max(Math.Abs));
             var data = new byte[keep * 2];
             for (var i = 0; i < keep; i++)
             {
-                var v = (short)(Math.Clamp(mono[i] / peak, -1f, 1f) * volume * 0.35 * short.MaxValue);   // niveau discret, même à fond
+                var v = (short)(Math.Clamp(mono[i] / peak, -1f, 1f) * volume * 0.35 * entry.Gain * short.MaxValue);   // niveau discret, même à fond
                 data[i * 2] = (byte)(v & 0xFF); data[i * 2 + 1] = (byte)((v >> 8) & 0xFF);
             }
-            return Wav(data, (int)(rate * entry.Rate));
+            return Wav(data, rate);
         }
         catch (Exception e) when (e is InvalidDataException or IOException or ArgumentException or IndexOutOfRangeException) { return null; }
     }
@@ -192,10 +209,10 @@ public static class Sounds
     /// </summary>
     private static (double Hz, int Start, int Length, double Glide, double Gain)[] Notes(SoundKind kind) => kind switch
     {
-        SoundKind.Click => new[] { (587.0, 0, 100, 0.06, 1.0) },
-        SoundKind.Select => new[] { (784.0, 0, 80, 0.04, 0.8) },
+        SoundKind.Click or SoundKind.Close => new[] { (587.0, 0, 100, 0.06, 1.0) },
+        SoundKind.Select or SoundKind.Remove => new[] { (784.0, 0, 80, 0.04, 0.8) },
         SoundKind.Tab => new[] { (523.0, 0, 100, 0.03, 0.9), (659.0, 70, 130, 0.03, 0.9) },
-        SoundKind.Success => new[] { (523.0, 0, 160, 0.0, 0.9), (659.0, 90, 160, 0.0, 0.9), (784.0, 180, 200, 0.0, 0.9) },
+        SoundKind.Success or SoundKind.Win or SoundKind.Open => new[] { (523.0, 0, 160, 0.0, 0.9), (659.0, 90, 160, 0.0, 0.9), (784.0, 180, 200, 0.0, 0.9) },
         SoundKind.Pop => new[] { (880.0, 0, 120, 0.12, 1.0) },
         SoundKind.Title1 => new[] { (660.0, 0, 120, 0.08, 1.0), (990.0, 80, 170, 0.03, 0.9) },
         SoundKind.Title2 => new[] { (588.0, 0, 120, 0.08, 1.0), (880.0, 80, 170, 0.03, 0.9) },

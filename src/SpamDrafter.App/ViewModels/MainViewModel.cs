@@ -15,8 +15,9 @@ public sealed class MainViewModel : ViewModelBase
         Settings = AppSettings.Load(SettingsPath);
         SpamDrafter.App.Views.PanelLayout.Settings = Settings;
         SpamDrafter.App.Views.PanelLayout.Save = () => Settings.TrySave(SettingsPath);
+        SpamDrafter.App.Views.TileScales.Settings = Settings;   // taille des cartes réglée au curseur, par endroit
+        SpamDrafter.App.Views.TileScales.Save = () => Settings.TrySave(SettingsPath);
         Settings.OwnedOnly = true;   // phase 15 : on démarre TOUJOURS en mode « possédés » (le choix n'est pas retenu)
-        if (!Settings.UiScale130Applied) { Settings.UiScale = 1.3; Settings.UiScale130Applied = true; Settings.TrySave(SettingsPath); }   // 130 % par défaut
         Sounds.Enabled = Settings.SoundsEnabled; Sounds.Volume = Settings.SoundVolume;
         SpamDrafter.App.Views.Motion.Reduce = Settings.ReduceAnimations;
         SpamDrafter.App.Views.CardFrameStyle.Set(Settings.CardFrame);
@@ -66,7 +67,9 @@ public sealed class MainViewModel : ViewModelBase
             foreach (var (name, b) in _browsers) { b.ApplyFilters(Settings.Browsers.GetValueOrDefault(name)); b.Collection = Collection; }
             Library = new LibraryViewModel(_browsers["library"], kb, decks, items) { Collection = Collection };
             var talentsTab = new TalentsViewModel(kb, items) { Collection = Collection };
-            LibraryTabs = new LibraryTabsViewModel(Library, talentsTab, new ToxViewModel(kb, items), new ArtistsViewModel(kb, items));
+            DeckDecor.Settings = Settings;   // couleurs et emojis des decks, lus par l'onglet « Decks » dès sa construction
+            DecksTab = new DecksTabViewModel(decks, kb, items, Settings, () => Settings.TrySave(SettingsPath), NoteOf);
+            LibraryTabs = new LibraryTabsViewModel(Library, talentsTab, new ToxViewModel(kb, items), new ArtistsViewModel(kb, items), DecksTab);
             LibraryTabs.SelectRandomRows();
             foreach (var item in items) item.PreloadThumbnail();   // miniatures décodées en arrière-plan dès le démarrage
             QuickDetail = new LibraryViewModel(new CardBrowser(items, kb), kb, decks, items) { Collection = Collection };
@@ -96,17 +99,41 @@ public sealed class MainViewModel : ViewModelBase
             WhatsNew.ShowImpactedRequested += () => { DeckBuilder.ImpactedOnly = true; SelectedTab = 1; };
             decks.Changed += (_, _) => { if (WhatsNew.IsVisible) WhatsNew.Refresh(); };
             Drafter.OpenRequested += deck => { DeckBuilder.RequestOpen(deck); SelectedTab = 1; };
+            DecksTab.OpenRequested += deck => { DeckBuilder.RequestOpen(deck); SelectedTab = 1; };
+            DecksTab.RateRequested += deck => { if (Tester is not null && Tester.Select(deck)) SelectedTab = 5; };
             QuickDetail.OpenDeckRequested += deck => { QuickDetail.CloseOverlayCommand.Execute(null); DeckBuilder.RequestOpen(deck); SelectedTab = 1; };
             Library.OpenDeckRequested += deck => { DeckBuilder.RequestOpen(deck); SelectedTab = 1; };
             try
             {
                 // Le simulateur lit la même base ; s'il échoue, seul l'onglet Génération est indisponible.
                 var sim = SpamDrafter.Simulator.Data.SimKnowledge.Load(dir);
+                // Éléments d'un deck (onglet « Decks ») : ceux dont le niveau sert à une carte (un « élément aléatoire » les compte tous)
+                // ET que le deck produit vraiment ; jamais l'élément du cadre.
+                if (DecksTab is { } decksTab)
+                {
+                    var allElements = kb.Elements.Where(e => e.Id != "divine").Select(e => e.Id).ToList();   // l'éther n'est pas listé
+                    decksTab.ElementsOf = deck =>
+                    {
+                        var sheets = deck.Slots.Select(sl => SpamDrafter.Engines.Profiles.CardSheet.Of(sim, sl.CardId, sl.TalentId)).ToList();
+                        var wanted = sheets.SelectMany(sh => sh.LevelsUsed.Concat(sh.LevelWeight.Keys)).ToHashSet();
+                        if (wanted.Contains("*")) wanted.UnionWith(allElements);
+                        return allElements.Where(el => wanted.Contains(el) && sheets.Any(sh => sh.ProducedLevels(el) > 0 || sh.Generates.GetValueOrDefault("*") > 0 || sh.GenerationGrowth.GetValueOrDefault("*") > 0 || sh.ExtraLevelsAll > 0 || sh.OwnTox.Keys.Any(t => t.StartsWith("Metamorph", StringComparison.Ordinal)))).ToHashSet();
+                    };
+                    decksTab.TraitsOf = deck =>
+                    {
+                        var sheets = deck.Slots.Select(sl => SpamDrafter.Engines.Profiles.CardSheet.Of(sim, sl.CardId, sl.TalentId)).ToList();
+                        // Précision : une carte rate des coups ET une carte (ou plus) retire des ratés. Critiques : une carte profite des critiques
+                        // (dégâts critiques > 2 ou effet en cas de critique) ET une carte apporte de la chance de critique.
+                        return new DeckTraits(sheets.Any(s => s.MissChance > 0) && sheets.Any(s => s.GivesAccuracy > 0),
+                            sheets.Any(s => s.CritRatio > 2 || s.EffectOnCrit) && sheets.Any(s => s.GivesCrit > 0));
+                    };
+                }
                 // Méta synthétique et pré-calcul livrés avec les données (phase 9, lot D, D-054).
                 var coordinator = new SpamDrafter.Engines.Coordinator(sim, SpamDrafter.Engines.SyntheticData.Load(dir, sim));
                 // Mémoire et historique des générations : à côté des réglages, valables pour ce contexte (version, méta, poids, moteurs).
                 var history = new SpamDrafter.Engines.History.GenerationHistory(
                     Path.Combine(Path.GetDirectoryName(SettingsPath)!, "history.json"), coordinator.CacheContext);
+                _noteHistory = history;   // l'onglet « Decks » de la Bibliothèque y lit les notes déjà mesurées
                 Generator = new GeneratorViewModel(_browsers["generator"], items, kb, coordinator, decks, history: history) { Collection = Collection };
                 Generator.RestoreExcluded(Settings.CookExcluded);   // ingrédients écartés gardés entre les sessions (06/12/2026)
                 Generator.ExcludedChanged += ids => { Settings.CookExcluded = ids.ToList(); Settings.TrySave(SettingsPath); };
@@ -328,6 +355,20 @@ public sealed class MainViewModel : ViewModelBase
     public LibraryViewModel? Library { get; }
     /// <summary>La Bibliothèque en sous-onglets : Cartes, Talents, Tox, Artistes.</summary>
     public LibraryTabsViewModel? LibraryTabs { get; }
+    public DecksTabViewModel? DecksTab { get; }
+
+    private SpamDrafter.Engines.History.GenerationHistory? _noteHistory;
+
+    /// <summary>Note sur 100 déjà mesurée d'un deck (mémoire des tests), sinon null : l'onglet « Decks » ne lance aucun calcul.</summary>
+    private NoteInfo? NoteOf(Deck d)
+    {
+        if (_noteHistory is null || d.Slots.Count == 0) return null;
+        var slots = d.Slots.Select(s => new SpamDrafter.Simulator.Engine.DuelSlot(s.CardId, s.TalentId)).ToList();
+        var e = _noteHistory.FindReport(slots, true, SpamDrafter.Engines.Effort.Normal) ?? _noteHistory.FindReport(slots, false, SpamDrafter.Engines.Effort.Normal);
+        if (e?.NoteScore is not { } v) return null;
+        var n = SpamDrafter.Engines.Analysis.DeckNote.From(v, e.NoteMargin95);
+        return new NoteInfo(n.Points, n.Label);
+    }
     /// <summary>Fiche détaillée ouverte par un clic droit sur une carte (indépendante de la Bibliothèque).</summary>
     public LibraryViewModel? QuickDetail { get; }
     public DeckBuilderViewModel? DeckBuilder { get; }

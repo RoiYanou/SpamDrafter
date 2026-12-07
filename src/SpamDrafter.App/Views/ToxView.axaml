@@ -10,7 +10,7 @@
   <Grid ColumnDefinitions="360,*" Margin="12" ColumnSpacing="16" MaxWidth="1000" HorizontalAlignment="Stretch">
     <DockPanel>
       <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
-        <TextBox Text="{Binding Search}" PlaceholderText="Rechercher un Tox…" />
+        <TextBox v:SearchHelp.Kind="plain" Text="{Binding Search}" PlaceholderText="Rechercher un Tox…" />
         <ComboBox ItemsSource="{Binding RarityOptions}" SelectedIndex="{Binding RarityIndex}" HorizontalAlignment="Stretch" />
         <TextBlock Text="{Binding CountText}" Opacity="0.7" FontSize="12" />
       </StackPanel>
@@ -21,7 +21,7 @@
               <Border Width="34" Height="34" CornerRadius="6" Background="#22000000" ClipToBounds="True" BorderBrush="{Binding Frame}" BorderThickness="2">
                 <Image Source="{Binding Image}" Stretch="Uniform" Margin="2" />
               </Border>
-              <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <v:MarqueeText Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" />
               <TextBlock Grid.Column="2" Text="{Binding Variants, StringFormat='{}{0} variante(s)'}" Opacity="0.6" FontSize="12" VerticalAlignment="Center" />
             </Grid>
           </DataTemplate>

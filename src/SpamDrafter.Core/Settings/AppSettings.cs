@@ -9,6 +9,18 @@ public sealed class DeckStyle
     public string? Emoji { get; set; }
 }
 
+/// <summary>Réglages retenus de l'onglet « Decks » de la Bibliothèque.</summary>
+public sealed class DecksTabSettings
+{
+    /// <summary>« list », « large », « compact » ou « table ».</summary>
+    public string ViewMode { get; set; } = "list";
+    public string Sort { get; set; } = "name";
+    /// <summary>Clé de la collection ouverte (« all », « fav », « col:… »…).</summary>
+    public string Entry { get; set; } = "all";
+    /// <summary>Filtre par tags : tous les tags cochés (vrai) ou au moins un (faux).</summary>
+    public bool TagModeAll { get; set; } = true;
+}
+
 /// <summary>Filtres retenus d'une liste de cartes (élément et rareté ; la recherche en texte n'est pas retenue).</summary>
 public sealed class BrowserSettings
 {
@@ -51,7 +63,7 @@ public sealed class AppSettings
     public double StarSize { get; set; } = 1;
     public string StarColor { get; set; } = "auto";   // « auto » : couleurs propres au thème
     /// <summary>Accessibilité : taille de l'interface (1, 1,15 ou 1,3) et contraste élevé.</summary>
-    public double UiScale { get; set; } = 1.3;
+    public double UiScale { get; set; } = 1.0;
     /// <summary>Vrai une fois la taille d'interface passée à 130 % par défaut (réglage ajouté en phase 13, ajusté sur demande) : on ne le refait pas.</summary>
     public bool UiScale130Applied { get; set; }
     public bool HighContrast { get; set; }
@@ -65,6 +77,12 @@ public sealed class AppSettings
     public int? WindowX { get; set; }
     public int? WindowY { get; set; }
     public bool Maximized { get; set; }
+    /// <summary>Onglet « Decks » de la Bibliothèque : mode d'affichage, tri, collection ouverte, mode des tags.</summary>
+    public DecksTabSettings DecksTab { get; set; } = new();
+    /// <summary>
+    /// Taille des cartes réglée au curseur, par endroit (« library », « builder », « drafter », « generator », « decks.list »…). Absent = taille d'origine (1).
+    /// </summary>
+    public Dictionary<string, double> TileScales { get; set; } = new();
     public string DeckSort { get; set; } = "name";
     public string DeckOrigin { get; set; } = "all";
     public bool FavoritesOnly { get; set; }

@@ -6,117 +6,13 @@ using SpamDrafter.Simulator.Engine;
 
 namespace SpamDrafter.Engines.Cooking;
 
-/// <summary>Un deck construit autour d'une idée : le porteur, le deck, son score en course, sa note de cohérence.</summary>
-public sealed record IdeaDeck(string CarrierId, IReadOnlyList<DuelSlot> Deck, double Score, int Games, double Coherence);
-
-/// <summary>Résultat : le meilleur deck de chaque idée, du plus fort au moins fort ; candidats essayés, duels joués.</summary>
-public sealed record IdeaCookResult(IReadOnlyList<IdeaDeck> Best, int Candidates, int Duels, TimeSpan Elapsed);
-
-/// <summary>Réglages (de l'outil, pas du jeu).</summary>
-public sealed record IdeaCookSettings
-{
-    /// <summary>Joueur de la course (achat des Tox clés + intuition : rapide et plus fort que l'intuition seule, étape 3).</summary>
-    public required string Player { get; init; }
-    /// <summary>Idées essayées (porteurs).</summary>
-    public int Ideas { get; init; } = 3;
-    /// <summary>Decks construits par idée (meilleures complétions selon « sert l'idée »).</summary>
-    public int PerIdea { get; init; } = 6;
-    /// <summary>Paires de duels par adversaire au premier tour de la course (doublées à chaque tour).</summary>
-    public int FirstPairs { get; init; } = 1;
-    public int Rounds { get; init; } = 3;
-    public ulong Seed { get; init; } = 1;
-    /// <summary>Collection du joueur (carte → niveau de talent), comme le Cuisinier actuel ; null = tout le jeu.</summary>
-    public IReadOnlyDictionary<string, int>? Owned { get; init; }
-}
-
 /// <summary>
-/// Étape 4 (plan P-034) : le Cuisinier <b>construit autour d'une idée de victoire</b> au lieu de muter des decks au hasard.
-/// <list type="number">
-/// <item><b>Idées</b> : le porteur est une carte imposée qui frappe, ou une carte que les cartes imposées servent le mieux.</item>
-/// <item><b>Complétion</b> : chaque place libre reçoit une carte qui sert le porteur (niveaux qu'il utilise, dégâts de base et
-/// critique selon ses coups par tour, Immunité s'il grandit par ses PV max, accélération de ses longues recharges, protection,
-/// soins), puis l'équipe ; recherche en faisceau, plusieurs complétions par idée. Talent : celui qui renforce le plus le rôle.</item>
-/// <item><b>Choix</b> : course éliminatoire (étape 1d) contre les decks de référence ; on garde le meilleur deck de chaque idée.</item>
-/// </list>
-/// Rien n'est écrit pour une carte (D-108) : seulement les fiches R2 et les notions de l'étape 2.
+/// Notions de « service » entre cartes : ce qu'une carte apporte à un porteur, et les notes de cohérence d'un deck
+/// (liens entre cartes, plan, note réglée sur les decks jugés). (L'ancien essai « Cuisinier par idée » a été retiré : voir
+/// <c>docs/rapports/ETAPE4_CUISINIER.md</c>.)
 /// </summary>
 public static class IdeaCook
 {
-    public static IdeaCookResult Cook(SimKnowledge kb, IReadOnlyList<FixedCard> selection, IReadOnlyList<IReadOnlyList<DuelSlot>> field,
-        IdeaCookSettings s, CancellationToken cancel = default, IProgress<(string Stage, double Fraction)>? progress = null)
-    {
-        var size = kb.Settings.CardsPerDeck;
-        GrandCuisinier.Validate(kb, selection, size);
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        var pool = kb.Cards.Select(c => c.Id).Where(id => s.Owned is null || s.Owned.ContainsKey(id)).Order(StringComparer.Ordinal).ToList();
-        string? TalentFor(string id, bool carrier, FixedCard? f) =>
-            f?.TalentId ?? GrandCuisinier.TalentOptions(kb, id, s.Owned).OrderByDescending(t => RoleValue(kb, id, t, carrier)).First();
-        progress?.Report(("Recherche des idées de victoire…", 0));
-
-        // 1. Idées : porteurs possibles.
-        var fixedIds = selection.Select(f => f.CardId).ToList();
-        var carriers = new List<string>();
-        foreach (var id in fixedIds.OrderByDescending(id => Power(CardSheet.Of(kb, id, null))))
-            if (CardSheet.Of(kb, id, null).Kills) carriers.Add(id);
-        var served = pool.Where(id => !fixedIds.Contains(id) && CardSheet.Of(kb, id, null).Kills)
-            .OrderByDescending(id => fixedIds.Sum(f => Serve(kb, CardSheet.Of(kb, f, null), CardSheet.Of(kb, id, null))) * Math.Sqrt(Power(CardSheet.Of(kb, id, null))))
-            .Take(s.Ideas);
-        carriers = carriers.Take(Math.Max(1, s.Ideas - 1)).Concat(served).Distinct().Take(s.Ideas).ToList();
-
-        // 2. Complétion en faisceau pour chaque idée.
-        var candidates = new List<(string Carrier, IReadOnlyList<DuelSlot> Deck)>();
-        foreach (var carrier in carriers)
-        {
-            var start = fixedIds.Contains(carrier) ? fixedIds : fixedIds.Append(carrier).ToList();
-            if (start.Count > size) continue;
-            var beam = new List<List<string>> { start.ToList() };
-            while (beam[0].Count < size)
-            {
-                var next = new List<(List<string> Deck, double Value)>();
-                foreach (var d in beam)
-                    foreach (var id in pool.Where(x => !d.Contains(x)))
-                    {
-                        var nd = d.Append(id).ToList();
-                        next.Add((nd, DeckValue(kb, carrier, nd)));
-                    }
-                beam = next.OrderByDescending(x => x.Value).Select(x => x.Deck)
-                    .DistinctBy(x => string.Join("|", x.Order(StringComparer.Ordinal))).Take(s.PerIdea).ToList();
-            }
-            foreach (var d in beam)
-                candidates.Add((carrier, d.Select(id => new DuelSlot(id, TalentFor(id, id == carrier, selection.FirstOrDefault(f => f.CardId == id)))).ToList()));
-        }
-
-        // 3. Course éliminatoire contre les decks de référence.
-        progress?.Report(("Course entre les decks construits…", 0.1));
-        var refField = ReferenceField.Of(field);
-        var alive = Enumerable.Range(0, candidates.Count).ToList();
-        var sum = new double[candidates.Count];
-        var games = new int[candidates.Count];
-        var duels = 0;
-        var pairs = s.FirstPairs;
-        for (var round = 0; round < s.Rounds && alive.Count > 0; round++)
-        {
-            var settings = new EvaluationSettings { Player = s.Player, PairsPerOpponent = pairs, Seed = s.Seed * 977 + (ulong)round, CollectStats = false };
-            var ev = DeckEvaluator.EvaluateMany(kb, alive.Select(k => candidates[k].Deck).ToList(), refField, settings, cancel);
-            for (var i = 0; i < alive.Count; i++) { sum[alive[i]] += ev[i].Score * ev[i].Counted; games[alive[i]] += ev[i].Counted; duels += ev[i].Counted; }
-            progress?.Report(("Course entre les decks construits…", 0.1 + 0.9 * (round + 1) / s.Rounds));
-            if (round == s.Rounds - 1) break;
-            // On garde la moitié, mais toujours le meilleur de chaque idée (variété).
-            var ordered = alive.OrderByDescending(k => sum[k] / Math.Max(1, games[k])).ToList();
-            var keep = ordered.Take((ordered.Count + 1) / 2).ToHashSet();
-            foreach (var g in ordered.GroupBy(k => candidates[k].Carrier)) keep.Add(g.First());
-            alive = ordered.Where(keep.Contains).ToList();
-            pairs *= 2;
-        }
-        var best = alive.GroupBy(k => candidates[k].Carrier)
-            .Select(g => g.OrderByDescending(k => sum[k] / Math.Max(1, games[k])).First())
-            .Select(k => new IdeaDeck(candidates[k].Carrier, candidates[k].Deck, sum[k] / Math.Max(1, games[k]), games[k], Coherence(kb, candidates[k].Deck)))
-            .OrderByDescending(x => x.Score).ToList();
-        return new IdeaCookResult(best, candidates.Count, duels, watch.Elapsed);
-    }
-
-    private static double Power(CardSheet s) => s.DamagePerTurn + CardSheet.TypicalHp * (s.DestroysPerTurn + s.HpCutPerTurn);
-
     private static double Sat(double x, double half) => x <= 0 ? 0 : x / (x + half);
 
     /// <summary>
@@ -141,34 +37,6 @@ public static class IdeaCook
         v += Sat(h.GivesTempo + (h.Innate.Contains("Temporality") && h.HealPerTurn > 0 ? 0.25 : 0), 0.3) * (0.3 + longCd);
         if (care) v += 0.4 * ((h.Taunts ? 1 : 0) + (h.Shields ? 0.5 : 0) + Sat(h.HealPerTurn, 25) + Sat(h.GivesResistance, 15));
         return v;
-    }
-
-    /// <summary>
-    /// Valeur d'un deck pour une idée : les dégâts projetés sur 10 tours de l'idée de victoire (étape 2 : niveaux produits par
-    /// l'équipe, bonus qui grandissent, accélération, critique donné), en milliers, + la survie (protection, soins, Immunité d'un
-    /// porteur qui grandit par ses PV max). Le porteur compte double : l'idée tourne autour de lui.
-    /// </summary>
-    private static double DeckValue(SimKnowledge kb, string carrier, IReadOnlyList<string> deck)
-    {
-        var idea = VictoryIdea.Of(kb, deck.Select(id => new DuelSlot(id, null)).ToList());
-        var v = idea.Cards.Sum(c => c.Total * (c.Sheet.CardId == carrier ? 2 : 1)) / 1000.0;
-        var c0 = idea.Cards.First(c => c.Sheet.CardId == carrier).Sheet;
-        foreach (var h in idea.Cards.Where(c => c.Sheet.CardId != carrier).Select(c => c.Sheet))
-        {
-            v += 0.4 * ((h.Taunts ? 1 : 0) + (h.Shields ? 0.5 : 0) + Sat(h.HealPerTurn, 25) + Sat(h.GivesResistance, 15));
-            if ((c0.SelfHpGain || c0.SelfHpGrowth >= 15) && h.GivesImmunity) v += 1;
-        }
-        return v;
-    }
-
-    /// <summary>🟡 Talent : celui qui renforce le plus son rôle (frapper pour le porteur, servir pour les autres).</summary>
-    private static double RoleValue(SimKnowledge kb, string id, string? talent, bool carrier)
-    {
-        var s = CardSheet.Of(kb, id, talent);
-        // Un talent qui change la carte en une autre (Métamorphe) casse l'idée : jamais choisi.
-        if (s.GivesTox.Any(t => t.StartsWith("Metamorph", StringComparison.Ordinal))) return double.MinValue;
-        return carrier ? s.RoleRaw[CardRole.Finisher] + 50 * (s.SelfHpGrowth > 0 ? 1 : 0)
-            : s.RoleRaw[CardRole.Engine] + s.RoleRaw[CardRole.Support] + s.RoleRaw[CardRole.Protector] + 0.002 * s.RoleRaw[CardRole.Finisher];
     }
 
     /// <summary>

@@ -10,13 +10,12 @@ public sealed record Riddle(string CardName, string Text);
 public sealed record RiddleHint(string Label, string Value);
 
 /// <summary>
-/// « Énigme du jour » : une phrase énigmatique, une seule carte à retrouver en <see cref="MaxAttempts"/> essais.
+/// « Énigme du jour » : une phrase énigmatique, une seule carte à retrouver.
 /// Chaque mauvaise réponse dévoile un indice. La carte du jour est la même pour tous (tirage à partir de la date, D-095).
 /// </summary>
 public sealed class RiddleGame
 {
     public const string GameId = "riddle";
-    public const int MaxAttempts = 6;
 
     private readonly KnowledgeBase _kb;
 

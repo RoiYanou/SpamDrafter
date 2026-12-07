@@ -149,6 +149,7 @@ public abstract class CardGuessViewModel : ViewModelBase
         _record.Guesses.Add(item.Card.Id);
         Guesses.Add(new RiddleGuess(item, correct));
         if (correct || Guesses.Count >= _maxAttempts) { _record.Finished = true; _record.Won = correct; RecordHistory(); }
+        Sounds.Play(correct ? SoundKind.Win : _record.Finished ? SoundKind.Lose : SoundKind.Wrong);
         _book.TrySave(_bookPath);
         GuessesChanged();
         _search = ""; UpdateSuggestions();

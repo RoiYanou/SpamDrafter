@@ -175,7 +175,7 @@ public static partial class ReportWriter
         sb.AppendLine($"- {r.Duels} duels simulés (SPAM {kb.GameVersion}), {r.Errors} erreur(s), {r.Elapsed.TotalSeconds.ToString("0", Fr)} s.");
         sb.AppendLine($"- Graines : adversaires {s.FieldSeed}, duels {s.Seed}. Mêmes graines et même deck = même rapport.");
         sb.AppendLine("- « pts » = points de pourcentage de score ; « ± » = marge d'erreur à 95 %.");
-        sb.AppendLine(r.UsesMeta && s.MetaIsSynthetic ? "- Les adversaires sont les decks de la méta synthétique : calculés par le Grand Cuisinier pour cette version de SPAM (pas des decks réellement joués), joués par l'IA du simulateur."
+        sb.AppendLine(r.UsesMeta && s.MetaIsSynthetic ? "- Les adversaires sont les decks de la méta synthétique : calculés par le Cuisinier pour cette version de SPAM (pas des decks réellement joués), joués par l'IA du simulateur."
                      : r.UsesMeta ? "- Les adversaires sont les decks de référence (decks réellement joués), joués par l'IA du simulateur."
                                  : "- Les adversaires sont des decks tirés au hasard, pas les decks réellement joués (KI-040).");
         return sb.ToString();

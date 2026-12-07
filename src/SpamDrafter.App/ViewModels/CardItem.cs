@@ -146,9 +146,6 @@ public sealed class CardItem : ViewModelBase
         catch (Exception) { return null; }
     }
 
-    /// <summary>Raretés légendaire et divine (épaisseur du cadre maximale).</summary>
-    public bool IsTopRarity => RarityOrder >= 4;
-
     /// <summary>« 500 PV » : la fin de la ligne de résumé, à côté des icônes.</summary>
     public string HpText => $"{Card.Hp} PV";
     /// <summary>Espèce, région, chronologie et récit de la carte (null sans lore).</summary>
@@ -245,7 +242,30 @@ public sealed class CardItem : ViewModelBase
         (species is null || Lore?.Species == species) &&
         (region is null || Lore?.Region == region) &&
         (chronology is null || Lore?.Chronology == chronology) &&
-        TextSearch.ContainsAllWords(SearchText, text);
+        TextSearch.Query(text).Matches(SearchText, FieldTest);
+
+    /// <summary>Champs de la recherche avancée : element:, rarete:, espece:, region:, pv>, talent:, capacite:.</summary>
+    private bool? FieldTest(string field, string op, string value)
+    {
+        var v = TextSearch.Normalize(value);
+        bool Has(string? s) => s is not null && TextSearch.Normalize(s).Contains(v, StringComparison.Ordinal);
+        return field switch
+        {
+            "element" => Has(ElementName),
+            "rarete" => Has(RarityName),
+            "espece" => Has(Lore?.Species),
+            "region" => Has(Lore?.Region),
+            "periode" or "chronologie" => Has(Lore?.Chronology),
+            "talent" => Card.Talents.Any(t => Has(_kb.TalentName(t))),
+            "capacite" => Card.Abilities.Any(a => Has(_kb.AbilityName(a))),
+            "nom" => Has(Name),
+            "pv" => SearchQuery.Compare(Card.Hp, op, value),
+            _ => null,
+        };
+    }
+
+    /// <summary>Aide de la recherche avancée pour les cartes.</summary>
+    public static string SearchHelp => SearchQuery.Help("Champs : element, rarete, espece, region, periode, talent, capacite, nom, pv.\nExemples : element:feu pv>=600 · talent:\"gel\" -rarete:commun");
 }
 
 /// <summary>Une capacité sur la carte : son nom et sa recharge (vide si elle n'en a pas).</summary>

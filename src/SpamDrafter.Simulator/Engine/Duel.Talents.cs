@@ -9,7 +9,7 @@ public sealed partial class Duel
     private readonly Dictionary<CardState, AbilityDef> _chosenTalents = new();
 
     /// <summary>
-    /// 🔒 GameLogic.TriggerStartGameTalent : chaque carte reçoit le talent de son deck, puis ses capacités
+    /// 🔒 Début de partie : chaque carte reçoit le talent de son deck, puis ses capacités
     /// « Début de partie » sont mises en file (elles se résolvent au premier tour, avec la file).
     /// </summary>
     private void AttachTalents()
@@ -33,7 +33,7 @@ public sealed partial class Duel
     }
 
     /// <summary>
-    /// 🔒 GameLogic.TriggerCardAbilityType : met en file les capacités et talents de la carte qui ont ce déclencheur.
+    /// 🔒 Déclencheur : met en file les capacités et talents de la carte qui ont ce déclencheur.
     /// Une capacité ordinaire ne se déclenche pas si la carte est gelée ou réduite au silence ; un talent, si.
     /// </summary>
     private void Trigger(string trigger, CardState card, CardState? triggerer = null, bool inverse = false)
@@ -42,7 +42,7 @@ public sealed partial class Duel
         foreach (var ab in card.Abilities.Where(a => a.Def.Trigger == trigger).ToList())
             if (!card.IsSilencedOrFrozen && TriggerConditionsMet(card, ab.Def, null, triggerer))
                 Enqueue(new Ctx(ab.Def, card, null, true));
-        // 🔒 Talent : chance (Game.CanCastTalent, conditions sur la carte elle-même), puis conditions
+        // 🔒 Talent : chance (conditions sur la carte elle-même), puis conditions
         // revérifiées sur la carte qui déclenche (TriggerCardAbilityCardTrigger).
         foreach (var t in card.Talents.Where(t => t.Def.Trigger == trigger).ToList())
             if (CanCastTalent(card, t) && TriggerConditionsMet(card, t.Def, t, triggerer))
@@ -50,7 +50,7 @@ public sealed partial class Duel
     }
 
     /// <summary>
-    /// 🔒 Game.CanCastTalent : activations restantes, conditions de déclenchement, puis chance
+    /// 🔒 Talent lançable : activations restantes, conditions de déclenchement, puis chance
     /// (100 − % de raté du talent), lissée comme l'Écho si le talent le demande.
     /// </summary>
     private bool CanCastTalent(CardState card, TalentState t)
@@ -73,7 +73,7 @@ public sealed partial class Duel
 
     // ================================================================ paliers de PV
 
-    /// <summary>🔒 Card.HpPalierOf : 4 = PV pleins, 3 = plus de 75 %, 2 = plus de 50 %, 1 = plus de 25 %, 0 sinon.</summary>
+    /// <summary>🔒 Palier de PV : 4 = PV pleins, 3 = plus de 75 %, 2 = plus de 50 %, 1 = plus de 25 %, 0 sinon.</summary>
     public static int HpPalierOf(int hp, int hpMax)
     {
         if (hpMax <= 0) return 0;
@@ -81,7 +81,7 @@ public sealed partial class Duel
         return pct >= 100f ? 4 : pct > 75f ? 3 : pct > 50f ? 2 : pct > 25f ? 1 : 0;
     }
 
-    /// <summary>🔒 GameLogic.ManageHpPalierProc : déclenche « changement de palier » quand le palier change.</summary>
+    /// <summary>🔒 Déclenche « changement de palier » quand le palier change.</summary>
     private void CheckHpPalier(CardState card)
     {
         var old = card.HpPalier >= 0 ? card.HpPalier : 4;
@@ -94,7 +94,7 @@ public sealed partial class Duel
     // ================================================================ Spamtons
 
     /// <summary>
-    /// 🔒 Player.AddSpamton : jamais négatif ; déclenche « Spamtons modifiés » sur les cartes du joueur,
+    /// 🔒 Spamtons : jamais négatif ; déclenche « Spamtons modifiés » sur les cartes du joueur,
     /// sauf si c'est un talent de ce type qui les donne (pas de boucle).
     /// </summary>
     private void AddSpamtons(PlayerState p, int value, AbilityDef? source)
@@ -107,7 +107,7 @@ public sealed partial class Duel
     // ================================================================ Revanche
 
     /// <summary>
-    /// 🔒 Card.Revanche : la carte applique immédiatement toutes ses capacités (de la dernière à la première)
+    /// 🔒 Revanche : la carte applique immédiatement toutes ses capacités (de la dernière à la première)
     /// sur <paramref name="target"/>, sans recharge ni coût. Une capacité à choix prend une option au hasard.
     /// </summary>
     private int _revancheDepth;
@@ -180,7 +180,7 @@ public sealed partial class Duel
     // ================================================================ gain de capacité
 
     /// <summary>
-    /// 🔒 EffectReplaceLastAbility.GainAbility : la carte gagne la capacité ; si ses 3 emplacements sont pris,
+    /// 🔒 Capacité gagnée : la carte gagne la capacité ; si ses 3 emplacements sont pris,
     /// elle perd d'abord un Tox (lot C), sinon sa dernière capacité.
     /// </summary>
     private void GainAbility(CardState card, AbilityDef def, bool makeAvailable = false)

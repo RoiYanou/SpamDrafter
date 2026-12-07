@@ -49,9 +49,9 @@ public partial class MainWindow : Window
                 await WaitImagesAsync();
                 if (tab == 0 && vm.LibraryTabs is { } tabs)
                 {
-                    // Sous-onglets Talents, Tox, Artistes : construits à leur première sélection, donc on les parcourt une fois.
+                    // Sous-onglets Decks, Talents, Tox, Artistes : construits à leur première sélection, donc on les parcourt une fois.
                     var original = tabs.SelectedTab;
-                    for (var i = 1; i <= 3 && vm.SelectedTab != 0; i++)
+                    for (var i = 1; i <= 4 && vm.SelectedTab != 0; i++)
                     {
                         tabs.SelectedTab = i;
                         await Task.Delay(40);
@@ -89,6 +89,18 @@ public partial class MainWindow : Window
         var until = Environment.TickCount64 + 2500;
         while (CardItem.PendingLoads > 0 && Environment.TickCount64 < until) await Task.Delay(40);
         await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+    }
+
+    /// <summary>
+    /// Si l'application a planté la dernière fois, montre le rapport (une seule fois) peu après l'ouverture.
+    /// SPAMDRAFTER_CRASH_TEST=1 provoque un plantage d'essai, pour vérifier toute la chaîne.
+    /// </summary>
+    private void ShowCrashReport()
+    {
+        if (Environment.GetEnvironmentVariable("SPAMDRAFTER_CRASH_TEST") == "1")
+            _ = Task.Delay(3000).ContinueWith(_ => Dispatcher.UIThread.Post(() => throw new InvalidOperationException("Plantage d'essai (SPAMDRAFTER_CRASH_TEST)")));
+        if (CrashReport.TakePending() is not var (path, text)) return;
+        DispatcherTimer.RunOnce(() => new CrashWindow(path, text).ShowDialog(this), TimeSpan.FromMilliseconds(800));
     }
 
     /// <summary>Contact : copie le nom Discord dans le presse-papiers.</summary>
@@ -147,6 +159,11 @@ public partial class MainWindow : Window
                 e.Handled = true;
             }
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        // Pendant une cuisine, le clavier est bloqué lui aussi (raccourcis, saisie, Entrée sur un bouton) : seule la fenêtre de progression répond.
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (Cook.IsShown && !(e.Source is Visual src && src.GetSelfAndVisualAncestors().Any(v => ReferenceEquals(v, Cook)))) e.Handled = true;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         KeyDown += (_, e) =>
         {
             if (e.Key == Avalonia.Input.Key.F && e.KeyModifiers == Avalonia.Input.KeyModifiers.Control) { FocusSearch(); e.Handled = true; }
@@ -156,18 +173,20 @@ public partial class MainWindow : Window
         // Logo de la barre latérale : animé tant que la barre est survolée (ou que le menu Contact est ouvert).
         var brand = new BrandAnimator(PinkPath, YellowPath, GlyphPath, PinkBox, LettersClip, LettersRow, RaysBox, RaysPath, CrownPath);
         var icons = new NavIconAnimator();
-        icons.AddHome(NavHome, HomeHole, HomeDoor);
-        icons.AddBook(NavLibrary, BookGroup, BookCover, BookCoverOuter, BookCoverInner);
+        icons.AddBook(NavLibrary, BookGlyph);
         icons.AddBuilder(NavBuilder, BuilderSq1, BuilderSq2, BuilderSq3, BuilderSq4);
         icons.AddDrafter(NavDrafter, DrafterCanvas, DrafterPink, DrafterHeadPink, DrafterPurpleA, DrafterPurpleB, DrafterHeadPurple);
         icons.AddWheel(NavChallenges, WheelSpin);
         icons.AddDice(NavGames, DiceBody, new[] { DicePipTL, DicePipTR, DicePipML, DicePipC, DicePipMR, DicePipBL, DicePipBR });
         icons.AddContact(ContactButton, ContactDot1, ContactDot2, ContactDot3);
-        icons.Kick();   // état de départ (porte et livre ouverts si leur onglet est celui choisi)
+        icons.Kick();   // état de départ (livre ouvert si son onglet est celui choisi)
         Rail.PointerEntered += (_, _) => { brand.Hover = true; brand.Kick(); };
         Rail.PointerExited += (_, _) => { brand.Hover = Rail.Classes.Contains("pinned"); brand.Kick(); };
         ContactButton.Flyout!.Opened += (_, _) => { brand.Hover = true; brand.Kick(); };
         ContactButton.Flyout!.Closed += (_, _) => { brand.Hover = Rail.IsPointerOver; brand.Kick(); };
+        // Premier clic ou première touche : les sons s'activent (silence au lancement, voir Sounds.StartupQuiet).
+        AddHandler(PointerPressedEvent, (_, _) => Sounds.StartupQuiet = false, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(KeyDownEvent, (_, _) => Sounds.StartupQuiet = false, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(Button.ClickEvent, (_, _) => Sounds.Play(SoundKind.Click), handledEventsToo: true);
         AddHandler(SelectingItemsControl.SelectionChangedEvent, (_, e) =>
         {
@@ -217,6 +236,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        DragScroll.Attach(this);   // toutes les listes défilent en glissant la souris (bouton gauche enfoncé)
         DataContextChanged += (_, _) =>
         {
             if (DataContext is not MainViewModel vm) return;
@@ -229,7 +249,7 @@ public partial class MainWindow : Window
             };
         };
         WireSounds();
-        Opened += (_, _) => { RestoreWindow(); _ = Task.Run(Sounds.Warm); _ = PrewarmAsync(); HookModeTransition(); };
+        Opened += (_, _) => { RestoreWindow(); _ = Task.Run(Sounds.Warm); _ = PrewarmAsync(); HookModeTransition(); ShowCrashReport(); };
         Closed += (_, _) => { SaveWindow(); SpamDrafter.App.ViewModels.MusicPlayer.Shutdown(); };
         // Phase 12, lot A : fermer la fenêtre avec un deck modifié et non sauvegardé demande d'abord confirmation.
         Closing += (_, e) =>

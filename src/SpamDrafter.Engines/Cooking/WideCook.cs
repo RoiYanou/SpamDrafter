@@ -31,8 +31,6 @@ public sealed record WideCookSettings
     /// « lien le plus faible » trouvé.
     /// </summary>
     public double AllLinkShare { get; init; } = 0.6;
-    /// <summary>Sans oracle : combinaisons les mieux reliées à la carte imposée dont on calcule le lien le plus faible.</summary>
-    public int KeepLinked { get; init; } = 3000;
     /// <summary>Cuisinier Type 1 (sans oracle) : combinaisons les mieux reliées dont on calcule la tenue (sans seuil).</summary>
     public int KeepByLinks { get; init; } = 100000;
     /// <summary>Sans oracle : decks dont on cherche les talents (par les liens) avant de choisir les candidats de la course.</summary>

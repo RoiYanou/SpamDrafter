@@ -6,7 +6,7 @@ namespace SpamDrafter.Engines.Profiles;
 public enum ToxFamily { Attack, Defense, Resources, Team, Control, Special, TalentOnly }
 
 /// <summary>
-/// Ce que fait une sorte de Tox (🔒 lu dans le code du duel du simulateur ; « {v} » = valeur du Tox) et ce dont elle a besoin
+/// Ce que fait une sorte de Tox (🔒 règle du duel, voir le simulateur ; « {v} » = valeur du Tox) et ce dont elle a besoin
 /// pour servir.
 /// </summary>
 public sealed record ToxInfo(string Type, ToxFamily Family, string What, string Needs);

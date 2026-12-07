@@ -53,22 +53,16 @@ public static class CookPriorities
     /// <summary>Précision (ratés retirés) donnée aux alliées : à une carte visée, et à toute l'équipe.</summary>
     public static double AccuracyToAllies(CardSheet h) => Math.Max(0, h.GivesAccuracy - h.SelfAccuracyGiven);
     private static double AccTeam(CardSheet h) => Math.Min(AccuracyToAllies(h), h.TeamAccuracyGiven);
-    private static double AccTarget(CardSheet h) => AccuracyToAllies(h) - AccTeam(h);
     /// <summary>Chance de critique donnée aux alliées (pas à elle-même).</summary>
     public static double CritToAllies(CardSheet h) => Math.Max(0, h.GivesCrit - h.SelfCritGiven) + 5 * h.TeamCritPerTurn;
     private static double CritTeam(CardSheet h) => Math.Min(Math.Max(0, h.GivesCrit - h.SelfCritGiven), h.TeamCritGiven) + 5 * h.TeamCritPerTurn;
-    private static double CritTarget(CardSheet h) => Math.Max(0, CritToAllies(h) - CritTeam(h));
     private static double BaseToAllies(CardSheet h) => Math.Max(0, h.GivesBaseDamage - h.SelfBaseGiven);
     private static double BaseTeam(CardSheet h) => Math.Min(BaseToAllies(h), h.TeamBaseDamageGiven);
-    private static double BaseTarget(CardSheet h) => BaseToAllies(h) - BaseTeam(h);
     private static IEnumerable<string> Produced(CardSheet s) => s.Generates.Where(g => g.Value > 0).Select(g => g.Key)
         .Concat(s.HeartLevels.Keys).Concat(s.BagLevels > 0 ? [s.Element] : []).Concat(s.ExtraLevelsAll > 0 ? ["*"] : []).Distinct();
 
     /// <summary>0,25 à 1 : une carte qui frappe deux fois par tour ou plus profite pleinement d'un bonus par coup donné à toute l'équipe.</summary>
     public static double HitFactor(CardSheet c) => Math.Clamp(c.HitsPerTurn / 2, 0.25, 1);
-
-    /// <summary>Chance de critique que <paramref name="h"/> apporte à <paramref name="c"/> si <paramref name="c"/> est la carte visée.</summary>
-    public static double CritTo(CardSheet h, CardSheet c) => CritTarget(h) + CritTeam(h) * HitFactor(c);
 
     // ------------------------------------------------------------------ ce dont une carte a besoin
     /// <summary>

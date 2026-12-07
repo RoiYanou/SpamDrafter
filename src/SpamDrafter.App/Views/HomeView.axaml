@@ -6,59 +6,66 @@
              x:DataType="vm:HomeViewModel">
   <Grid>
   <!-- Le contenu qui défile s'estompe en bas (et un peu en haut) de la boîte au lieu d'être coupé net, comme les listes des autres pages. -->
-  <ScrollViewer>
-    <ScrollViewer.OpacityMask>
-      <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-        <GradientStop Color="#00000000" Offset="0" />
-        <GradientStop Color="#FF000000" Offset="0.025" />
-        <GradientStop Color="#FF000000" Offset="0.93" />
-        <GradientStop Color="#00000000" Offset="1" />
-      </LinearGradientBrush>
-    </ScrollViewer.OpacityMask>
+  <ScrollViewer Classes="fade">
     <StackPanel Margin="24" Spacing="14">
       <StackPanel Spacing="2">
         <TextBlock x:Name="GreetingText" Classes="title" Text="{Binding Greeting}" ToolTip.Tip="{Binding GreetingLanguage}" FontSize="{StaticResource FontSizeTitle}" />
       </StackPanel>
-      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
-        <!-- Carte du jour à gauche : elle s'incline avec la souris comme dans la fiche ; seuls le nom, la bordure et l'illustrateur s'affichent. -->
-        <!-- Ornement : double cadre doré lumineux et étoiles autour du titre, pour mettre la carte du jour en avant. -->
-        <Border x:Name="CardOfDayPanel" Classes="panel" BorderBrush="{StaticResource BrushYellow}" BorderThickness="2" BoxShadow="0 0 22 2 #90FFC93C, inset 0 0 18 0 #30FFC93C">
-          <Grid>
-          <StackPanel Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center">
-            <!-- Les étoiles encadrent le titre (elles ne touchent plus les bords de la carte). -->
-            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
-              <TextBlock Text="✦" FontSize="16" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" IsHitTestVisible="False" />
-              <TextBlock Classes="title glow" Text="Carte du jour" FontSize="20" Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" />
-              <TextBlock Text="✦" FontSize="16" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" IsHitTestVisible="False" />
+      <!-- Vedette : la carte du jour, grande, sur un fond doré lumineux (à gauche) ; à droite, sa présentation puis le deck du moment. -->
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="18">
+        <!-- Ornement : double cadre doré lumineux, projecteur doré derrière la carte et étoiles autour du titre. -->
+        <Border x:Name="CardOfDayPanel" Classes="panel" BorderBrush="{StaticResource BrushYellow}" BorderThickness="2" Padding="26,18,26,26"
+                BoxShadow="0 0 30 4 #90FFC93C, inset 0 0 24 0 #30FFC93C">
+          <Border.Background>
+            <RadialGradientBrush Center="50%,58%" GradientOrigin="50%,58%" RadiusX="85%" RadiusY="70%">
+              <GradientStop Color="#42FFC93C" Offset="0" />
+              <GradientStop Color="#18FFC93C" Offset="0.55" />
+              <GradientStop Color="#00FFC93C" Offset="1" />
+            </RadialGradientBrush>
+          </Border.Background>
+          <StackPanel Spacing="14" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
+              <TextBlock Text="✦" FontSize="20" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" IsHitTestVisible="False" />
+              <TextBlock Classes="title glow" Text="Carte du jour" FontSize="28" Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" />
+              <TextBlock Text="✦" FontSize="20" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" IsHitTestVisible="False" />
             </StackPanel>
-            <Border x:Name="CardOfDayBox" Width="280" Height="412" Cursor="Hand" Background="Transparent" ToolTip.Tip="Cliquer pour voir la carte en grand">
+            <Border x:Name="CardOfDayBox" Width="340" Height="500" Cursor="Hand" Background="Transparent" ToolTip.Tip="Cliquer pour voir la carte en grand">
               <v:CardFace Item="{Binding CardOfDay}" ImageOverride="{Binding CardOfDayImage}" Credit="{Binding CardOfDayCredit}" CreditCommand="{Binding OpenArtistCommand}"
                           ShowName="True" ShowElement="False" ShowIncome="False" ShowRarity="True" HoverZoom="False" Holo="True" />
             </Border>
           </StackPanel>
-          </Grid>
         </Border>
-        <!-- Un deck de la collection au hasard (changé à chaque démarrage), agrandi pour remplir la bulle. -->
-        <Border Grid.Column="1" Classes="panel">
-          <StackPanel Spacing="12" VerticalAlignment="Center">
-            <TextBlock Text="{Binding DeckMention}" Classes="hot" FontSize="17" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center" IsVisible="{Binding HasLastDeck}" />
-            <TextBlock Classes="title glow" Text="{Binding LastDeckTitle}" FontSize="22" Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" IsVisible="{Binding HasLastDeck}" />
-            <Viewbox Stretch="Uniform" MaxHeight="440" ClipToBounds="False" IsVisible="{Binding HasLastDeck}">
-              <ItemsControl ItemsSource="{Binding LastDeckChips}" ItemTemplate="{StaticResource DeckChipHome}" Margin="0,0,0,16" ClipToBounds="False">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="14" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              </ItemsControl>
-            </Viewbox>
-            <Button Classes="primary" Content="Ouvrir le deck" Command="{Binding OpenLastDeckCommand}" HorizontalAlignment="Center" Padding="16,8" IsVisible="{Binding HasLastDeck}" />
-            <StackPanel Spacing="14" HorizontalAlignment="Center" IsVisible="{Binding ShowImportPrompt}">
-              <TextBlock Text="Importe tes cartes SPAM en 5 minutes !" Classes="title glow" FontSize="24" Foreground="{StaticResource BrushYellow}" TextAlignment="Center" TextWrapping="Wrap" />
-              <Button Classes="primary" Content="Importer" Command="{Binding OpenImportCommand}" HorizontalAlignment="Center" Padding="20,10" FontSize="16" />
+        <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="14">
+          <!-- Mot d'accueil. -->
+          <Border Classes="panel" BorderBrush="{StaticResource BrushYellow}" BorderThickness="1">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="title glow" Text="Bienvenue sur SpamDrafter !" FontSize="34" Foreground="{StaticResource BrushYellow}" TextWrapping="Wrap" />
+              <TextBlock FontSize="17" TextWrapping="Wrap" LineHeight="25"
+                         Text="SpamDrafter est une application gratuite et non officielle du jeu SPAM (spamgame.com). Elle a été créée par un fan dans le but de faciliter et d'enrichir l'expérience de jeu des joueurs. L'application est en constante évolution. Si vous rencontrez un bug, n'hésitez pas à le signaler dans l'onglet « Contact » en bas à gauche !" />
             </StackPanel>
-            <StackPanel Spacing="14" HorizontalAlignment="Center" IsVisible="{Binding ShowCreatePrompt}">
-              <TextBlock Text="Pas de deck ? Essaye d'en créer un !" Classes="title glow" FontSize="24" Foreground="{StaticResource BrushYellow}" TextAlignment="Center" TextWrapping="Wrap" />
-              <Button Classes="primary" Content="Aller au Deck Builder" Command="{Binding OpenBuilderCommand}" HorizontalAlignment="Center" Padding="20,10" FontSize="16" />
+          </Border>
+          <!-- Un deck de la collection au hasard (changé à chaque démarrage), agrandi pour remplir la bulle. -->
+          <Border Grid.Row="1" Classes="panel">
+            <StackPanel Spacing="12" VerticalAlignment="Center">
+              <TextBlock Text="{Binding DeckMention}" Classes="hot" FontSize="17" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center" IsVisible="{Binding HasLastDeck}" />
+              <TextBlock Classes="title glow" Text="{Binding LastDeckTitle}" FontSize="22" Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" IsVisible="{Binding HasLastDeck}" />
+              <Viewbox Stretch="Uniform" MaxHeight="300" ClipToBounds="False" IsVisible="{Binding HasLastDeck}">
+                <ItemsControl ItemsSource="{Binding LastDeckChips}" ItemTemplate="{StaticResource DeckChipHome}" Margin="0,0,0,16" ClipToBounds="False">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="14" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+              </Viewbox>
+              <Button Classes="primary" Content="Ouvrir le deck" Command="{Binding OpenLastDeckCommand}" HorizontalAlignment="Center" Padding="16,8" IsVisible="{Binding HasLastDeck}" />
+              <StackPanel Spacing="14" HorizontalAlignment="Center" IsVisible="{Binding ShowImportPrompt}">
+                <TextBlock Text="Importe tes cartes SPAM en 5 minutes !" Classes="title glow" FontSize="24" Foreground="{StaticResource BrushYellow}" TextAlignment="Center" TextWrapping="Wrap" />
+                <Button Classes="primary" Content="Importer" Command="{Binding OpenImportCommand}" HorizontalAlignment="Center" Padding="20,10" FontSize="16" />
+              </StackPanel>
+              <StackPanel Spacing="14" HorizontalAlignment="Center" IsVisible="{Binding ShowCreatePrompt}">
+                <TextBlock Text="Pas de deck ? Essaye d'en créer un !" Classes="title glow" FontSize="24" Foreground="{StaticResource BrushYellow}" TextAlignment="Center" TextWrapping="Wrap" />
+                <Button Classes="primary" Content="Aller au Deck Builder" Command="{Binding OpenBuilderCommand}" HorizontalAlignment="Center" Padding="20,10" FontSize="16" />
+              </StackPanel>
             </StackPanel>
-          </StackPanel>
-        </Border>
+          </Border>
+        </Grid>
       </Grid>
       <Border Classes="panel">
         <!-- Bandeau « breaking news » : l'astuce défile de gauche à droite (s'arrête sous la souris pour pouvoir cliquer sur un nom). -->

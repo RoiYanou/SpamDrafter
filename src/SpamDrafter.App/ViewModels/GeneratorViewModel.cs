@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using SpamDrafter.Core.Decks;
 using SpamDrafter.Core.Knowledge;
+using SpamDrafter.Core.Text;
 using SpamDrafter.Engines;
 using SpamDrafter.Engines.Analysis;
 using SpamDrafter.Engines.Cooking;
@@ -103,8 +104,10 @@ public sealed class ProposalViewModel : ViewModelBase
 }
 
 /// <summary>Une ligne de l'historique : une génération gardée en mémoire (sa meilleure note pour le tri).</summary>
-public sealed record HistoryItem(HistoryEntry Entry, string Title, string Subtitle)
+public sealed record HistoryItem(HistoryEntry Entry, string Title, string Subtitle, string ElementsText, string ExcludedText, string Haystack)
 {
+    public bool HasElements => ElementsText.Length > 0;
+    public bool HasExcluded => ExcludedText.Length > 0;
     public double Best => Entry.Proposals is { Count: > 0 } p ? p.Max(x => x.Score) : 0;
     public string BestText => Entry.Proposals is { Count: > 0 } p
         ? $"{p.Count} proposition(s)" : "";   // la note sur 100 ne s'affiche que dans l'onglet Tester (demande du 04/12/2026)
@@ -156,15 +159,13 @@ public sealed class GeneratorViewModel : ViewModelBase
         Proposals.CollectionChanged += (_, _) => Raise(nameof(HasProposals));
         OpenHistoryCommand = new RelayCommand(p => { if (p is HistoryItem h) OpenHistory(h.Entry); }, _ => !IsBusy);
         RemoveHistoryCommand = new RelayCommand(p => { if (p is HistoryItem h) _history?.Remove(h.Entry.Id); });
-        ClearHistoryCommand = new RelayCommand(_ => _history?.ClearKind(HistoryKind.Generation), _ => HistoryItems.Count > 0);
+        ClearHistoryCommand = new RelayCommand(_ => _history?.ClearKind(HistoryKind.Generation), _ => _historyTotal > 0);
         InitExclusion();
         // Orientation élémentaire (06/12/2026, demande de l'utilisateur) : les 6 éléments (pas l'éther), tous désélectionnés au départ.
         ElementChoices = kb.Elements.Where(e => e.Id != "divine")
             .Select(e => new ElementPick(e.Id, kb.ElementName(e.Id), Icons.Load(kb, e.Icon, 32), ElementsChanged)).ToList();
         SelectAllElementsCommand = new RelayCommand(_ => { if (!IsBusy) SetAllElements(true); });
         ClearElementsCommand = new RelayCommand(_ => { if (!IsBusy) SetAllElements(false); });
-        HistorySortOptions = ["Ordre de cuisine", "Force"];
-        _historySort = HistorySortOptions[0];
         if (_history is not null) { _history.Changed += (_, _) => RefreshHistory(); RefreshHistory(); }
     }
 
@@ -246,11 +247,11 @@ public sealed class GeneratorViewModel : ViewModelBase
     /// <summary>Dernières générations et derniers rapports, du plus récent au plus ancien.</summary>
     public ObservableCollection<HistoryItem> HistoryItems { get; } = new();
     public bool HasHistory => HistoryItems.Count > 0;
-    public string HistoryTitle => HistoryItems.Count == 0 ? "Historique (vide)" : $"Historique ({HistoryItems.Count})";
+    public string HistoryTitle => _historyTotal == 0 ? "Historique (vide)" : $"Historique ({_historyTotal})";
 
     /// <summary>Explication courte, pour quelqu'un qui découvre l'onglet.</summary>
     public string HowItWorks =>
-        "• Tu choisis 1 à 4 cartes que tu veux jouer. Le Grand Cuisinier cherche les meilleures cartes et talents pour les compléter." +
+        "• Tu choisis 1 à 4 cartes que tu veux jouer. Le Cuisinier cherche les meilleures cartes et talents pour les compléter." +
         Environment.NewLine +
         "• Il note toutes les combinaisons de cartes d'après leurs liens avec la carte imposée et entre elles, " +
         "et propose les decks qui l'exploitent le mieux : des idées de decks où ta carte a la meilleure synergie, pas forcément les plus forts." +
@@ -311,7 +312,7 @@ public sealed class GeneratorViewModel : ViewModelBase
         private set
         {
             if (!Set(ref _busy, value)) return;
-            if (value) { Tip = Tips.Any(); Raise(nameof(Tip)); StartDots(); } else StopDots();
+            if (value) { Tip = Tips.Any(); Raise(nameof(Tip)); StartDots(); Views.StarField.Paused = true; } else { StopDots(); Views.StarField.Paused = false; }
             foreach (var c in new[] { AddCommand, GenerateCommand, CancelCommand, TestCommand, OpenHistoryCommand, ToggleExcludeModeCommand })
                 c.RaiseCanExecuteChanged();
         }
@@ -324,11 +325,8 @@ public sealed class GeneratorViewModel : ViewModelBase
     {
         get => _cookType;
         // Type 2 désactivé pour le moment (06/12/2026, demande de l'utilisateur) : le Type 1 est la cuisine principale.
-        set { if (value is 0 && !IsBusy && Set(ref _cookType, value)) { Raise(nameof(CookTypeText)); ShowCurrentResult(); } }
+        set { if (value is 0 && !IsBusy && Set(ref _cookType, value)) { ShowCurrentResult(); } }
     }
-    public string CookTypeText => _cookType == 0
-        ? "Synergie : le Cuisinier cherche les decks qui exploitent le mieux la carte imposée (liens entre les cartes, sans duels). Des idées de decks où elle a la meilleure synergie, pas forcément les plus forts."
-        : "Force : le Cuisinier trie les decks par leur force estimée, garde ceux dont les cartes sont bien reliées, puis les fait s'affronter contre la méta.";
 
     // ----- Ingrédients écartés (04/12/2026, refonte du Cuisinier, étape 5 ; gardés entre les sessions depuis le 06/12/2026) :
     // le Cuisinier ne les prend pas dans ses decks. Avant le 06/12, pendant
@@ -493,7 +491,7 @@ public sealed class GeneratorViewModel : ViewModelBase
             if (decks.Count == 0) Problem = "Aucune proposition.";
             Status = decks.Count == 0 ? "Aucune proposition."
                 : $"{decks.Count} proposition(s){(decks[0].Precomputed ? ", calculées à l'avance par le Studio" : "")}. " + NoteExplanation();
-            if (decks.Count > 0) _history?.AddGeneration(asSlots, effort, GenerationLabel(asSlots, effort) + (withOracle ? " · type 2" : " · type 1"), decks, scope);
+            if (decks.Count > 0) _history?.AddGeneration(asSlots, effort, GenerationLabel(asSlots, effort), decks, scope);
         });
     }
 
@@ -525,27 +523,53 @@ public sealed class GeneratorViewModel : ViewModelBase
     private static string EffortName(Effort e) => e switch { Effort.Rapide => "rapide", Effort.Precis => "précis", _ => "normal" };
 
     // ----- Historique -----
-    /// <summary>Tri de l'historique : par ordre de cuisine (la plus récente en haut) ou par meilleure note.</summary>
-    public IReadOnlyList<string> HistorySortOptions { get; }
-    private string _historySort;
-    public string SelectedHistorySort
+    private string _historySearch = "";
+    /// <summary>Recherche dans l'historique : le nom d'une carte (ingrédient, carte écartée ou carte d'une proposition).</summary>
+    public string HistorySearch
     {
-        get => _historySort;
-        set { if (value is not null && Set(ref _historySort, value) && _history is not null) RefreshHistory(); }
+        get => _historySearch;
+        set { if (Set(ref _historySearch, value ?? "") && _history is not null) RefreshHistory(); }
     }
+    public bool HistoryEmptyBySearch => HasHistory is false && _historyTotal > 0;
+    private int _historyTotal;
+
+    /// <summary>La liste d'ids derrière « |nom: » dans la clé d'une cuisine (vide si absente) : orientation et cartes écartées y sont inscrites.</summary>
+    private static IEnumerable<string> KeyList(string key, string name)
+    {
+        var tag = "|" + name + ":";
+        var i = key.IndexOf(tag, StringComparison.Ordinal);
+        if (i < 0) return [];
+        var start = i + tag.Length;
+        var end = key.IndexOf('|', start);
+        var list = end < 0 ? key[start..] : key[start..end];
+        return list.Split(',', StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    private string CardName(string id) => _byId.TryGetValue(id, out var c) ? c.Name : id;
 
     private void RefreshHistory()
     {
         HistoryItems.Clear();
-        var items = _history!.Entries.Where(e => e.Kind == HistoryKind.Generation)   // les rapports et les confrontations sont dans l'onglet Tester
-            .Select(e => new HistoryItem(e, e.Label, "Cuisine · " + HistoryText.When(e.CreatedUtc)
+        var all = _history!.Entries.Where(e => e.Kind == HistoryKind.Generation).ToList();   // les rapports et les confrontations sont dans l'onglet Tester
+        _historyTotal = all.Count;
+        foreach (var e in all)
+        {
+            var title = string.Join(" + ", e.Slots.Select(s => CardName(s.CardId)));
+            var elements = string.Join(", ", KeyList(e.Key, "elements").Select(id => _kb.ElementName(id)));
+            var excludedIds = KeyList(e.Key, "ecartees").ToList();
+            var excluded = string.Join(", ", excludedIds.Select(CardName));
+            var subtitle = HistoryText.When(e.CreatedUtc)
                 + (e.Key.Contains("|own:", StringComparison.Ordinal) && !e.Key.Contains("|own:|", StringComparison.Ordinal) && !e.Key.EndsWith("|own:", StringComparison.Ordinal)
-                    ? " · cartes possédées" : " · toutes les cartes")));
-        if (_historySort == "Force") items = items.OrderByDescending(i => i.Best);
-        foreach (var i in items) HistoryItems.Add(i);
-        Raise(nameof(HasHistory)); Raise(nameof(HistoryTitle));
+                    ? " · cartes possédées" : " · toutes les cartes");
+            var names = e.Slots.Select(s => s.CardId).Concat(excludedIds).Concat(e.Proposals?.SelectMany(p => p.Deck.Select(s => s.CardId)) ?? []).Distinct().Select(CardName);
+            var haystack = TextSearch.Normalize(string.Join(" ", names));
+            if (!TextSearch.ContainsAllWords(haystack, _historySearch)) continue;
+            HistoryItems.Add(new HistoryItem(e, title, subtitle, elements, excluded, haystack));
+        }
+        Raise(nameof(HasHistory)); Raise(nameof(HistoryTitle)); Raise(nameof(HistoryEmptyBySearch)); Raise(nameof(HistoryEmptyText));
         ClearHistoryCommand.RaiseCanExecuteChanged();
     }
+    public string HistoryEmptyText => _historyTotal == 0 ? "Aucune cuisine pour l'instant." : "Aucune cuisine ne contient cette carte.";
 
     private void OpenHistory(HistoryEntry e)
     {
@@ -576,7 +600,7 @@ public sealed class GeneratorViewModel : ViewModelBase
         Progress = 0; Step = "Préparation…";
         Problem = "";
         Status = $"{what} en cours… (tu peux annuler)";
-        try { await body(_cts.Token, new Throttled(this)); }
+        try { using (CalcLimit.Apply()) await body(_cts.Token, new Throttled(this)); }
         catch (OperationCanceledException) { Warn($"{what} annulée."); }
         catch (Exception e) { Warn($"{what} impossible : {e.Message}"); }
         finally
@@ -617,13 +641,6 @@ public sealed class GeneratorViewModel : ViewModelBase
         return s.TalentId is null ? $"{name}{imposed} — aucun talent" : $"{name}{imposed} — {_kb.TalentName(s.TalentId)}";
     }
 
-
-    /// <summary>Nom des adversaires dans les messages.</summary>
-    public static string OpponentsText(OpponentSource s) => s switch
-    {
-        OpponentSource.Synthetic => "decks de la méta synthétique",
-        _ => "decks au hasard (données sans méta synthétique)",
-    };
 
     /// <summary>Même graine à chaque fois : même sélection = mêmes propositions (reproductible).</summary>
     private static ulong Seed() => Coordinator.AppSeed;

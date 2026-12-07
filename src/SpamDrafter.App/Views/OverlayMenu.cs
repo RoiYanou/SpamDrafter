@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 
 namespace SpamDrafter.App.Views;
 
@@ -26,11 +28,43 @@ public static class OverlayMenu
         if (host.TryFindResource("BrushControlBorder", host.ActualThemeVariant, out var edge) && edge is IBrush e) frame.BorderBrush = e;
     }
 
+    /// <summary>
+    /// Menu ouvert « sans bloquer » : il n'est plus fermé par le mécanisme habituel (qui avale le clic et coupe les effets de survol de tout
+    /// le reste). À la place, le premier clic en dehors du menu (hors du bouton <paramref name="owner"/>, qui sert à le refermer) le ferme
+    /// ET agit normalement ; Échap le ferme aussi. Le survol continue de fonctionner partout.
+    /// </summary>
+    public static void FreeOutside(Avalonia.Controls.Primitives.Popup popup, Visual owner, Action close)
+    {
+        popup.IsLightDismissEnabled = false;
+        if (TopLevel.GetTopLevel(owner) is not { } top) return;
+        void Press(object? s, Avalonia.Input.PointerPressedEventArgs e)
+        {
+            if (e.Source is Visual v)
+            {
+                if (ReferenceEquals(v, owner) || owner.IsVisualAncestorOf(v)) return;
+                // Un clic DANS le menu (les menus sont dessinés dans la fenêtre, par-dessus) ne le ferme pas.
+                if (popup.Child is Visual child && (ReferenceEquals(v, child) || child.IsVisualAncestorOf(v))) return;
+                if (TopLevel.GetTopLevel(v) is Avalonia.Controls.Primitives.PopupRoot) return;
+            }
+            close();
+        }
+        void Key(object? s, Avalonia.Input.KeyEventArgs e) { if (e.Key == Avalonia.Input.Key.Escape) close(); }
+        top.AddHandler(InputElement.PointerPressedEvent, Press, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        top.AddHandler(InputElement.KeyDownEvent, Key, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        void Done(object? s, EventArgs e)
+        {
+            popup.Closed -= Done;
+            top.RemoveHandler(InputElement.PointerPressedEvent, Press);
+            top.RemoveHandler(InputElement.KeyDownEvent, Key);
+        }
+        popup.Closed += Done;
+    }
+
     /// <summary>Met le menu à l'échelle de l'interface et à la largeur de l'élément sous lequel (ou au-dessus duquel) il s'ouvre.</summary>
-    public static void Fit(Control target, LayoutTransformControl scaleBox, Control frame)
+    public static void Fit(Control target, LayoutTransformControl scaleBox, Control frame, double minWidth = double.NaN)
     {
         var s = ScaleOf(target);
         scaleBox.LayoutTransform = new ScaleTransform(s, s);
-        frame.Width = target.Bounds.Width;
+        frame.Width = double.IsNaN(minWidth) ? target.Bounds.Width : Math.Max(target.Bounds.Width, minWidth);
     }
 }

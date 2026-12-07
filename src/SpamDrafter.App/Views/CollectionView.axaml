@@ -92,7 +92,7 @@
           <DockPanel>
             <TextBlock DockPanel.Dock="Top" Classes="title" Text="Importation précise" FontSize="22" Margin="0,0,0,8" />
             <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
-              <TextBox Text="{Binding Search}" PlaceholderText="Rechercher une carte…" />
+              <TextBox v:SearchHelp.Kind="card" Text="{Binding Search}" PlaceholderText="Rechercher une carte…" />
               <TextBlock Text="{Binding RowsCount}" Opacity="0.7" FontSize="12" />
             </StackPanel>
             <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,8,0,0">
@@ -106,7 +106,7 @@
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:CollectionRow">
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <TextBlock Text="{Binding Item.Name}" TextTrimming="CharacterEllipsis" />
+                    <v:MarqueeText Text="{Binding Item.Name}" />
                     <TextBlock Grid.Column="1" Text="{Binding Status}" Opacity="0.6" FontSize="12" />
                   </Grid>
                 </DataTemplate>
