@@ -38,6 +38,18 @@ public sealed record EffortOption(Effort Value, string Label)
 /// <summary>Une carte imposée pour une génération : son nom (et le talent utilisé s'il y en a un) ; un clic ouvre sa fiche.</summary>
 public sealed record SourceCard(CardItem Card, string Label);
 
+/// <summary>Une carte d'un deck proposé : cliquable pour l'écarter (ou la remettre).</summary>
+public sealed class ProposalChip : ViewModelBase
+{
+    private bool _excluded;
+    public ProposalChip(DeckChip chip) => Chip = chip;
+    public DeckChip Chip { get; }
+    public bool IsExcluded { get => _excluded; set { if (Set(ref _excluded, value)) { Raise(nameof(Tip)); Raise(nameof(Dim)); } } }
+    public double Dim => _excluded ? 0.35 : 1;
+    public string Tip => (Chip.TalentName.Length > 0 ? Chip.TalentName + "\n" : "")
+        + (_excluded ? "Carte écartée : clique pour la remettre" : "Clique pour écarter cette carte");
+}
+
 /// <summary>Un deck proposé par le Cuisinier.</summary>
 public sealed class ProposalViewModel : ViewModelBase
 {
@@ -74,13 +86,15 @@ public sealed class ProposalViewModel : ViewModelBase
     }
     public GeneratedDeck Deck { get; }
     /// <summary>Les cartes de la proposition en pastilles (cadre de rareté, talent choisi), comme dans la liste des decks.</summary>
-    public IReadOnlyList<DeckChip> Chips => DeckChipsConverter.Build(Deck.Deck.Select(s => new SpamDrafter.Core.Decks.DeckSlot(s.CardId, s.TalentId)));
+    public IReadOnlyList<ProposalChip> Chips => _chips ??= DeckChipsConverter.Build(Deck.Deck.Select(s => new SpamDrafter.Core.Decks.DeckSlot(s.CardId, s.TalentId)))
+        .Select(c => new ProposalChip(c)).ToList();
+    private IReadOnlyList<ProposalChip>? _chips;
     public int Rank { get; }
     /// <summary>Les cartes (et talents) imposées pour générer cette proposition, affichées à droite de la boîte.</summary>
     public IReadOnlyList<SourceCard> Source { get; }
     public bool HasSource => Source.Count > 0;
-    /// <summary>« Ingrédient imposé: » au singulier quand il n'y a qu'une carte.</summary>
-    public string SourceTitle => Source.Count > 1 ? "Ingrédients imposés:" : "Ingrédient imposé:";
+    /// <summary>« Carte imposée: » au singulier quand il n'y a qu'une carte.</summary>
+    public string SourceTitle => Source.Count > 1 ? "Cartes imposées:" : "Carte imposée:";
     public string Title { get; }
     /// <summary>Note sur 100 (D-072, D-074), par exemple « 54 / 100 ».</summary>
     public string NoteText { get; private set; } = "";
@@ -254,14 +268,13 @@ public sealed class GeneratorViewModel : ViewModelBase
         "• Tu choisis 1 à 4 cartes que tu veux jouer. Le Cuisinier cherche les meilleures cartes et talents pour les compléter." +
         Environment.NewLine +
         "• Il note toutes les combinaisons de cartes d'après leurs liens avec la carte imposée et entre elles, " +
-        "et propose les decks qui l'exploitent le mieux : des idées de decks où ta carte a la meilleure synergie, pas forcément les plus forts." +
+        "et propose les decks qui l'exploitent le mieux." +
         Environment.NewLine +
         "• Orientation élémentaire : choisis des éléments pour que les cartes ajoutées les exploitent (aucun choisi = cuisine par défaut)." +
         Environment.NewLine +
-        "• {{Prends les propositions comme des idées à essayer}}. " +
-        "Une même demande donne toujours le même résultat, et elle est gardée en mémoire : la relancer est instantané.";
+        "• {{Prends les propositions comme des idées à essayer}}.";
 
-    public string FixedText => $"{Fixed.Count} / {Deck.MaxCards} ingrédient{(Fixed.Count > 1 ? "s" : "")} imposé{(Fixed.Count > 1 ? "s" : "")}";
+    public string FixedText => $"{Fixed.Count} / {Deck.MaxCards} carte{(Fixed.Count > 1 ? "s" : "")} imposée{(Fixed.Count > 1 ? "s" : "")}";
     public EffortOption SelectedEffort { get => _effort; set => Set(ref _effort, value); }
 
     public string Status { get => _status; private set => Set(ref _status, value); }
@@ -279,8 +292,8 @@ public sealed class GeneratorViewModel : ViewModelBase
     }
 
     /// <summary>Étape de la « cuisine » selon l'avancement : épluchage, découpe, cuisson, dressage (un quart chacune).</summary>
-    public string CookStage => _progress < 25 ? "Épluchage des ingrédients"
-        : _progress < 50 ? "Découpe des ingrédients"
+    public string CookStage => _progress < 25 ? "Épluchage des cartes"
+        : _progress < 50 ? "Découpe des cartes"
         : _progress < 75 ? "Cuisson en cours"
         : "Dressage en cours";
     /// <summary>Les trois points qui apparaissent l'un après l'autre, en boucle (voir <see cref="_dotTimer"/>).</summary>
@@ -334,7 +347,7 @@ public sealed class GeneratorViewModel : ViewModelBase
     /// <summary>Cartes que le Cuisinier ne doit pas utiliser.</summary>
     public ObservableCollection<CardItem> Excluded { get; } = [];
     public bool HasExcluded => Excluded.Count > 0;
-    public string ExcludedText => Excluded.Count == 0 ? "" : $"{Excluded.Count} ingrédient{(Excluded.Count > 1 ? "s" : "")} écarté{(Excluded.Count > 1 ? "s" : "")}";
+    public string ExcludedText => Excluded.Count == 0 ? "" : $"{Excluded.Count} carte{(Excluded.Count > 1 ? "s" : "")} écartée{(Excluded.Count > 1 ? "s" : "")}";
     private bool _excludeMode;
     /// <summary>Vrai : un clic sur une carte de la liste l'écarte (ou la remet) au lieu de l'imposer.</summary>
     public bool ExcludeMode
@@ -349,14 +362,33 @@ public sealed class GeneratorViewModel : ViewModelBase
     public RelayCommand ReinstateCommand { get; private set; } = null!;
     public RelayCommand ClearExcludedCommand { get; private set; } = null!;
 
+    public RelayCommand ExcludeFromProposalCommand { get; private set; } = null!;
+    private bool _excludingFromProposal;
+    private void MarkExcludedChips()
+    {
+        foreach (var chip in Proposals.SelectMany(p => p.Chips))
+            chip.IsExcluded = chip.Chip.Card is { } c && Excluded.Any(x => x.Card.Id == c.Card.Id);
+    }
+
     private void InitExclusion()
     {
         ToggleExcludeModeCommand = new RelayCommand(_ => ExcludeMode = !ExcludeMode, _ => !IsBusy);
         ReinstateCommand = new RelayCommand(p => { if (p is CardItem c && !IsBusy) { Excluded.Remove(c); } });
         ClearExcludedCommand = new RelayCommand(_ => { if (!IsBusy) Excluded.Clear(); });
+        ExcludeFromProposalCommand = new RelayCommand(p =>
+        {
+            if (IsBusy || p is not ProposalChip { Chip.Card: { } card }) return;
+            _excludingFromProposal = true;
+            try { ToggleExcluded(card); }
+            finally { _excludingFromProposal = false; }
+        });
+        Proposals.CollectionChanged += (_, _) => MarkExcludedChips();
         Excluded.CollectionChanged += (_, _) =>
         {
-            Raise(nameof(HasExcluded)); Raise(nameof(ExcludedText)); ShowCurrentResult();
+            Raise(nameof(HasExcluded)); Raise(nameof(ExcludedText));
+            // Écarter depuis une proposition garde les propositions à l'écran.
+            if (!_excludingFromProposal) ShowCurrentResult();
+            MarkExcludedChips();
             if (!_restoring) ExcludedChanged?.Invoke(Excluded.Select(c => c.Card.Id).ToList());
         };
     }
@@ -372,10 +404,16 @@ public sealed class GeneratorViewModel : ViewModelBase
         finally { _restoring = false; }
     }
 
+    /// <summary>Carte glissée sur la zone « Cartes écartées » : elle y est ajoutée (déjà écartée : rien ne change).</summary>
+    public void Exclude(CardItem item)
+    {
+        if (!IsBusy && !Excluded.Contains(item)) ToggleExcluded(item);
+    }
+
     private void ToggleExcluded(CardItem item)
     {
         if (Excluded.Contains(item)) { Excluded.Remove(item); return; }
-        if (Fixed.Any(f => f.Card.Card.Id == item.Card.Id)) { Warn("Cette carte est imposée : retire-la des ingrédients pour l'écarter."); return; }
+        if (Fixed.Any(f => f.Card.Card.Id == item.Card.Id)) { Warn("Cette carte est imposée : retire-la des cartes imposées pour l'écarter."); return; }
         Problem = "";
         Excluded.Add(item);
     }
@@ -435,7 +473,7 @@ public sealed class GeneratorViewModel : ViewModelBase
         GenerateCommand.RaiseCanExecuteChanged();
         ShowCurrentResult();
         Status = Fixed.Count == 0 ? "Choisis 1 à 4 cartes, puis lance la génération."
-            : Fixed.Count == Deck.MaxCards ? "4 ingrédients imposés : le Cuisinier choisira les talents et l'ordre."
+            : Fixed.Count == Deck.MaxCards ? "4 cartes imposées : le Cuisinier choisira les talents et l'ordre."
             : Fixed.Count == 1 && !OwnedOnly && _coordinator.Opponents == OpponentSource.Synthetic && _coordinator.Synthetic.OneCard is not null
                 ? "Le Cuisinier complétera avec 3 cartes. Avec le talent au choix (réglage rapide ou normal), les propositions sont " +
                   "immédiates : elles ont été calculées à l'avance."
@@ -454,7 +492,7 @@ public sealed class GeneratorViewModel : ViewModelBase
         owned = AllowedCards(owned);
         if (owned is not null && owned.Count < Deck.MaxCards)
         {
-            Warn($"Trop d'ingrédients écartés : il en faut au moins {Deck.MaxCards} permises pour cuisiner un deck.");
+            Warn($"Trop de cartes écartées : il en faut au moins {Deck.MaxCards} permises pour cuisiner un deck.");
             return;
         }
         ExcludeMode = false;

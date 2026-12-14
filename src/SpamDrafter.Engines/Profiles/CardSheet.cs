@@ -148,6 +148,9 @@ public sealed class CardSheet
     public IReadOnlyCollection<TargetedGift> TargetedGifts => _targeted.Values;
     private TargetedGift Package() => _targeted.TryGetValue(_abilityId, out var g) ? g : _targeted[_abilityId] = new TargetedGift { Ability = _abilityId, Random = _randomAlly, PerTurn = _perTurn };
     private double _perTurn;
+    /// <summary>Nombre de fois que la capacité en cours de lecture est jouée par lancer (écho répété dans une chaîne : Enroulement de
+    /// liane frappe une fois puis trois échos). S'applique aux dégâts et aux soins.</summary>
+    private double _repeat = 1;
     /// <summary>Dégâts de poison estimés par tour (🟡 cible de 800 PV, poison entretenu tant que la recharge ne dépasse pas 6 tours).</summary>
     public double PoisonPerTurn { get; set; }
 
@@ -186,6 +189,9 @@ public sealed class CardSheet
     public double SelfCritGrowth { get; set; }
     /// <summary>Chance de critique donnée par tour à toutes les cartes de son joueur, en points.</summary>
     public double TeamCritPerTurn { get; set; }
+    /// <summary>Premier lancer des dons de critique d'équipe répétés : déjà compté dans <see cref="GivesCrit"/> et <see cref="TeamCritGiven"/>,
+    /// à retirer quand on ajoute les tours de <see cref="TeamCritPerTurn"/> (sinon il compte deux fois).</summary>
+    public double TeamCritFirstCast { get; set; }
     /// <summary>Hausse par tour de sa production de niveaux (bonus qui augmente à chaque utilisation), par élément.</summary>
     public Dictionary<string, double> GenerationGrowth { get; } = new();
     /// <summary>Recharges raccourcies par tour sur une carte visée (une alliée : elle joue plus souvent).</summary>
@@ -220,6 +226,13 @@ public sealed class CardSheet
     /// <summary>Coups portés par tour par sa capacité la plus fréquente en coups (coups × fréquence) : un Tox posé à chaque coup
     /// (Poison) est posé autant de fois par tour.</summary>
     public double HitsPerTurn { get; set; }
+    /// <summary>Pour l'affichage : dégâts infligés par tour, comptés un par un (chaque ligne de dégâts de chaque frappe, échos répétés
+    /// compris) ; un bonus de dégâts de base s'ajoute à chacun. Meilleure capacité de la carte.</summary>
+    public double DamageLinesPerTurn { get; set; }
+    /// <summary>Pour l'affichage : dons à toute l'équipe — rythme par tour (capacités répétées) et part reçue une seule fois (début de partie).</summary>
+    public double TeamCritRate { get; set; }
+    public double TeamAccuracyAtStart { get; set; }
+    public double TeamBaseDamageAtStart { get; set; }
     /// <summary>Son contrôle (gel, Éternité…) ne s'applique qu'en cas de critique (🔒 freezeOnlyOnCrit).</summary>
     public bool ControlOnCrit { get; set; }
     /// <summary>Une de ses capacités a un effet lors d'un coup critique (le critique compte pour elle comme un gros multiplicateur).</summary>
@@ -326,6 +339,14 @@ public sealed class CardSheet
         }
         var seen = new HashSet<string>();
         foreach (var a in abilities) s.Walk(kb, a, 1.0 / Math.Max(1, a.Cooldown), seen);
+        // Coups par tour échos compris (la lecture capacité par capacité ne voit chaque écho qu'à part).
+        foreach (var a in abilities)
+        {
+            var hits = DamageLines(kb, a, 0, countTargets: false);
+            s.HitsPerTurn = Math.Max(s.HitsPerTurn, hits / Math.Max(1, a.Cooldown));
+            s.HitLines = Math.Max(s.HitLines, (int)Math.Round(hits));
+        }
+        foreach (var a in abilities) s.DamageLinesPerTurn = Math.Max(s.DamageLinesPerTurn, DamageLines(kb, a, 0) / Math.Max(1, a.Cooldown));
         foreach (var t in talents)
         {
             // Talents : début de partie = une seule fois (noté à part) ; début de tour = chaque tour ; autres déclencheurs
@@ -387,6 +408,26 @@ public sealed class CardSheet
     private static double Half(double x, double half) => x <= 0 ? 0 : x / (x + half);
 
     private enum Side { Ally, Enemy, Any }
+
+    /// <summary>Nombre de lignes de dégâts d'un lancer (cibles multipliées si <paramref name="countTargets"/>), échos compris (une même capacité d'écho compte à chaque fois qu'elle revient).</summary>
+    private static double DamageLines(SimKnowledge kb, AbilityDef a, int depth, bool countTargets = true)
+    {
+        if (depth > 8) return 0;
+        var pick = a.FiltersTarget.Select(kb.Filter).Where(f => f?.Class == "FilterRandom").Select(f => f!.Int("amount", 1)).DefaultIfEmpty(0).Min();
+        double n = 0;
+        foreach (var act in a.Actions)
+        {
+            if (kb.Effect(act.Effect) is not { } e) continue;
+            if (e.Class is not ("EffectDamage" or "EffectDamageAll" or "EffectDamageWithCardElement" or "EffectDamageCasterHP" or "EffectDamageOnShield" or "EffectStealMaxHPWithDamage")) continue;
+            if (e.Class == "EffectDamage" && SideOf(kb, a, act) == Side.Ally) continue;
+            var whole = a.Target == "AllCardsBoard" || e.Class == "EffectDamageAll";
+            n += whole && countTargets ? (pick > 0 ? Math.Min(BoardTargets, pick) : BoardTargets) : 1;
+        }
+        var chain = a.ChainAbilities.Where(kb.HasAbility).Select(id => DamageLines(kb, kb.Ability(id), depth + 1, countTargets)).ToList();
+        if (chain.Count > 0) n += a.Target == "ChoiceSelector" ? chain.Average() : chain.Sum();
+        foreach (var id in a.ComboAbilities.Where(kb.HasAbility)) n += DamageLines(kb, kb.Ability(id), depth + 1, countTargets);
+        return n;
+    }
 
     private static Side SideOf(SimKnowledge kb, AbilityDef a, ActionDef act)
     {
@@ -456,9 +497,10 @@ public sealed class CardSheet
             {
                 maxTargets = Math.Max(maxTargets, targets);
                 lines++;
-                Damage[el] = Damage.GetValueOrDefault(el) + Math.Max(0, v) * perTurn * targets;
-                PowerByCooldown[cd] = PowerByCooldown.GetValueOrDefault(cd) + Math.Max(0, v) * perTurn * targets;
-                if (scaled) { LevelsUsed.Add(el); LevelWeight[el] = LevelWeight.GetValueOrDefault(el) + Math.Max(0, v) * perTurn; }
+                var amount = Math.Max(0, v) * perTurn * _repeat;
+                Damage[el] = Damage.GetValueOrDefault(el) + amount * targets;
+                PowerByCooldown[cd] = PowerByCooldown.GetValueOrDefault(cd) + amount * targets;
+                if (scaled) { LevelsUsed.Add(el); LevelWeight[el] = LevelWeight.GetValueOrDefault(el) + amount; }
                 deals = true;
             }
             switch (e.Class)
@@ -504,7 +546,7 @@ public sealed class CardSheet
                     break;
                 case "EffectHeal" or "EffectHealPVMAX":
                 {
-                    var healed = Math.Max(0, v) * perTurn * ((a.Target == "AllCardsBoard" && allTargets) || e.Int("targetType") == 40 ? BoardTargets : 1);
+                    var healed = Math.Max(0, v) * perTurn * _repeat * ((a.Target == "AllCardsBoard" && allTargets) || e.Int("targetType") == 40 ? BoardTargets : 1);
                     HealPerTurn += healed;
                     // Soin sur elle seule : capacité qui vise « Self », ou effet « soigne le lanceur » (🔒 noms des effets).
                     if (_selfAbility || act.Effect is "healCaster" or "healCasterWithoutElement" or "healPVmaxCaster" || side == Side.Enemy)
@@ -514,7 +556,7 @@ public sealed class CardSheet
                     if (e.Class == "EffectHeal" && act.Effect != "healCasterWithoutElement")
                     {
                         LevelsUsed.Add(any);
-                        LevelWeight[any] = LevelWeight.GetValueOrDefault(any) + Math.Max(0, v) * perTurn;
+                        LevelWeight[any] = LevelWeight.GetValueOrDefault(any) + Math.Max(0, v) * perTurn * _repeat;
                     }
                     break;
                 case "EffectAddSpamton" when side != Side.Enemy:
@@ -616,8 +658,14 @@ public sealed class CardSheet
         }
         // Capacité à choix : une seule des options est jouée à chaque lancer (05/12/2026, remarque de l'utilisateur).
         var options = a.Target == "ChoiceSelector" ? Math.Max(1, a.ChainAbilities.Count(kb.HasAbility)) : 1;
-        foreach (var id in a.ChainAbilities)
-            if (kb.HasAbility(id)) Walk(kb, kb.Ability(id), perTurn / options, seen, startOfGame);
+        foreach (var chain in a.ChainAbilities.GroupBy(id => id))
+        {
+            if (!kb.HasAbility(chain.Key)) continue;
+            var before = _repeat;
+            if (a.Target != "ChoiceSelector") _repeat *= chain.Count();
+            Walk(kb, kb.Ability(chain.Key), perTurn / options, seen, startOfGame);
+            _repeat = before;
+        }
         foreach (var id in a.ComboAbilities)
             if (kb.HasAbility(id)) Walk(kb, kb.Ability(id), perTurn, seen, startOfGame);
     }
@@ -635,7 +683,7 @@ public sealed class CardSheet
             if (stat == 100 && v > 0) SelfHpGrowth += v * perTurn;   // une perte de ses propres PV max n'aide personne (05/12/2026)
             if (stat == 25) SelfCritGrowth += v * perTurn;
         }
-        if (e.Class == "EffectAddAllStat" && e.Int("targetToModify") != 10 && stat == 25 && v > 0) TeamCritPerTurn += v * perTurn;
+        if (e.Class == "EffectAddAllStat" && e.Int("targetToModify") != 10 && stat == 25 && v > 0) { TeamCritPerTurn += v * perTurn; if (perTurn > 0) TeamCritFirstCast += v; }
         if (e.Class == "EffectAddAllStat" && e.Int("targetToModify") != 10 && stat == 1 && e.Int("ratioNumberActivation") is var r and > 0)
         {
             var el = e.Bool("randomTeam") ? "*" : e.Bool("useCardTypeForDamage") ? OwnElement : act.Element ?? "*";
@@ -669,7 +717,7 @@ public sealed class CardSheet
                 break;
             case 25:
                 if (mine && v > 0) GivesCrit += v;
-                if (mine && v > 0 && team) TeamCritGiven += v;
+                if (mine && v > 0 && team) { TeamCritGiven += v; TeamCritRate += v * _perTurn; }
                 if (mine && v > 0 && self) SelfCritGiven += v;
                 if (mine && v > 0 && !self && !team) Package().Crit += v;
                 break;
@@ -685,13 +733,13 @@ public sealed class CardSheet
                     var acc = _startOfGame ? -v : -v * perTurn * hit * MeanTurn;
                     GivesAccuracy += acc;
                     if (self) SelfAccuracyGiven += acc;
-                    if (team) TeamAccuracyGiven += acc;
+                    if (team) { TeamAccuracyGiven += acc; if (_startOfGame) TeamAccuracyAtStart += acc; }
                     if (!self && !team) Package().Accuracy += acc;
                 }
                 break;
             case 92:
                 if (mine && v > 0) GivesBaseDamage += gain;
-                if (mine && v > 0 && team) TeamBaseDamageGiven += gain;
+                if (mine && v > 0 && team) { TeamBaseDamageGiven += gain; if (_startOfGame) TeamBaseDamageAtStart += gain; }
                 if (mine && v > 0 && !self && !team) Package().BaseDamage += gain;
                 break;
             case 100: if (mine && v > 0) GivesHpMax += gain; break;

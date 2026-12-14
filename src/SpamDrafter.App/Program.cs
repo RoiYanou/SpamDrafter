@@ -60,5 +60,7 @@ internal static class Program
     }
 
     public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
+        AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace()
+            // Menus, listes et bulles dessinés DANS la fenêtre : ils ne débordent plus sur le Bureau, et leur ombre n'est plus coupée en coins carrés.
+            .With(new Win32PlatformOptions { OverlayPopups = true });
 }

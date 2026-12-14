@@ -257,7 +257,7 @@ public class CollectionTests : IDisposable
     }
 
     [Fact]
-    public void Accueil_invitation_a_importer_deck_par_mode_et_bonjour_stable()
+    public void Accueil_invitation_a_importer_et_deck_par_mode()
     {
         if (Make() is not { } w) return;
         var lib = new DeckLibrary(new DeckStore(Path.Combine(_dir, "h2decks")));
@@ -269,7 +269,6 @@ public class CollectionTests : IDisposable
             DeckFilter = w.Col.ShowsDeck, OwnedMode = () => w.Col.OwnedOnly, NoCards = () => w.Col.OwnedOnly && w.Col.Data.IsEmpty,
         };
         w.Col.Changed += home.Refresh;
-        var greeting = home.Greeting;
         w.Col.OwnedOnly = true;                                  // collection vide : invitation à importer
         Assert.True(home.ShowImportPrompt); Assert.False(home.ShowCreatePrompt); Assert.Null(home.LastDeck);
         foreach (var c in mine) w.Col.Data.SetLevel(c.Card.Id, 0);
@@ -280,7 +279,6 @@ public class CollectionTests : IDisposable
         var allDeck = home.LastDeck!.Id;
         w.Col.OwnedOnly = true; w.Col.OwnedOnly = false;
         Assert.Equal(allDeck, home.LastDeck!.Id);                // le deck de chaque mode reste le même pendant la session
-        Assert.Equal(greeting, home.Greeting);                   // le bonjour est le même pour les deux modes
     }
 
     [Fact]

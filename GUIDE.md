@@ -24,7 +24,7 @@ Ne le faites que si vous avez téléchargé le fichier depuis la page Releases o
 
 ### Premier lancement : les données du jeu
 
-L'installateur ne contient que le programme. Les **données du jeu** (cartes, talents, Tox, textes et illustrations, environ 30 Mo) sont un paquet séparé :
+L'installateur ne contient que le programme. Les **données du jeu** (cartes, talents, Tox, textes et illustrations, environ 130 Mo) sont un paquet séparé :
 
 - **avec Internet** : au premier lancement, SpamDrafter les télécharge tout seul (progression en haut à droite). Cliquez ensuite sur **Redémarrer pour mettre à jour** ;
 - **sans Internet** : récupérez le fichier `SpamDrafter-donnees-<version>-r<N>.zip` (sur la page Releases, depuis un autre ordinateur par exemple). Dans SpamDrafter, cliquez sur **Importer des données…** en haut à droite, choisissez ce fichier, puis cliquez sur **Redémarrer pour mettre à jour**.
@@ -37,7 +37,7 @@ L'application vérifie l'empreinte de chaque fichier du paquet avant de l'utilis
 
 À chaque démarrage, SpamDrafter regarde s'il existe une nouvelle version **du programme**, puis une nouvelle révision **des données du jeu**. Quand une mise à jour est prête, le bouton **Redémarrer pour mettre à jour** apparaît en haut à droite. Vous pouvez aussi cliquer sur **Rechercher une mise à jour**.
 
-En haut de la fenêtre, vous voyez la version du programme et celle des données (par exemple « SPAM 1.30 · 151 cartes · données révision 4 »).
+En haut de la fenêtre, vous voyez la version du programme et celle des données (par exemple « SPAM 1.32 · 151 cartes »).
 
 Les mises à jour ne touchent jamais à vos decks.
 
@@ -49,10 +49,15 @@ Dans les listes de cartes, vous pouvez **rechercher une carte** par son nom, par
 
 SpamDrafter se souvient de la dernière fois : onglet ouvert, taille et position de la fenêtre, filtres d'élément et de rareté, tri de la liste des decks.
 
+### Accueil
+
+La **carte du jour** (un clic l'affiche en grand), un deck de ta collection tiré au hasard et une astuce. Tout tient dans la fenêtre, quelle que soit sa taille.
+
 ### Bibliothèque
 
-La Bibliothèque a **quatre sous-onglets** : Cartes, Talents, Tox et Artistes.
+La Bibliothèque a **cinq sous-onglets** : Cartes, Decks, Talents, Tox et Artistes.
 
+- **Decks** : tous tes decks au même endroit, avec collections, étiquettes, favoris, sélection multiple, recherche avancée, plusieurs affichages, corbeille et « Annuler ».
 - **Talents** : les talents que des cartes possèdent, par ordre alphabétique (sans tenir compte des accents), avec une recherche. Choisir un talent affiche sa description chiffrée et la **liste des cartes qui le possèdent** (avec la place du talent sur la carte : « Talent 2 »). Cliquer sur une carte ouvre sa fiche dans « Cartes ».
 - **Tox** : les Tox du jeu par ordre alphabétique. Choisir un Tox affiche, **pour chaque rareté où il existe**, sa **valeur**, son **prix à la boutique en Spamtons** (« 45 Spamtons » ; ou « Pas vendu en boutique ») et sa description avec la valeur de cette rareté, puis les cartes qui le possèdent de base. Les passifs de talent (sans image, sans carte qui les possède de base et non vendus en boutique) ne sont pas des Tox et ne sont pas listés.
 - **Artistes** : les artistes qui ont des cartes jouables (29), par ordre alphabétique, avec le nombre de cartes de chacun ; leur lien public (réseau social) s'ouvre avec « Ouvrir le lien », et leurs cartes sont listées.
@@ -150,9 +155,61 @@ SPAM ne permet pas encore à SpamDrafter de lire ta collection : tu la saisis to
 - **Ma collection…** : **Importation complète** (les cartes défilent une à une, dans l'ordre du jeu : *Pas de talent*, *Talent 1*, *Talent 2*, *Talent 3* ou *Carte non possédée*) ou **Importation précise** (tu cherches une carte et tu règles ce que tu en possèdes). *Talent 2* veut dire que tu possèdes aussi le Talent 1, *Talent 3* que tu possèdes aussi les Talents 1 et 2.
 - Pendant l'importation complète : **Continuer plus tard** (tu reprendras où tu t'es arrêté), **Annuler l'importation** (ta collection ne change pas) et **← Carte précédente**. Ta collection n'est remplacée qu'à la fin.
 
+### Challenges
+
+Des défis de construction de deck (une espèce, une région, un élément, un budget…). Crée un deck qui remplit les conditions, puis gagne une partie dans SPAM avec ses 4 cartes : si ton compte est relié, la victoire est vérifiée automatiquement. Seules les parties jouées **après** la création du deck comptent.
+
+### Jeux
+
+Quatre jeux, renouvelés chaque jour : **Tirage du jour**, **Énigme du jour**, **Détail du jour** (une carte à reconnaître sur un détail zoomé) et **Quizz du jour**.
+
 ---
 
-## 4. Où sont mes fichiers ?
+## 4. Le compte SpamDrafter (facultatif)
+
+SpamDrafter fonctionne sans compte. Le compte sert à sauvegarder tes données en ligne et ouvre les statistiques, les succès et la collection de pin's.
+
+### Créer ton compte
+
+1. Clique sur **Connexion**, en haut de la fenêtre.
+2. Lis et accepte les conditions, puis choisis **Se connecter avec Steam**. La connexion se fait sur la page officielle de Steam : SpamDrafter ne voit jamais ton mot de passe, et ne demande pas ton adresse e-mail.
+
+### Relier ton compte SPAM
+
+Pour les statistiques et les succès :
+
+1. Dans SPAM, ajoute en ami le joueur indiqué sur la page du compte (avec son code ami).
+2. Envoie-lui en message privé le code affiché par SpamDrafter.
+
+SpamDrafter lit alors tes parties après chaque partie, même quand l'application est fermée. Tu peux délier ton compte à tout moment.
+
+### Statistiques
+
+Ton bandeau de profil (image, niveau, titre, rang, cartes et pin's mis en vitrine, poussière d'étoile obtenue), puis tes parties, tes cartes, tes tournois officiels, tes pin's et tes succès réussis. Ton profil n'est visible des autres que si tu coches **Mon profil est visible**.
+
+### Succès
+
+Niveaux, rangs, parties, thèmes élémentaires, challenges, maîtrise des cartes et succès secrets (leur condition reste cachée tant qu'ils ne sont pas réussis). Un point rouge signale une récompense à prendre : clique sur le succès réussi pour récolter sa **poussière d'étoile** (✦). Jouer une carte fait monter sa **maîtrise** ; au niveau 15, tu obtiens le titre de la carte.
+
+### Les pin's
+
+Trois pin's à collectionner par carte, plus un **pin's secret** débloqué quand les trois sont en cristal.
+
+- **Pluie d'étoiles** (100 ✦) : 5 pin's, dont 4 bronze et 1 argent ou or (l'or environ une fois sur dix). **Déluge ×10** (1 000 ✦) : dix pluies d'un coup.
+- Retomber sur un pin's le fait progresser : bronze, argent, or, puis cristal.
+- Un clic sur un pin's l'affiche en 3D. Tu peux en choisir trois pour la vitrine de ton profil.
+
+### Cosmétiques et notifications
+
+Titres, contours, bannières et vitrines se choisissent dans **Compte → Cosmétiques** ; au survol, tu vois comment les obtenir. Rejoindre le Discord depuis l'onglet **Contact** offre un contour multicolore. La cloche en haut de la fenêtre rassemble les nouveautés (succès, récompenses, cosmétiques).
+
+### Supprimer ton compte
+
+Sur la page du compte, **Supprimer mon compte** efface définitivement tout ce qui est gardé sur le serveur. Les decks de ton PC ne sont pas touchés.
+
+---
+
+## 5. Où sont mes fichiers ?
 
 | Quoi | Où |
 |---|---|
@@ -165,10 +222,10 @@ SPAM ne permet pas encore à SpamDrafter de lire ta collection : tu la saisis to
 
 Pour sauvegarder vos decks, utilisez **Sauvegarder mes decks…** dans le Deck builder (ou copiez le dossier `decks`).
 
-## 5. Désinstaller
+## 6. Désinstaller
 
 Paramètres de Windows → **Applications** → « SpamDrafter (non officiel) » → **Désinstaller**. Le programme, les données du jeu et les raccourcis sont supprimés. **Vos decks sont conservés** dans `%APPDATA%\SpamDrafter\decks`. Supprimez ce dossier vous-même si vous n'en voulez plus.
 
-## 6. Un problème ?
+## 7. Un problème ?
 
-Ouvrez un ticket (« Issues ») sur la page GitHub du projet. Indiquez la version affichée en haut de la fenêtre et la révision des données.
+Passe par l'onglet **Contact**, écris à contact@spamdrafter.com ou ouvre un ticket (« Issues ») sur la page GitHub du projet. Indique la version affichée en haut de la fenêtre. Après un plantage, SpamDrafter affiche un rapport à copier : joins-le.

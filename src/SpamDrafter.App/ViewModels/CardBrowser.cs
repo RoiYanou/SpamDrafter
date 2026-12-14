@@ -48,6 +48,31 @@ public sealed class ToggleOption : ViewModelBase
     internal void SetSilently(bool value) { _checked = value; Raise(nameof(IsChecked)); }
 }
 
+/// <summary>
+/// Case à cocher d'un filtre du jeu (« Effets » ou « Passifs »). Plusieurs cases cochées se cumulent : la carte doit les remplir toutes
+/// (comme dans le jeu). Une case dont aucune carte listable ne relève n'est pas affichée.
+/// </summary>
+public sealed class EffectOption : ViewModelBase
+{
+    private bool _checked, _visible = true;
+    private readonly Action _changed;
+    private readonly HashSet<string> _cards;
+    private readonly EffectFilter _filter;
+    public EffectOption(EffectFilter filter, string label, Avalonia.Media.Imaging.Bitmap? icon, Action changed)
+    {
+        _filter = filter; Label = label; Icon = icon; _changed = changed; _cards = filter.Cards.ToHashSet();
+    }
+    public string Id => _filter.Id;
+    public string Label { get; }
+    public Avalonia.Media.Imaging.Bitmap? Icon { get; }
+    public bool IsChecked { get => _checked; set { if (Set(ref _checked, value)) _changed(); } }
+    public bool IsVisible { get => _visible; internal set => Set(ref _visible, value); }
+    internal void SetSilently(bool value) { _checked = value; Raise(nameof(IsChecked)); }
+    /// <summary>La carte relève du filtre, d'office ou grâce à l'un des talents <paramref name="talents"/>.</summary>
+    internal bool Fits(CardItem c, IReadOnlyList<string> talents) =>
+        _cards.Contains(c.Card.Id) || _filter.Talents.TryGetValue(c.Card.Id, out var t) && t.Any(talents.Contains);
+}
+
 /// <summary>Liste de cartes filtrable (recherche, élément, rareté), partagée par la Bibliothèque et le Deck builder.</summary>
 public sealed class CardBrowser : ViewModelBase
 {
@@ -73,6 +98,11 @@ public sealed class CardBrowser : ViewModelBase
         RarityChoices = kb.Rarities.Select(r => new ToggleOption(r.Id, kb.RarityName(r.Id), Icons.Load(kb, r.Icon, 32), ChoiceChanged)).ToList();
         foreach (var c in ElementChoices) c.SetGroup(ElementChoices);
         foreach (var c in RarityChoices) c.SetGroup(RarityChoices);
+        List<EffectOption> Game(string group) => kb.EffectFilters.Where(f => f.Group == group)
+            .Select(f => new EffectOption(f, kb.Text(f.NameKey), Icons.Load(kb, f.Icon, 32), ChoiceChanged)).ToList();
+        EffectChoices = Game("effect");
+        PassiveChoices = Game("passive");
+        UpdateGameFilters();
         _element = ElementOptions[0];
         _rarity = RarityOptions[0];
         SpeciesOptions = LoreOptions("Toutes les espèces", all.Select(i => i.Lore?.Species));
@@ -92,6 +122,23 @@ public sealed class CardBrowser : ViewModelBase
     public IReadOnlyList<ToggleOption> ElementChoices { get; }
     public IReadOnlyList<ToggleOption> RarityChoices { get; }
     private void ChoiceChanged() => Refresh();
+
+    /// <summary>Filtres du jeu : « Effets » et « Passifs ».</summary>
+    public IReadOnlyList<EffectOption> EffectChoices { get; }
+    public IReadOnlyList<EffectOption> PassiveChoices { get; }
+    public bool HasEffectChoices => EffectChoices.Any(o => o.IsVisible);
+    public bool HasPassiveChoices => PassiveChoices.Any(o => o.IsVisible);
+    public bool HasGameFilters => HasEffectChoices || HasPassiveChoices;
+    private IEnumerable<EffectOption> GameChoices => EffectChoices.Concat(PassiveChoices);
+    private IReadOnlyList<string> TalentsOf(CardItem c) => _collection?.AllowedTalents(c) ?? c.Card.Talents;
+    private List<EffectOption> CheckedGameChoices() => GameChoices.Where(o => o.IsChecked && o.IsVisible).ToList();
+    /// <summary>N'affiche que les filtres dont au moins une carte listable (possédée, en mode « possédées ») relève.</summary>
+    private void UpdateGameFilters()
+    {
+        var pool = _all.Where(c => _collection?.Shows(c) ?? true).ToList();
+        foreach (var o in GameChoices) o.IsVisible = pool.Any(c => o.Fits(c, TalentsOf(c)));
+        Raise(nameof(HasEffectChoices)); Raise(nameof(HasPassiveChoices)); Raise(nameof(HasGameFilters));
+    }
     private static List<string> Checked(IEnumerable<ToggleOption> choices) => choices.Where(c => c.IsChecked).Select(c => c.Id).ToList();
     private static void SetChecks(IEnumerable<ToggleOption> choices, IEnumerable<string> ids)
     {
@@ -208,7 +255,7 @@ public sealed class CardBrowser : ViewModelBase
     public bool FiltersCollapsed { get => _filtersCollapsed; set { if (Set(ref _filtersCollapsed, value)) { Raise(nameof(FiltersVisible)); Raise(nameof(FiltersToggleText)); } } }
     public bool FiltersVisible => !_filtersCollapsed;
     /// <summary>Au moins un filtre (recherche, élément, rareté, lore) est actif.</summary>
-    public bool AnyFilterActive => _search.Trim().Length > 0 || Checked(ElementChoices).Count > 0 || Checked(RarityChoices).Count > 0 || HasLoreFilter;
+    public bool AnyFilterActive => _search.Trim().Length > 0 || Checked(ElementChoices).Count > 0 || Checked(RarityChoices).Count > 0 || CheckedGameChoices().Count > 0 || HasLoreFilter;
     public string FiltersToggleText => _filtersCollapsed ? "Filtres ▾" : "Filtres ▴";
     public CardItem? Selected { get => _selected; set => Set(ref _selected, value); }
     /// <summary>Retrouve les filtres élément et rareté retenus (un identifiant disparu est ignoré).</summary>
@@ -217,16 +264,20 @@ public sealed class CardBrowser : ViewModelBase
         if (saved is null) return;
         SetChecks(ElementChoices, (saved.Element ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Where(id => ElementChoices.Any(c => c.Id == id)));
         SetChecks(RarityChoices, (saved.Rarity ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Where(id => RarityChoices.Any(c => c.Id == id)));
+        var effects = (saved.Effects ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+        foreach (var o in GameChoices) o.SetSilently(effects.Contains(o.Id));
         Species = SpeciesOptions.FirstOrDefault(o => o.Id == saved.Species) ?? SpeciesOptions[0];
         Region = RegionOptions.FirstOrDefault(o => o.Id == saved.Region) ?? RegionOptions[0];
         Chronology = ChronologyOptions.FirstOrDefault(o => o.Id == saved.Chronology) ?? ChronologyOptions[0];
         Sort = SortOptions.FirstOrDefault(o => o.Id == saved.Sort) ?? SortOptions[0];
         SyncLoreKind();
+        Refresh();
         FiltersCollapsed = saved.FiltersCollapsed ?? true;
     }
 
     public BrowserSettings CaptureFilters() => new()
     {
+        Effects = GameChoices.Where(o => o.IsChecked).Select(o => o.Id).ToList() is { Count: > 0 } fx ? string.Join(",", fx) : null,
         Element = Checked(ElementChoices) is { Count: > 0 } els ? string.Join(",", els) : null,
         Rarity = Checked(RarityChoices) is { Count: > 0 } ras ? string.Join(",", ras) : null, Species = _species.Id, Region = _region.Id, Chronology = _chronology.Id, Sort = _sort.Id, FiltersCollapsed = _filtersCollapsed,
     };
@@ -237,6 +288,7 @@ public sealed class CardBrowser : ViewModelBase
         _search = ""; _element = ElementOptions[0]; _rarity = RarityOptions[0];
         SetChecks(ElementChoices, Array.Empty<string>()); SetChecks(RarityChoices, Array.Empty<string>());
         _species = SpeciesOptions[0]; _region = RegionOptions[0]; _chronology = ChronologyOptions[0];
+        foreach (var o in GameChoices) o.SetSilently(false);
         foreach (var n in new[] { nameof(Search), nameof(Element), nameof(Rarity), nameof(Species), nameof(Region), nameof(Chronology) }) Raise(n);
         SyncLoreKind();
         Refresh();
@@ -254,8 +306,10 @@ public sealed class CardBrowser : ViewModelBase
 
     private void Refresh()
     {
-        var els = Checked(ElementChoices); var ras = Checked(RarityChoices);
+        UpdateGameFilters();
+        var els = Checked(ElementChoices); var ras = Checked(RarityChoices); var game = CheckedGameChoices();
         var shown = _all.Where(c => (_collection?.Shows(c) ?? true) && (ExtraFilter?.Invoke(c) ?? true) && (els.Count == 0 || els.Contains(c.Card.Element)) && (ras.Count == 0 || ras.Contains(c.Card.Rarity))
+                                    && game.All(o => o.Fits(c, TalentsOf(c)))
                                     && c.Matches(_search, null, null, _species?.Id, _region?.Id, _chronology?.Id));
         SyncItems(Sorted(shown).ToList());
         Raise(nameof(CountText)); Raise(nameof(HasLoreFilter)); Raise(nameof(AdvancedHeader)); Raise(nameof(LoreSummary)); Raise(nameof(AnyFilterActive)); Raise(nameof(FiltersToggleText));

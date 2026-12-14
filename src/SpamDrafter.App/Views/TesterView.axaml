@@ -15,7 +15,7 @@
     <!-- Choix du deck : mêmes recherche, tri et filtres que « Mes decks » du Builder (partagés). -->
     <Border Classes="panel" Padding="14">
     <DockPanel>
-      <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Choisir un deck" FontSize="22" Foreground="{StaticResource BrushYellow}" Margin="-24,-12,-24,-2" />
+      <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Choisir un deck" FontSize="22" Foreground="{StaticResource BrushTitleText}" Margin="-24,-12,-24,-2" />
       <StackPanel DockPanel.Dock="Top" Spacing="8">
         <TextBlock Text="{Binding Message}" Classes="good" TextWrapping="Wrap" Margin="0,0,0,4" />
         <StackPanel Spacing="8" Margin="0,0,0,6" DataContext="{Binding Decks}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -33,7 +33,7 @@
               <ComboBox ItemsSource="{Binding OriginOptions}" SelectedItem="{Binding OriginFilter}" HorizontalAlignment="Stretch" />
               <ComboBox ItemsSource="{Binding TagOptions}" SelectedItem="{Binding TagFilter}" HorizontalAlignment="Stretch" />
               <WrapPanel ItemSpacing="10" LineSpacing="6">
-                <CheckBox Content="★ Favoris seulement" IsChecked="{Binding FavoritesOnly}" />
+                <CheckBox Content="⭐ Favoris seulement" IsChecked="{Binding FavoritesOnly}" />
                 <Button Content="Réinitialiser" Command="{Binding ClearDeckFiltersCommand}" FontSize="12" Padding="10,4" />
               </WrapPanel>
             </StackPanel>
@@ -63,7 +63,7 @@
     <!-- Le deck à tester -->
     <Border Grid.Column="2" Classes="panel" Padding="14">
     <DockPanel>
-      <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Tester" FontSize="22" Foreground="{StaticResource BrushYellow}" Margin="-24,-12,-24,-2" />
+      <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Tester" FontSize="22" Foreground="{StaticResource BrushTitleText}" Margin="-24,-12,-24,-2" />
       <!-- Deux modes : un deck (note et fiche) ou deux decks (confrontation) -->
       <!-- Mêmes sous-onglets que « Cartes / Talents / Tox / Artistes » de la Bibliothèque : en-têtes seuls, le contenu est dessous. -->
       <TabControl DockPanel.Dock="Top" SelectedIndex="{Binding ModeIndex}">
@@ -83,7 +83,6 @@
       <!-- Aucun deck choisi -->
       <StackPanel IsVisible="{Binding ShowNoSelection}" Spacing="8" Margin="0,16,0,0">
         <TextBlock Text="Choisis un deck à gauche pour le tester." TextWrapping="Wrap" />
-        <TextBlock Text="Seuls les decks de 4 cartes peuvent être testés." Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
       </StackPanel>
       <!-- Un deck choisi -->
       <ScrollViewer IsVisible="{Binding HasSelection}">
@@ -119,6 +118,13 @@
               </WrapPanel>
               <ProgressBar Classes="gauge" Minimum="0" Maximum="100" Value="{Binding Gauge}" Height="8" />
               <TextBlock Text="{Binding NoteExplanation}" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+          <!-- Fiche gardée en mémoire avant un changement des fiches : on propose de la recalculer. -->
+          <Border IsVisible="{Binding IsSheetOutdated}" Background="#33FFC83D" BorderBrush="{StaticResource BrushYellow}" BorderThickness="1" CornerRadius="10" Padding="12,8">
+            <StackPanel Spacing="6">
+              <TextBlock Text="Cette fiche a été calculée avant une mise à jour des fiches." TextWrapping="Wrap" />
+              <Button Content="Mettre à jour la fiche" Command="{Binding UpdateSheetCommand}" HorizontalAlignment="Left" />
             </StackPanel>
           </Border>
           <TextBlock Text="{Binding ReportTitle}" Classes="title" FontSize="16" TextWrapping="Wrap" IsVisible="{Binding HasReport}" />
@@ -241,7 +247,5 @@
       </ScrollViewer>
     </DockPanel>
     </Border>
-    <Button x:Name="ResetLayout" Grid.ColumnSpan="3" Content="Réinitialiser les dimensions" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top"
-            Margin="0,16,22,0" Padding="10,4" FontSize="12" Classes="info" ZIndex="20" ToolTip.Tip="Remet les colonnes à leur largeur d'origine" />
   </Grid>
 </UserControl>

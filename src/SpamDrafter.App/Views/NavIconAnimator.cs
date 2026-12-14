@@ -327,6 +327,93 @@ public sealed class NavIconAnimator
         }
     }
 
+    // ------------------------------------------------------------------ Statistiques
+    /// <summary>
+    /// Les trois barres montent et descendent en se décalant. On change leur hauteur et leur position (jamais une échelle, qui déformerait
+    /// aussi le trait du contour) : le bas de chaque barre reste donc exactement au même niveau.
+    /// </summary>
+    public void AddStats(Button button, Shape[] bars)
+    {
+        var bottoms = bars.Select(b => Canvas.GetTop(b) + b.Height).ToArray();
+        var heights = bars.Select(b => b.Height).ToArray();
+        Add(button, new StatsIcon(bars, heights, bottoms));
+    }
+
+    private sealed class StatsIcon(Shape[] bars, double[] heights, double[] bottoms) : Icon
+    {
+        private bool _active;
+        private void Set(int i, double scale)
+        {
+            var h = heights[i] * scale;
+            bars[i].Height = h;
+            Canvas.SetTop(bars[i], bottoms[i] - h);
+        }
+
+        public override bool Step(double dt)
+        {
+            if (!Hover)
+            {
+                if (!_active) return false;
+                _active = false; Time = 0;
+                for (var i = 0; i < bars.Length; i++) Set(i, 1);
+                return false;
+            }
+            _active = true;
+            Time += dt;
+            for (var i = 0; i < bars.Length; i++)
+                Set(i, 0.45 + 0.7 * (0.5 + 0.5 * Math.Sin(Time * 3.6 + i * 2.1)));
+            return true;
+        }
+    }
+
+    // ------------------------------------------------------------------ Succès
+    /// <summary>L'étoile se balance doucement et un reflet blanc la balaie en diagonale, de temps en temps, comme sur un objet poli.</summary>
+    public void AddStar(Button button, Shape star, Shape glow)
+    {
+        var tilt = new RotateTransform(0);
+        star.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+        star.RenderTransform = tilt;
+        glow.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+        glow.RenderTransform = tilt;
+        var stops = new GradientStops();
+        for (var k = 0; k < 5; k++) stops.Add(new GradientStop(Colors.Transparent, k / 4.0));
+        glow.Fill = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative), GradientStops = stops };
+        glow.Opacity = 1;
+        Add(button, new StarIcon(tilt, stops));
+    }
+
+    private sealed class StarIcon(RotateTransform tilt, GradientStops stops) : Icon
+    {
+        private bool _active;
+        private static readonly Color Shine = Color.FromArgb(235, 255, 255, 255);
+        public override bool Step(double dt)
+        {
+            if (!Hover)
+            {
+                if (!_active) return false;
+                _active = false; Time = 0;
+                tilt.Angle = 0;
+                SetBand(-1);
+                return false;
+            }
+            _active = true;
+            Time += dt;
+            tilt.Angle = 9 * Math.Sin(Time * 3.0);
+            // Un passage de reflet toutes les 1,6 s : 0,9 s de balayage puis une pause.
+            var phase = Time % 1.6;
+            SetBand(phase < 0.9 ? -0.2 + 1.4 * (phase / 0.9) : -1);
+            return true;
+        }
+
+        private void SetBand(double p)
+        {
+            const double w = 0.14;
+            if (p < -0.5) { for (var k = 0; k < 5; k++) { stops[k].Color = Colors.Transparent; stops[k].Offset = k / 4.0; } return; }
+            double[] offs = [0, Math.Clamp(p - w, 0, 1), Math.Clamp(p, 0, 1), Math.Clamp(p + w, 0, 1), 1];
+            for (var k = 0; k < 5; k++) { stops[k].Offset = offs[k]; stops[k].Color = k is 1 or 2 or 3 ? (k == 2 ? Shine : Color.FromArgb(0, 255, 255, 255)) : Colors.Transparent; }
+        }
+    }
+
     // ------------------------------------------------------------------ Contact
     public void AddContact(Button button, Shape dot1, Shape dot2, Shape dot3)
     {

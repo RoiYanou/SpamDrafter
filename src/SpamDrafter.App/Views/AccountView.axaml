@@ -1,0 +1,231 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SpamDrafter.App.ViewModels"
+             x:Class="SpamDrafter.App.Views.AccountView"
+             xmlns:v="using:SpamDrafter.App.Views"
+             xmlns:a="using:SpamDrafter.Core.Account"
+             x:DataType="vm:AccountViewModel">
+  <UserControl.Resources>
+    <DataTemplate x:Key="MatchTemplate" x:DataType="vm:MatchLine">
+      <Border Background="#22000000" CornerRadius="8" Padding="10,6" Margin="0,0,0,6">
+        <StackPanel Spacing="2">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{Binding Result}" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" FontSize="13" />
+            <TextBlock Text="{Binding Header}" FontSize="13" />
+          </StackPanel>
+          <TextBlock Text="{Binding Mine}" TextWrapping="Wrap" FontSize="12" />
+          <TextBlock Text="{Binding Theirs}" TextWrapping="Wrap" FontSize="12" Opacity="0.7" />
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+  <!-- Compte SpamDrafter (facultatif), par-dessus l'onglet en cours : accord puis connexion Steam, ou compte connecté. -->
+  <Border Background="#99120A24" IsVisible="{Binding IsOpen}" PointerPressed="Backdrop_PointerPressed">
+    <Border Classes="panel" Background="{StaticResource BrushPanelSolid}" BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="2"
+            Padding="24" Margin="36,28" Width="620" MaxHeight="680" HorizontalAlignment="Center" VerticalAlignment="Center"
+            BoxShadow="0 12 40 0 #AA000000" PointerPressed="Panel_PointerPressed">
+      <Grid RowDefinitions="Auto,*,Auto">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Classes="title" Text="Compte SpamDrafter" FontSize="26" />
+          <Button Grid.Column="1" Content="Fermer" Command="{Binding CloseCommand}" Padding="12,4" VerticalAlignment="Center" />
+        </Grid>
+
+        <ScrollViewer Grid.Row="1" Margin="0,14,0,0">
+          <StackPanel Spacing="12">
+            <!-- ===== Pas connecté : accord puis bouton Steam ===== -->
+            <StackPanel Spacing="12" IsVisible="{Binding IsDisconnected}">
+              <TextBlock Text="{Binding ConsentTitle}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" />
+              <ItemsControl ItemsSource="{Binding ConsentSections}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ConsentSection">
+                    <StackPanel Spacing="2" Margin="0,0,0,10">
+                      <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" FontSize="14" />
+                      <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13" Opacity="0.88" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <CheckBox IsChecked="{Binding Accepted}">
+                <TextBlock Text="J'ai lu et j'accepte ces conditions" FontWeight="SemiBold" />
+              </CheckBox>
+              <Button Classes="primary" Command="{Binding LoginCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="12,10">
+                <TextBlock Text="Se connecter avec Steam" FontWeight="SemiBold" />
+              </Button>
+              <TextBlock Classes="hint" TextWrapping="Wrap" Text="Ton navigateur va s'ouvrir sur la page officielle de Steam." />
+            </StackPanel>
+
+            <!-- ===== Connexion en cours dans le navigateur ===== -->
+            <StackPanel Spacing="12" IsVisible="{Binding Waiting}">
+              <TextBlock Text="Termine la connexion dans ton navigateur…" FontSize="18" FontWeight="Bold" />
+              <TextBlock TextWrapping="Wrap" Opacity="0.85" Text="Connecte-toi sur la page de Steam qui vient de s'ouvrir, puis reviens ici." />
+              <Button Content="Annuler" Command="{Binding CancelLoginCommand}" HorizontalAlignment="Left" Padding="14,6" />
+            </StackPanel>
+
+            <!-- ===== Connecté ===== -->
+
+            <!-- Onglets du compte connecté. -->
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsConnected}">
+              <Button Classes="toggle" Classes.on="{Binding IsAccountTab}" Content="Compte" Command="{Binding AccountTabCommand}" Padding="14,6" CornerRadius="14" />
+              <Button Classes="toggle" Classes.on="{Binding IsCosmeticsTab}" Content="Cosmétiques" Command="{Binding CosmeticsTabCommand}" Padding="14,6" CornerRadius="14" />
+            </StackPanel>
+
+            <!-- ===== Cosmétiques ===== -->
+            <StackPanel Spacing="14" IsVisible="{Binding IsCosmeticsTab}">
+              <TextBlock Text="{Binding Profile.Look.Status}" TextWrapping="Wrap" FontSize="12" Opacity="0.85" />
+              <!-- Testeurs seulement (liste tenue sur le serveur). -->
+              <Button Content="👑 Voir tous les cosmétiques (visible par toi seulement)" Click="Gallery_Click" IsVisible="{Binding Pins.IsTester, FallbackValue=False}" FontSize="12" Padding="12,6" />
+              <StackPanel Spacing="10" DataContext="{Binding Profile.Look}" x:DataType="vm:CosmeticsPanel">
+                <ItemsControl ItemsSource="{Binding Tabs}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CosmeticTab">
+                      <Button Classes="toggle" Classes.on="{Binding IsSelected}" Content="{Binding Name}" Padding="12,5" CornerRadius="14" Margin="0,0,6,6"
+                              Command="{Binding $parent[ItemsControl].((vm:CosmeticsPanel)DataContext).SelectCommand}" CommandParameter="{Binding}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding Items}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CosmeticItem">
+                      <Border Background="#22000000" CornerRadius="10" Padding="12,8" Margin="0,0,0,6">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                          <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" FontWeight="Bold" />
+                            <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" Opacity="0.8" />
+                            <TextBlock Text="{Binding How}" FontSize="11" TextWrapping="Wrap" Foreground="#FFC93C" />
+                          </StackPanel>
+                          <Button Grid.Column="1" Content="{Binding State}" IsEnabled="{Binding CanChoose}" Padding="12,5" VerticalAlignment="Center"
+                                  Command="{Binding $parent[ItemsControl].((vm:CosmeticsPanel)DataContext).ChooseCommand}" CommandParameter="{Binding}" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <!-- Titres de cartes : recherche et pages, pour ne pas faire défiler des dizaines de lignes. -->
+                <StackPanel Spacing="8" IsVisible="{Binding HasCardTitles}">
+                  <TextBlock Text="Titres de cartes" FontSize="15" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" />
+                  <TextBox Text="{Binding Search}" PlaceholderText="Chercher un titre ou une carte..." MaxLength="60" />
+                  <ItemsControl ItemsSource="{Binding CardTitles}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:CosmeticItem">
+                        <Button Classes="toggle" Classes.on="{Binding Selected}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,5" Margin="0,0,6,6" CornerRadius="10"
+                                Command="{Binding $parent[ItemsControl].((vm:CosmeticsPanel)DataContext).ChooseCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding How}">
+                          <StackPanel>
+                            <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding CardName}" FontSize="10" Opacity="0.75" TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Button Content="◀" Command="{Binding PreviousCommand}" IsVisible="{Binding HasPages}" Padding="12,4" />
+                    <TextBlock Grid.Column="1" Text="{Binding PageText}" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Content="▶" Command="{Binding NextCommand}" IsVisible="{Binding HasPages}" Padding="12,4" />
+                  </Grid>
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+
+            <!-- ===== Compte ===== -->
+            <StackPanel Spacing="12" IsVisible="{Binding IsAccountTab}">
+              <TextBlock Text="Tu es connecté" FontSize="18" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" />
+              <Border Background="#22000000" BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="Identifiant Steam" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" />
+                  <SelectableTextBlock Text="{Binding SteamId}" FontSize="14" FontWeight="Bold" />
+                  <TextBlock Text="{Binding CreatedText}" FontSize="12" Opacity="0.8" Margin="0,4,0,0" />
+                </StackPanel>
+              </Border>
+              <!-- Compte SPAM relié -->
+              <Border IsVisible="{Binding IsSpamLinked}" Background="#22000000" BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="Compte SPAM" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" />
+                    <SelectableTextBlock Text="{Binding SpamPseudo}" FontSize="14" FontWeight="Bold" />
+                    <TextBlock Text="{Binding SpamLinkedText}" FontSize="12" Opacity="0.8" Margin="0,4,0,0" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Content="Délier" Command="{Binding UnlinkCommand}" Padding="12,4" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+              <!-- Relier son compte SPAM -->
+              <Border IsVisible="{Binding IsSpamUnlinked}" Background="#22000000" BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Padding="12,10">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="Relier ton compte SPAM" FontSize="15" FontWeight="Bold" />
+                  <TextBlock Text="{Binding LinkSteps}" TextWrapping="Wrap" FontSize="13" Opacity="0.9" LineHeight="20" />
+                  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                    <Border Background="#33000000" BorderBrush="{StaticResource BrushYellow}" BorderThickness="1.5" CornerRadius="8" Padding="12,6"
+                            IsVisible="{Binding HasLinkCode}">
+                      <SelectableTextBlock Text="{Binding LinkCodeText}" FontSize="26" FontWeight="Bold" LetterSpacing="3"
+                                           Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" />
+                    </Border>
+                    <Button Grid.Column="1" Classes="primary" Content="Copier" Click="CopyCode_Click" IsVisible="{Binding HasLinkCode}"
+                            Padding="16,6" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Content="Nouveau code" Command="{Binding NewCodeCommand}" Padding="12,6" VerticalAlignment="Center" />
+                  </Grid>
+                  <TextBlock Text="{Binding LinkCodeHint}" TextWrapping="Wrap" FontSize="12" Opacity="0.85" />
+                  <TextBlock Classes="hint" TextWrapping="Wrap" FontSize="12"
+                             Text="En reliant ton compte, SpamDrafter garde l'identifiant et le pseudo de ton compte SPAM. Tu peux le délier à tout moment." />
+                </StackPanel>
+              </Border>
+              <Border IsVisible="{Binding NeedsUsageConsent}" Background="#22000000" BorderBrush="{StaticResource BrushYellow}" BorderThickness="1.5" CornerRadius="10" Padding="12,10">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="Statistiques d'utilisation" FontSize="15" FontWeight="Bold" />
+                  <TextBlock Text="{Binding UsageText}" TextWrapping="Wrap" FontSize="13" Opacity="0.9" />
+                  <Button Classes="primary" Content="J'accepte" Command="{Binding AcceptUsageCommand}" Padding="14,6" />
+                </StackPanel>
+              </Border>
+              <!-- Sauvegarde en ligne -->
+              <Border IsVisible="{Binding NeedsBackupConsent}" Background="#22000000" BorderBrush="{StaticResource BrushYellow}" BorderThickness="1.5" CornerRadius="10" Padding="12,10">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="Sauvegarde en ligne" FontSize="15" FontWeight="Bold" />
+                  <TextBlock Text="{Binding BackupText}" TextWrapping="Wrap" FontSize="13" Opacity="0.9" />
+                  <Button Classes="primary" Content="J'accepte, sauvegarder mes données" Command="{Binding AcceptBackupCommand}" Padding="14,6" />
+                </StackPanel>
+              </Border>
+              <Border IsVisible="{Binding IsBackupOn}" Background="#22000000" BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8">
+                <StackPanel Spacing="6">
+                  <TextBlock Text="Sauvegarde en ligne" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" />
+                  <TextBlock Text="{Binding SyncText}" TextWrapping="Wrap" FontSize="13" />
+                  <StackPanel Spacing="6" IsVisible="{Binding HasPendingData}">
+                    <TextBlock Text="Des données de ton compte ont été récupérées. Redémarre SpamDrafter pour les retrouver." TextWrapping="Wrap" FontWeight="SemiBold" />
+                    <Button Classes="primary" Content="Redémarrer maintenant" Command="{Binding RestartCommand}" Padding="14,6" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+              <!-- Profil vu par les autres -->
+              <Border IsVisible="{Binding CanShowStats}" Background="#22000000" BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8">
+                <StackPanel Spacing="6">
+                  <TextBlock Text="Mon profil" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" />
+                  <CheckBox IsChecked="{Binding Profile.IsPublic}" Content="Mon profil est visible des autres utilisateurs" />
+                  <Button Content="Actualiser mes statistiques" Command="{Binding Profile.RefreshCommand}" Padding="12,4" />
+                  <TextBlock Text="{Binding Profile.Status}" TextWrapping="Wrap" FontSize="12" Opacity="0.85" />
+                </StackPanel>
+              </Border>
+              <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding !ConfirmingDelete}">
+                <Button Content="Se déconnecter" Command="{Binding LogoutCommand}" Padding="14,6" />
+                <Button Content="Supprimer mon compte" Command="{Binding AskDeleteCommand}" Padding="14,6" Foreground="#FF8A8A" />
+              </StackPanel>
+              <Border IsVisible="{Binding ConfirmingDelete}" Background="#33B03030" BorderBrush="#FF8A8A" BorderThickness="1.5" CornerRadius="10" Padding="14,10">
+                <StackPanel Spacing="10">
+                  <TextBlock TextWrapping="Wrap" FontWeight="SemiBold"
+                             Text="Supprimer ton compte efface définitivement tout ce qui est gardé sur le serveur. Tes decks et tes données sur ce PC ne sont pas touchés." />
+                  <TextBlock TextWrapping="Wrap" Text="Pour confirmer, écris « confirmer » ci-dessous." />
+                  <TextBox Text="{Binding DeleteWord}" PlaceholderText="confirmer" MaxLength="20" Width="240" HorizontalAlignment="Left" />
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button Content="Oui, supprimer définitivement" Command="{Binding DeleteCommand}" IsEnabled="{Binding CanDelete}" Padding="14,6" Background="#B03030" Foreground="White" />
+                    <Button Content="Non, garder mon compte" Command="{Binding CancelDeleteCommand}" Padding="14,6" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+
+        <TextBlock Grid.Row="2" Text="{Binding Message}" IsVisible="{Binding HasMessage}" Margin="0,12,0,0"
+                   Foreground="{StaticResource BrushYellow}" TextWrapping="Wrap" FontWeight="SemiBold" />
+      </Grid>
+    </Border>
+  </Border>
+</UserControl>

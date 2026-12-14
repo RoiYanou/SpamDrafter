@@ -4,13 +4,40 @@
              xmlns:v="using:SpamDrafter.App.Views"
              x:Class="SpamDrafter.App.Views.HomeView"
              x:DataType="vm:HomeViewModel">
+  <UserControl.Styles>
+    <!-- Survol d'un panneau (accueil seulement ; la classe « hot » est posée par HomeView.axaml.cs et reste tant qu'une info-bulle du panneau est ouverte) : comme une carte, en plus léger, avec un petit rebond ; les bords s'éclairent. Coupé par « Désactiver les animations ». -->
+    <!-- Même nombre d'ombres au repos et au survol (la dernière est invisible au repos) : c'est ce qui permet au halo d'apparaître en fondu. -->
+    <Style Selector="Border.panel">
+      <Setter Property="BoxShadow" Value="0 8 24 0 #45000000, 0 0 14 1 #00FFFFFF, inset 0 0 12 0 #00FFFFFF" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.32" Easing="BackEaseOut" />
+          <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.25" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.panel.hot">
+      <Setter Property="RenderTransform" Value="translateY(-2px) scale(1.006)" />
+      <Setter Property="BoxShadow" Value="0 8 24 0 #45000000, 0 0 14 1 #66FFFFFF, inset 0 0 12 0 #26FFFFFF" />
+    </Style>
+    <!-- Clic : le panneau s'enfonce un instant (classe « pop » posée 120 ms), puis rebondit grâce à la transition ci-dessus. -->
+    <Style Selector="Border.panel.pop">
+      <Setter Property="RenderTransform" Value="scale(0.97)" />
+    </Style>
+    <Style Selector="Window.reduce Border.panel">
+      <Setter Property="Transitions" Value="{x:Null}" />
+    </Style>
+    <Style Selector="Window.reduce Border.panel.hot">
+      <Setter Property="RenderTransform" Value="none" />
+    </Style>
+  </UserControl.Styles>
   <Grid>
-  <!-- Le contenu qui défile s'estompe en bas (et un peu en haut) de la boîte au lieu d'être coupé net, comme les listes des autres pages. -->
-  <ScrollViewer Classes="fade">
-    <StackPanel Margin="24" Spacing="14">
-      <StackPanel Spacing="2">
-        <TextBlock x:Name="GreetingText" Classes="title" Text="{Binding Greeting}" ToolTip.Tip="{Binding GreetingLanguage}" FontSize="{StaticResource FontSizeTitle}" />
-      </StackPanel>
+  <!-- Ambiance du mois, par-dessus l'accueil (aucun clic intercepté). -->
+  <v:MonthEffect x:Name="MonthFx" ZIndex="5" />
+  <Grid RowDefinitions="*,Auto">
+  <!-- Jamais de défilement : tout l'accueil tient dans la fenêtre, en rétrécissant s'il le faut. -->
+  <v:FitToHeight>
+    <StackPanel Margin="24,24,24,10" Spacing="14" VerticalAlignment="Center">
       <!-- Vedette : la carte du jour, grande, sur un fond doré lumineux (à gauche) ; à droite, sa présentation puis le deck du moment. -->
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="18">
         <!-- Ornement : double cadre doré lumineux, projecteur doré derrière la carte et étoiles autour du titre. -->
@@ -26,7 +53,7 @@
           <StackPanel Spacing="14" HorizontalAlignment="Center" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
               <TextBlock Text="✦" FontSize="20" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" IsHitTestVisible="False" />
-              <TextBlock Classes="title glow" Text="Carte du jour" FontSize="28" Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" />
+              <TextBlock Classes="title glow" Text="Carte du jour" FontSize="28" Foreground="{StaticResource BrushTitleText}" HorizontalAlignment="Center" />
               <TextBlock Text="✦" FontSize="20" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" IsHitTestVisible="False" />
             </StackPanel>
             <Border x:Name="CardOfDayBox" Width="340" Height="500" Cursor="Hand" Background="Transparent" ToolTip.Tip="Cliquer pour voir la carte en grand">
@@ -39,7 +66,7 @@
           <!-- Mot d'accueil. -->
           <Border Classes="panel" BorderBrush="{StaticResource BrushYellow}" BorderThickness="1">
             <StackPanel Spacing="10">
-              <TextBlock Classes="title glow" Text="Bienvenue sur SpamDrafter !" FontSize="34" Foreground="{StaticResource BrushYellow}" TextWrapping="Wrap" />
+              <TextBlock Classes="title glow" Text="Bienvenue sur SpamDrafter !" FontSize="34" Foreground="{StaticResource BrushTitleText}" TextWrapping="Wrap" />
               <TextBlock FontSize="17" TextWrapping="Wrap" LineHeight="25"
                          Text="SpamDrafter est une application gratuite et non officielle du jeu SPAM (spamgame.com). Elle a été créée par un fan dans le but de faciliter et d'enrichir l'expérience de jeu des joueurs. L'application est en constante évolution. Si vous rencontrez un bug, n'hésitez pas à le signaler dans l'onglet « Contact » en bas à gauche !" />
             </StackPanel>
@@ -48,7 +75,7 @@
           <Border Grid.Row="1" Classes="panel">
             <StackPanel Spacing="12" VerticalAlignment="Center">
               <TextBlock Text="{Binding DeckMention}" Classes="hot" FontSize="17" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center" IsVisible="{Binding HasLastDeck}" />
-              <TextBlock Classes="title glow" Text="{Binding LastDeckTitle}" FontSize="22" Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" IsVisible="{Binding HasLastDeck}" />
+              <TextBlock Classes="title glow" Text="{Binding LastDeckTitle}" FontSize="22" Foreground="{StaticResource BrushTitleText}" HorizontalAlignment="Center" IsVisible="{Binding HasLastDeck}" />
               <Viewbox Stretch="Uniform" MaxHeight="300" ClipToBounds="False" IsVisible="{Binding HasLastDeck}">
                 <ItemsControl ItemsSource="{Binding LastDeckChips}" ItemTemplate="{StaticResource DeckChipHome}" Margin="0,0,0,16" ClipToBounds="False">
                   <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="14" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -56,11 +83,11 @@
               </Viewbox>
               <Button Classes="primary" Content="Ouvrir le deck" Command="{Binding OpenLastDeckCommand}" HorizontalAlignment="Center" Padding="16,8" IsVisible="{Binding HasLastDeck}" />
               <StackPanel Spacing="14" HorizontalAlignment="Center" IsVisible="{Binding ShowImportPrompt}">
-                <TextBlock Text="Importe tes cartes SPAM en 5 minutes !" Classes="title glow" FontSize="24" Foreground="{StaticResource BrushYellow}" TextAlignment="Center" TextWrapping="Wrap" />
+                <TextBlock Text="Importe tes cartes SPAM en 5 minutes !" Classes="title glow" FontSize="24" Foreground="{StaticResource BrushTitleText}" TextAlignment="Center" TextWrapping="Wrap" />
                 <Button Classes="primary" Content="Importer" Command="{Binding OpenImportCommand}" HorizontalAlignment="Center" Padding="20,10" FontSize="16" />
               </StackPanel>
               <StackPanel Spacing="14" HorizontalAlignment="Center" IsVisible="{Binding ShowCreatePrompt}">
-                <TextBlock Text="Pas de deck ? Essaye d'en créer un !" Classes="title glow" FontSize="24" Foreground="{StaticResource BrushYellow}" TextAlignment="Center" TextWrapping="Wrap" />
+                <TextBlock Text="Pas de deck ? Essaye d'en créer un !" Classes="title glow" FontSize="24" Foreground="{StaticResource BrushTitleText}" TextAlignment="Center" TextWrapping="Wrap" />
                 <Button Classes="primary" Content="Aller au Deck Builder" Command="{Binding OpenBuilderCommand}" HorizontalAlignment="Center" Padding="20,10" FontSize="16" />
               </StackPanel>
             </StackPanel>
@@ -70,43 +97,24 @@
       <Border Classes="panel">
         <!-- Bandeau « breaking news » : l'astuce défile de gauche à droite (s'arrête sous la souris pour pouvoir cliquer sur un nom). -->
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-          <TextBlock Classes="title glow" Text="Astuce" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" />
+          <TextBlock Classes="title glow" Text="Astuce" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource BrushTitleText}" VerticalAlignment="Center" />
           <Border x:Name="TipViewport" Grid.Column="1" Height="30" ClipToBounds="True" Background="Transparent">
             <Canvas x:Name="TipTrack" />
           </Border>
         </Grid>
       </Border>
-      <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
-        <Border Classes="panel">
-          <StackPanel Spacing="6">
-            <TextBlock Classes="title" Text="Nouveautés" FontSize="{StaticResource FontSizeLead}" />
-            <ItemsControl ItemsSource="{Binding News}">
-              <ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,4" /></DataTemplate></ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </Border>
-        <Border Grid.Column="1" Classes="panel">
-          <StackPanel Spacing="8">
-            <TextBlock Classes="title" Text="Succès" FontSize="{StaticResource FontSizeLead}" />
-            <ItemsControl ItemsSource="{Binding Achievements}">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:Achievement">
-                  <Border Classes="badge" Classes.done="{Binding Done}" Margin="0,0,6,6" Padding="10,3" CornerRadius="14" BorderThickness="1">
-                    <TextBlock Text="{Binding Text}" FontSize="12" />
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </Border>
-      </Grid>
     </StackPanel>
-  </ScrollViewer>
+  </v:FitToHeight>
+  <!-- Tout en bas de l'accueil : la date et l'heure, à droite. -->
+  <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="24,0,24,14">
+    <TextBlock x:Name="ClockText" Grid.Column="1" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource BrushTextSecondary}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+  </Grid>
+  </Grid>
     <!-- Carte du jour en grand : excellente qualité, reflet holographique ; un clic en dehors ferme la fenêtre. -->
     <Border x:Name="ZoomBackdrop" Background="#B0120A24" IsVisible="{Binding ZoomOpen}">
+      <Viewbox StretchDirection="DownOnly" Margin="12">
       <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
-        <TextBlock Text="Carte du jour" Classes="title glow" FontSize="24" Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" />
+        <TextBlock Text="Carte du jour" Classes="title glow" FontSize="24" Foreground="{StaticResource BrushTitleText}" HorizontalAlignment="Center" />
         <Border x:Name="ZoomBox" Width="400" Height="590" Background="Transparent">
           <v:CardFace Item="{Binding CardOfDay}" ImageOverride="{Binding CardOfDayImage}" Credit="{Binding CardOfDayCredit}" CreditCommand="{Binding OpenArtistCommand}" ShowName="True" ShowElement="False"
                       ShowIncome="False" ShowRarity="True" HoverZoom="False" Holo="True" />
@@ -116,6 +124,7 @@
           <Button Content="Fermer" Command="{Binding CloseZoomCommand}" Padding="16,8" />
         </WrapPanel>
       </StackPanel>
+      </Viewbox>
     </Border>
   </Grid>
 </UserControl>

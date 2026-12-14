@@ -7,24 +7,27 @@
   <!-- Même disposition que le Deck builder : colonnes délimitées, largeur réglable à la souris. -->
   <Grid x:Name="RootGrid" Margin="12">
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="1.4*" MinWidth="230" />
+      <!-- Premier panneau exactement aussi large que celui du Deck builder (1034 sur 1770, moins les deux barres de 10) :
+           la dernière colonne de 10 tient la place de la seconde barre, le panneau de droite la recouvre. -->
+      <ColumnDefinition Width="1034*" MinWidth="230" />
       <ColumnDefinition Width="10" />
-      <ColumnDefinition Width="1.6*" MinWidth="230" />
+      <ColumnDefinition Width="736*" MinWidth="230" />
+      <ColumnDefinition Width="10" />
     </Grid.ColumnDefinitions>
 
     <!-- Sélecteur de cartes -->
     <Border Classes="panel" Padding="14">
     <DockPanel>
-      <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Cartes" FontSize="22" Foreground="{StaticResource BrushYellow}" Margin="-24,-12,-24,-2" />
-      <v:CardGridPanel SizeKey="drafter" x:Name="Picker" ClickToAdd="True" DataContext="{Binding Browser}" TileWidth="104" TileHeight="148" />
+      <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Cartes" FontSize="22" Foreground="{StaticResource BrushTitleText}" Margin="-24,-12,-24,-2" />
+      <v:CardGridPanel SizeKey="drafter.picker" x:Name="Picker" ClickToAdd="True" DataContext="{Binding Browser}" TileWidth="187" TileHeight="266" />
     </DockPanel>
     </Border>
     <GridSplitter Classes="vgrip" Grid.Column="1" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" ToolTip.Tip="Tirer pour régler la largeur des colonnes" />
 
     <!-- Recherche et résultats -->
-    <Border x:Name="DeckZone" Grid.Column="2" Classes="panel" Padding="14">
+    <Border x:Name="DeckZone" Grid.Column="2" Grid.ColumnSpan="2" Classes="panel" Padding="14">
     <DockPanel>
-      <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Decks trouvés" FontSize="22" Foreground="{StaticResource BrushYellow}" Margin="-24,-12,-24,-2" />
+      <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Decks trouvés" FontSize="22" Foreground="{StaticResource BrushTitleText}" Margin="-24,-12,-24,-2" />
       <StackPanel DockPanel.Dock="Top" Spacing="8">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Text="{Binding WantedText}" Classes="hot" VerticalAlignment="Center" />
@@ -70,7 +73,7 @@
               <ComboBox ItemsSource="{Binding OriginOptions}" SelectedItem="{Binding OriginFilter}" HorizontalAlignment="Stretch" />
               <ComboBox ItemsSource="{Binding TagOptions}" SelectedItem="{Binding TagFilter}" HorizontalAlignment="Stretch" />
               <WrapPanel ItemSpacing="10" LineSpacing="6">
-                <CheckBox Content="★ Favoris seulement" IsChecked="{Binding FavoritesOnly}" />
+                <CheckBox Content="⭐ Favoris seulement" IsChecked="{Binding FavoritesOnly}" />
                 <Button Content="Réinitialiser" Command="{Binding ClearDeckFiltersCommand}" FontSize="12" Padding="10,4" />
               </WrapPanel>
             </StackPanel>
@@ -110,7 +113,5 @@
       </ListBox>
     </DockPanel>
     </Border>
-    <Button x:Name="ResetLayout" Grid.ColumnSpan="3" Content="Réinitialiser les dimensions" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top"
-            Margin="0,16,22,0" Padding="10,4" FontSize="12" Classes="info" ZIndex="20" ToolTip.Tip="Remet les colonnes à leur largeur d'origine" />
   </Grid>
 </UserControl>

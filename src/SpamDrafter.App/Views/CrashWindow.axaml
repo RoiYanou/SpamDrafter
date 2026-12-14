@@ -5,7 +5,7 @@
   <!-- Montré au lancement qui suit un plantage : le joueur peut copier le rapport et l'envoyer (rien n'est envoyé tout seul). -->
   <Border Background="{StaticResource BrushNight}">
     <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12" Margin="22">
-      <TextBlock x:Name="Heading" Classes="title glow" Text="Oups, SpamDrafter a planté" FontSize="28" Foreground="{StaticResource BrushYellow}" />
+      <TextBlock x:Name="Heading" Classes="title glow" Text="Oups, SpamDrafter a planté" FontSize="28" Foreground="{StaticResource BrushTitleText}" />
       <TextBlock x:Name="Intro" Grid.Row="1" TextWrapping="Wrap" FontSize="14" LineHeight="21"
                  Text="La dernière fois, l'application s'est fermée à cause d'une erreur imprévue. Désolé ! Tu peux aider à la corriger en envoyant ce rapport sur Discord (onglet « Contact » en bas à gauche). Il ne contient aucune donnée personnelle : seulement les versions, le système et le détail de l'erreur." />
       <Border Grid.Row="2" Background="#33000000" BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10">

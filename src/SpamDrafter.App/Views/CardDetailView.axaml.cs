@@ -18,6 +18,14 @@ public partial class CardDetailView : UserControl
     private DateTime _flipStart;
     private LibraryViewModel? _vm;
 
+    /// <summary>Titre d'un talent cliqué : son menu se ferme, puis le talent s'ouvre dans la Bibliothèque.</summary>
+    private void TalentLink_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is not Control { DataContext: TalentLine line } link) return;
+        if (Avalonia.LogicalTree.LogicalExtensions.FindLogicalAncestorOfType<Collapse>(link) is { } menu) menu.IsOpen = false;
+        line.Open?.Execute(null);
+    }
+
     public CardDetailView()
     {
         InitializeComponent();
@@ -37,14 +45,14 @@ public partial class CardDetailView : UserControl
         Backdrop.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) { CardFace.SuppressZoom = Backdrop.IsVisible; if (Backdrop.IsVisible) { CardFace.DismissAllZooms(); PlayOpen(); Sounds.Play(SoundKind.Open); } else Sounds.Play(SoundKind.Close); } };
         // Clic sur la grande carte : un bruitage métallique, tiré au hasard parmi trois.
         Hero.PointerPressed += (_, e) => { if (e.GetCurrentPoint(Hero).Properties.IsLeftButtonPressed) Sounds.PlayAnyMetal(); };
-        Hero.PointerMoved += (_, e) =>
+        HeroZone.PointerMoved += (_, e) =>
         {
             if (Motion.Reduce || _flip.IsEnabled || _open.IsEnabled) return;
-            var p = e.GetPosition(Hero);
+            var p = e.GetPosition(HeroZone);
             _rotation.AngleY = (p.X / Hero.Bounds.Width - 0.5) * 28;
             _rotation.AngleX = -(p.Y / Hero.Bounds.Height - 0.5) * 28;
         };
-        Hero.PointerExited += (_, _) => { if (!_flip.IsEnabled && !_open.IsEnabled) { _rotation.AngleX = 0; _rotation.AngleY = 0; } };
+        HeroZone.PointerExited += (_, _) => { if (!_flip.IsEnabled && !_open.IsEnabled) { _rotation.AngleX = 0; _rotation.AngleY = 0; } };
         _flip.Tick += (_, _) =>
         {
             var t = (DateTime.UtcNow - _flipStart).TotalMilliseconds / 700;

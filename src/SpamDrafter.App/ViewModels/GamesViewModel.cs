@@ -73,6 +73,9 @@ public sealed class GamesViewModel : ViewModelBase
     });
     public RelayCommand BackCommand => _back ??= new RelayCommand(_ => { if (!Quiz.IsLocked) { OpenGame = null; UpdatePending(); } });
 
+    /// <summary>La page par défaut des Jeux : la liste des jeux du jour. Sans effet pendant le quizz, qui ne se quitte pas.</summary>
+    public void ShowDefault() { SubTab = 0; BackCommand.Execute(null); }
+
     /// <summary>Fait briller le bouton des jeux du jour qui n'ont pas encore été faits.</summary>
     public void UpdatePending()
     {

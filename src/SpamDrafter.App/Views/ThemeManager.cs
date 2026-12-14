@@ -75,14 +75,17 @@ public static class ThemeManager
         SetStops(app, "BrushPanelFill", WithAlpha(Mix(panel, e1, 0.30), pa), WithAlpha(panel, (byte)(pa - 12)), WithAlpha(Mix(panel, e2, 0.28), pa));
         // Contour des boîtes : la couleur secondaire du thème, en quatre nuances.
         var accEdge = Color.Parse(p.Accent);
-        SetStops(app, "BrushPanelEdge", Mix(accEdge, Colors.White, 0.3), accEdge, Mix(accEdge, Colors.Black, 0.15), Mix(accEdge, Colors.White, 0.15));
-        SetStops(app, "BrushButtonFill", WithAlpha(Mix(violet, Colors.White, 0.30), 0xC8), WithAlpha(Mix(violet, Colors.Black, 0.12), 0xC8));
+        byte eh = highContrast ? (byte)0xFF : (byte)0xB4, el = highContrast ? (byte)0xFF : (byte)0x30;   // liseré qui s'efface : moins chargé
+        SetStops(app, "BrushPanelEdge", WithAlpha(Mix(accEdge, Colors.White, 0.3), eh), WithAlpha(accEdge, el), WithAlpha(accEdge, el), WithAlpha(Mix(accEdge, Colors.White, 0.15), (byte)(highContrast ? 0xFF : 0x80)));
+        SetStops(app, "BrushButtonFill", WithAlpha(Mix(violet, Colors.White, 0.24), 0xF0), WithAlpha(Mix(violet, Colors.Black, 0.14), 0xF0));
         SetStops(app, "BrushButtonHover", WithAlpha(Mix(violet, Colors.White, 0.5), 0xE6), WithAlpha(Mix(violet, e1, 0.25), 0xE6));
         SetStops(app, "BrushSelectFill", WithAlpha(Mix(violet, e1, 0.3), 0xC0), WithAlpha(Mix(violet, e2, 0.4), 0xC0));
         StarField.SetKind(theme);
         // Couleur secondaire : titres, boutons principaux, poignées, onglet actif, survols, lueurs (jaune par défaut).
         Color acc = Color.Parse(p.Accent), accEnd = Color.Parse(p.AccentEnd);
         Set(app, "BrushYellow", acc);
+        Set(app, "BrushAccentSoft", WithAlpha(acc, 0x2E));
+        SetStops(app, "BrushTitleText", Mix(acc, Colors.White, 0.55), acc, accEnd);
         // Boutons ordinaires : fond sombre teinté de la couleur secondaire, liseré à cette couleur.
         SetStops(app, "BrushActionFill", WithAlpha(Mix(acc, Colors.Black, 0.5), 0xD0), WithAlpha(Mix(acc, Colors.Black, 0.66), 0xD0));
         SetStops(app, "BrushActionHover", WithAlpha(Mix(acc, Colors.Black, 0.28), 0xE8), WithAlpha(Mix(acc, Colors.Black, 0.5), 0xE8));
@@ -103,8 +106,8 @@ public static class ThemeManager
         Set(app, "ComboBoxBackgroundFocused", WithAlpha(Mix(acc, Colors.Black, 0.55), 0xB0));
         Set(app, "ComboBoxItemBackgroundPressed", WithAlpha(Mix(acc, Colors.Black, 0.35), 0xC8));
         Set(app, "ComboBoxItemBackgroundSelectedPressed", WithAlpha(Mix(acc, Colors.Black, 0.15), 0xC8));
-        Set(app, "CheckBoxCheckBackgroundStrokeUnchecked", acc);
-        Set(app, "CheckBoxCheckBackgroundFillUnchecked", WithAlpha(Mix(acc, Colors.Black, 0.6), 0xA0));
+        Set(app, "CheckBoxCheckBackgroundStrokeUnchecked", edge);
+        Set(app, "CheckBoxCheckBackgroundFillUnchecked", WithAlpha(night, 0x99));
         Set(app, "ScrollBarThumbFill", Mix(acc, Colors.Black, 0.15));
         Set(app, "ScrollBarPanningThumbBackground", Mix(acc, Colors.Black, 0.15));
         Set(app, "ScrollBarThumbFillDisabled", Mix(acc, Colors.Black, 0.5));

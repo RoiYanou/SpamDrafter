@@ -21,10 +21,10 @@ public static class OverlayMenu
     }
 
     /// <summary>Cadre du menu : fond du thème à environ 88 % d'opacité, bord du thème.</summary>
-    public static void StyleFrame(Control host, Border frame)
+    public static void StyleFrame(Control host, Border frame, byte opacity = 0xE0)
     {
         if (host.TryFindResource("BrushPanelSolid", host.ActualThemeVariant, out var res) && res is ISolidColorBrush p)
-            frame.Background = new SolidColorBrush(Color.FromArgb(0xE0, p.Color.R, p.Color.G, p.Color.B));
+            frame.Background = new SolidColorBrush(Color.FromArgb(opacity, p.Color.R, p.Color.G, p.Color.B));
         if (host.TryFindResource("BrushControlBorder", host.ActualThemeVariant, out var edge) && edge is IBrush e) frame.BorderBrush = e;
     }
 
@@ -45,6 +45,8 @@ public static class OverlayMenu
                 // Un clic DANS le menu (les menus sont dessinés dans la fenêtre, par-dessus) ne le ferme pas.
                 if (popup.Child is Visual child && (ReferenceEquals(v, child) || child.IsVisualAncestorOf(v))) return;
                 if (TopLevel.GetTopLevel(v) is Avalonia.Controls.Primitives.PopupRoot) return;
+                // Liste déroulante ouverte depuis le menu : elle est elle aussi dessinée dans la fenêtre.
+                if (v.GetVisualAncestors().Any(x => x is Avalonia.Controls.Primitives.OverlayPopupHost)) return;
             }
             close();
         }
@@ -66,5 +68,12 @@ public static class OverlayMenu
         var s = ScaleOf(target);
         scaleBox.LayoutTransform = new ScaleTransform(s, s);
         frame.Width = double.IsNaN(minWidth) ? target.Bounds.Width : Math.Max(target.Bounds.Width, minWidth);
+        // Jamais plus haut que la place libre au-dessus ou au-dessous du bouton (petite fenêtre) : le contenu défile.
+        if (TopLevel.GetTopLevel(target) is { } top && target.TransformToVisual(top) is { } m)
+        {
+            var area = new Rect(target.Bounds.Size).TransformToAABB(m);
+            var free = Math.Max(top.ClientSize.Height - area.Bottom, area.Top) - 12;
+            frame.MaxHeight = Math.Max(160, free / s);
+        }
     }
 }

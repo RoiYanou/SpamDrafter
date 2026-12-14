@@ -101,7 +101,7 @@ public partial class DeckBuilderView : UserControl
     public DeckBuilderView()
     {
         InitializeComponent();
-        PanelLayout.Attach(RootGrid, "builder", ResetLayout);
+        PanelLayout.Attach(RootGrid, "builder");
         Picker.CardActivated += (_, _) => (DataContext as DeckBuilderViewModel)?.AddCommand.Execute(null);
         Picker.DropTarget = DeckZone;   // glisser une carte de côté et la déposer sur le deck
         WireSlotDrag();
@@ -144,7 +144,7 @@ public partial class DeckBuilderView : UserControl
         if (DataContext is not DeckBuilderViewModel vm) return;
         var chips = vm.PresentationChips();
         if (!chips.Any(c => c.HasCard)) { vm.Notify("Ajoute au moins une carte pour présenter le deck."); return; }
-        new PresentationWindow(vm.PresentationTitle, chips).Show(TopLevel.GetTopLevel(this) as Window ?? throw new InvalidOperationException());
+        new PresentationWindow(vm.PresentationTitle, chips, vm.PresentationLook, vm.SavePresentationLook).Show(TopLevel.GetTopLevel(this) as Window ?? throw new InvalidOperationException());
     }
 
     private async void OnClipboardWrite(string text)

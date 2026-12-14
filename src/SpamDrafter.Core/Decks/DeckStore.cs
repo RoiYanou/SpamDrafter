@@ -23,9 +23,43 @@ public sealed class DeckStore
     public void Save(Deck deck)
     {
         System.IO.Directory.CreateDirectory(_dir);
+        Remember(deck);
         var tmp = PathOf(deck.Id) + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(deck, Options));
         File.Move(tmp, PathOf(deck.Id), overwrite: true);
+    }
+
+    // ----- Versions précédentes : ce qu'un enregistrement remplace reste récupérable (sous-dossier « historique ») -----
+    public const string HistoryFolder = "historique";
+    public const int MaxVersions = 30;
+    private string HistoryPathOf(Guid id) => Path.Combine(_dir, HistoryFolder, id + ".json");
+
+    /// <summary>Les anciennes versions d'un deck, de la plus récente à la plus ancienne.</summary>
+    public List<Deck> History(Guid id)
+    {
+        try
+        {
+            if (File.Exists(HistoryPathOf(id)))
+                return JsonSerializer.Deserialize<List<Deck>>(File.ReadAllText(HistoryPathOf(id)), Options) ?? new();
+        }
+        catch (Exception e) when (e is JsonException or IOException) { }
+        return new();
+    }
+
+    /// <summary>Garde le deck actuellement sur le disque si son nom, ses cartes, ses talents ou ses tags vont changer.</summary>
+    private void Remember(Deck next)
+    {
+        try
+        {
+            if (!File.Exists(PathOf(next.Id))) return;
+            var old = Deserialize(File.ReadAllText(PathOf(next.Id)));
+            if (old is null || (old.Name == next.Name && old.Slots.SequenceEqual(next.Slots) && old.Tags.SequenceEqual(next.Tags))) return;
+            var versions = History(next.Id);
+            versions.Insert(0, old);
+            System.IO.Directory.CreateDirectory(Path.GetDirectoryName(HistoryPathOf(next.Id))!);
+            File.WriteAllText(HistoryPathOf(next.Id), JsonSerializer.Serialize(versions.Take(MaxVersions).ToList(), Options));
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { }   // l'historique ne doit jamais empêcher d'enregistrer
     }
 
     /// <summary>Lit un deck depuis son texte JSON (null si le texte est vide ou « null »).</summary>
@@ -55,7 +89,11 @@ public sealed class DeckStore
         return true;
     }
 
-    public void PurgeFromTrash(Guid id) { if (File.Exists(TrashPathOf(id))) File.Delete(TrashPathOf(id)); }
+    public void PurgeFromTrash(Guid id)
+    {
+        if (File.Exists(TrashPathOf(id))) File.Delete(TrashPathOf(id));
+        if (File.Exists(HistoryPathOf(id))) File.Delete(HistoryPathOf(id));
+    }
 
     /// <summary>Decks de la corbeille avec leur date de suppression (UTC), du plus récent au plus ancien.</summary>
     public List<(Deck Deck, DateTime DeletedUtc)> LoadTrash()

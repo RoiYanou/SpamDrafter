@@ -115,7 +115,7 @@ public sealed class RichReport : SelectableTextBlock
 
     // ----- Mise en forme légère (fiche du deck, 02/12/2026) : **gras**, __souligné__, //italique//, [vert]…[/] (couleurs : vert,
     // rouge, cyan, jaune, orange, rose, gris, blanc). Le texte sans marque garde la mise en couleur automatique.
-    private static readonly Regex Markup = new(@"\*\*|__|//|\[(?:vert|rouge|cyan|jaune|orange|rose|gris|blanc|/)\]");
+    private static readonly Regex Markup = new(@"⟦[^⟧]*⟧|\*\*|__|//|\[(?:vert|rouge|cyan|jaune|orange|rose|gris|blanc|/)\]");
 
     private static IBrush? ColorOf(string name) => name switch
     {
@@ -142,6 +142,26 @@ public sealed class RichReport : SelectableTextBlock
         foreach (Match m in Markup.Matches(line))
         {
             Emit(line[pos..m.Index]);
+            if (m.Value.StartsWith('⟦'))
+            {
+                // ⟦explication|chiffre⟧ : le chiffre, souligné en pointillés, montre au survol comment il est calculé.
+                var body = m.Value[1..^1];
+                var cut = body.LastIndexOf('|');
+                var tip = cut < 0 ? "" : body[..cut].Replace("¶", Environment.NewLine);
+                var shown = cut < 0 ? body : body[(cut + 1)..];
+                var label = new TextBlock
+                {
+                    Text = shown, FontWeight = FontWeight.Bold, FontSize = FontSize, Foreground = Cyan,
+                    TextDecorations = new TextDecorationCollection { new TextDecoration { Location = TextDecorationLocation.Underline, StrokeDashArray = new Avalonia.Collections.AvaloniaList<double> { 2, 2 } } },
+                    Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Help),
+                };
+                if (tip.Length > 0) ToolTip.SetTip(label, new TextBlock { Text = tip, TextWrapping = TextWrapping.Wrap, MaxWidth = 380 });
+                ToolTip.SetShowDelay(label, 150);
+                label.RenderTransform = new TranslateTransform(0, 6);   // même réglage que les noms de decks : on redescend le bloc sur la ligne de base
+                Inlines!.Add(new InlineUIContainer(label) { BaselineAlignment = BaselineAlignment.Baseline });
+                pos = m.Index + m.Length;
+                continue;
+            }
             switch (m.Value)
             {
                 case "**": bold = !bold; break;

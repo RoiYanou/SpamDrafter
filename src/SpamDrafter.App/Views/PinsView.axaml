@@ -1,0 +1,313 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SpamDrafter.App.ViewModels"
+             xmlns:v="using:SpamDrafter.App.Views"
+             x:Class="SpamDrafter.App.Views.PinsView"
+             x:DataType="vm:PinsViewModel">
+  <!-- Onglet Pin's : « Collection » (ce qu'on possède) et « Pluie d'Étoiles » (là où on tire les pin's). -->
+  <Grid>
+    <Border Classes="panel" Margin="12" Padding="14" HorizontalAlignment="Stretch">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Pin's" FontSize="22" Foreground="{StaticResource BrushTitleText}" Margin="-24,-12,-24,-2" />
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,4,0,10">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Command="{Binding ShowCollectionCommand}" Padding="16,7" Classes.primary="{Binding IsCollectionPage}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="Collection" FontWeight="Bold" VerticalAlignment="Center" />
+                <v:CountBadge IsVisible="{Binding HasNew}" Text="{Binding NewCount}" Width="20" Height="20" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Content="✦  Pluie d'Étoiles" FontWeight="Bold" Command="{Binding ShowRainCommand}" Padding="16,7" Classes.primary="{Binding IsRainPage}" />
+          </StackPanel>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" IsVisible="{Binding Connected}">
+            <Button Content="+500 ✦ (essai)" Command="{Binding TestDustCommand}" IsVisible="{Binding IsTester}" Padding="10,5" Opacity="0.75" />
+            <Border Background="#44000000" BorderBrush="#66BFD8FF" BorderThickness="1" CornerRadius="16" Padding="14,5"
+                    ToolTip.Tip="La poussière d'étoile sert à faire tomber une pluie d'étoiles.">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <TextBlock Text="✦" FontSize="15" Foreground="#BFD8FF" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding DustText}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" />
+                <TextBlock Text="poussière d'étoile" FontSize="12" Opacity="0.8" VerticalAlignment="Center" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Status}" IsVisible="{Binding HasStatus}" TextWrapping="Wrap" Foreground="{StaticResource BrushYellow}" Margin="0,0,0,8" />
+
+        <Grid>
+          <!-- ===== Collection ===== -->
+          <DockPanel IsVisible="{Binding IsCollectionPage}">
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="0,0,0,6"
+                  Background="Transparent" ToolTip.Tip="2 pin's identiques d'un palier en font 1 du palier suivant : bronze → argent → or → cristal.">
+              <TextBlock Text="{Binding DiscoveredText}" FontWeight="Bold" VerticalAlignment="Center" />
+              <ProgressBar Grid.Column="1" Minimum="0" Maximum="{Binding Total}" Value="{Binding Discovered}" Height="8" MinHeight="8" CornerRadius="4" VerticalAlignment="Center" />
+              <ItemsControl Grid.Column="2" ItemsSource="{Binding Counts}" ItemTemplate="{StaticResource PinCountTemplate}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </Grid>
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="0,0,0,6">
+              <WrapPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,6">
+                <ToggleButton Content="Tous" IsChecked="{Binding FilterAll, Mode=OneWay}" Command="{Binding FilterCommand}" CommandParameter="tous" Padding="12,5" />
+                <ToggleButton Content="Obtenus" IsChecked="{Binding FilterOwned, Mode=OneWay}" Command="{Binding FilterCommand}" CommandParameter="obtenus" Padding="12,5" />
+                <ToggleButton Content="À compléter" IsChecked="{Binding FilterMissing, Mode=OneWay}" Command="{Binding FilterCommand}" CommandParameter="manquants" Padding="12,5" />
+              </StackPanel>
+              <TextBox Width="250" PlaceholderText="Chercher une carte ou un pin's" Text="{Binding Search}" Margin="0,0,16,6" />
+              <Button Content="Tout marquer comme vu" Command="{Binding SeenAllCommand}" IsVisible="{Binding HasNew}" Padding="12,5" Margin="0,0,16,6" />
+              <ToggleButton Content="👁  Voir tous les pin's (essai)" IsChecked="{Binding ShowAll}" IsVisible="{Binding IsTester}" Padding="12,5" Margin="0,0,16,6" />
+              <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding ShowAll}" Margin="0,0,0,6">
+          <ToggleButton IsChecked="{Binding IsBronze, Mode=OneWay}" Command="{Binding TierCommand}" CommandParameter="Bronze" Padding="12,5">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <Ellipse Width="14" Height="14" StrokeThickness="3.5" Stroke="#D88A52" VerticalAlignment="Center" />
+              <TextBlock Text="Bronze" />
+            </StackPanel>
+          </ToggleButton>
+          <ToggleButton IsChecked="{Binding IsArgent, Mode=OneWay}" Command="{Binding TierCommand}" CommandParameter="Argent" Padding="12,5">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <Ellipse Width="14" Height="14" StrokeThickness="3.5" Stroke="#D5DCE8" VerticalAlignment="Center" />
+              <TextBlock Text="Argent" />
+            </StackPanel>
+          </ToggleButton>
+          <ToggleButton IsChecked="{Binding IsOr, Mode=OneWay}" Command="{Binding TierCommand}" CommandParameter="Or" Padding="12,5">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <Ellipse Width="14" Height="14" StrokeThickness="3.5" Stroke="#FFC93C" VerticalAlignment="Center" />
+              <TextBlock Text="Or" />
+            </StackPanel>
+          </ToggleButton>
+          <ToggleButton IsChecked="{Binding IsCristal, Mode=OneWay}" Command="{Binding TierCommand}" CommandParameter="Cristal" Padding="12,5">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <Ellipse Width="14" Height="14" StrokeThickness="3.5" Stroke="#B27BFF" VerticalAlignment="Center" />
+              <TextBlock Text="Cristal" />
+            </StackPanel>
+          </ToggleButton>
+              </StackPanel>
+            </WrapPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
+                <TextBlock Text="Taille" FontSize="12" Opacity="0.75" VerticalAlignment="Center" />
+                <Slider Minimum="0.8" Maximum="1.8" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding TileScale}" Width="120" VerticalAlignment="Center"
+                        ToolTip.Tip="Taille des pin's : plus petits, tu en vois plus à l'écran." />
+                <Button Content="↺" Command="{Binding ResetTileScaleCommand}" Padding="9,3" VerticalAlignment="Center" ToolTip.Tip="Revenir à la taille par défaut" />
+              </StackPanel>
+            </Grid>
+            <TextBlock DockPanel.Dock="Top" IsVisible="{Binding NoRows}" Text="Aucun pin's à afficher ici." Opacity="0.7" />
+            <!-- Liste virtualisée : seules les lignes à l'écran existent. Pas de ListBox : une ligne n'est pas cliquable. -->
+            <ScrollViewer x:Name="List" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PinRow">
+                    <ItemsControl ItemsSource="{Binding Groups}" Margin="0,0,0,10">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="10" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PinGroup">
+                          <LayoutTransformControl LayoutTransform="{Binding $parent[UserControl].((vm:PinsViewModel)DataContext).TileTransform}">
+                          <Border Width="{Binding Width}" CornerRadius="12" Padding="8,5,8,8" Background="#26000000">
+                            <StackPanel Spacing="4">
+                              <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Progress}" FontSize="12" Opacity="0.8" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock DockPanel.Dock="Right" Text="✓" FontSize="13" FontWeight="Bold" Foreground="#5BE37D" VerticalAlignment="Center" IsVisible="{Binding Complete}" />
+                                <TextBlock Text="{Binding CardName}" FontSize="13" FontWeight="Bold" Foreground="{StaticResource BrushTitleText}" TextTrimming="CharacterEllipsis" />
+                              </DockPanel>
+                              <ItemsControl ItemsSource="{Binding Shown}">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate x:DataType="vm:PinItem">
+                                    <!-- Un emplacement vide ne se clique pas. -->
+                                    <Button Classes="tile" Width="104" Height="162" Padding="3" VerticalContentAlignment="Top" HorizontalContentAlignment="Stretch"
+                                            IsHitTestVisible="{Binding Visible}"
+                                            Command="{Binding $parent[UserControl].((vm:PinsViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}"
+                                            ToolTip.Tip="{Binding Hint}">
+                                      <Panel>
+                                        <StackPanel Spacing="2">
+                                          <TextBlock Text="{Binding Number}" FontSize="10" Opacity="0.7" HorizontalAlignment="Center" />
+                                          <Panel Width="88" Height="88">
+                                            <Image Source="{Binding Preview}" Stretch="Uniform" />
+                                            <Grid IsVisible="{Binding Locked}">
+                                              <Ellipse Width="78" Height="78" Fill="#55000000" Stroke="#55FFFFFF" StrokeThickness="1.5" StrokeDashArray="3,3" />
+                                              <TextBlock Text="?" FontSize="28" FontWeight="Bold" Opacity="0.35" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Grid>
+                                          </Panel>
+                                          <TextBlock Text="{Binding Label}" FontSize="10" LineHeight="13" FontWeight="SemiBold" Height="26" TextAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                          <StackPanel Orientation="Horizontal" Spacing="3" HorizontalAlignment="Center" IsVisible="{Binding HasPips}">
+                                            <StackPanel Orientation="Horizontal" Spacing="3" IsVisible="{Binding NotMax}">
+                                              <Ellipse Width="10" Height="10" Fill="{Binding Color, Converter={x:Static vm:AchievementLook.Hex}}" />
+                                              <Panel Width="10" Height="10">
+                                                <Ellipse Stroke="{Binding Color, Converter={x:Static vm:AchievementLook.Hex}}" StrokeThickness="1.2" />
+                                                <Arc Stroke="{Binding Color, Converter={x:Static vm:AchievementLook.Hex}}" StrokeThickness="5" StartAngle="-90" SweepAngle="{Binding Share, Converter={x:Static vm:AchievementLook.Sweep}}" />
+                                              </Panel>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding ProgressText}" FontSize="10" Foreground="{Binding Color, Converter={x:Static vm:AchievementLook.Hex}}" VerticalAlignment="Center" Margin="2,0,0,0" />
+                                          </StackPanel>
+                                        </StackPanel>
+                                        <Border IsVisible="{Binding IsNew}" Background="#FF3D81" BorderBrush="White" BorderThickness="1" CornerRadius="7" Padding="4,0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,11,0,0">
+                                          <TextBlock Text="NOUVEAU" FontSize="8" FontWeight="Bold" Foreground="White" />
+                                        </Border>
+                                        <Border IsVisible="{Binding IsUpgraded}" Background="#2FBF71" BorderBrush="White" BorderThickness="1" CornerRadius="7" Padding="4,0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,11,0,0">
+                                          <TextBlock Text="▲" FontSize="8" FontWeight="Bold" Foreground="White" />
+                                        </Border>
+                                      </Panel>
+                                    </Button>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                            </StackPanel>
+                          </Border>
+                          </LayoutTransformControl>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </DockPanel>
+
+          <!-- ===== Pluie d'Étoiles ===== -->
+          <Border IsVisible="{Binding IsRainPage}" CornerRadius="14" ClipToBounds="True">
+            <Grid>
+              <v:StarRain x:Name="Sky" Session="{Binding Rain}" />
+              <Viewbox IsVisible="{Binding NotRaining}" StretchDirection="DownOnly" Margin="16,8">
+              <StackPanel Spacing="14" Width="660">
+                <TextBlock Text="✦ Pluie d'Étoiles ✦" FontSize="44" FontWeight="Black" HorizontalAlignment="Center">
+                  <TextBlock.Foreground>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                      <GradientStop Offset="0" Color="#FFD84D" />
+                      <GradientStop Offset="0.5" Color="#FFFFFF" />
+                      <GradientStop Offset="1" Color="#FF9AE0" />
+                    </LinearGradientBrush>
+                  </TextBlock.Foreground>
+                </TextBlock>
+                <TextBlock Text="Fais un vœu, puis regarde le ciel : les étoiles qui tombent deviennent tes pin's." FontSize="15" Foreground="#E0E6FF" TextAlignment="Center" TextWrapping="Wrap" />
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="18" Margin="0,8,0,0">
+                  <!-- Une pluie -->
+                  <Border CornerRadius="20" BorderThickness="2" BorderBrush="#88BFD8FF" Padding="18,20" BoxShadow="0 0 26 0 #306C8CFF">
+                    <Border.Background>
+                      <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                        <GradientStop Offset="0" Color="#CC2B2470" />
+                        <GradientStop Offset="1" Color="#CC140F3A" />
+                      </LinearGradientBrush>
+                    </Border.Background>
+                    <StackPanel Spacing="8">
+                      <TextBlock Text="🌠" FontFamily="Segoe UI Emoji" FontSize="40" LineHeight="54" Padding="0,6,0,0" HorizontalAlignment="Center" />
+                      <TextBlock Text="Pluie d'étoiles" FontSize="21" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" />
+                      <TextBlock Text="5 pin's" FontSize="30" FontWeight="Black" Foreground="#BFD8FF" HorizontalAlignment="Center" />
+                      <TextBlock Text="4 bronze et 1 argent ou or" FontSize="13" Foreground="#C9D2F5" HorizontalAlignment="Center" />
+                      <Button Command="{Binding DrawCommand}" IsEnabled="{Binding CanDraw}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,12" Margin="0,8,0,0"
+                              CornerRadius="14" Background="{StaticResource BrushYellow}" Foreground="{StaticResource BrushOnYellow}">
+                        <TextBlock Text="Faire un vœu · 100 ✦" FontSize="17" FontWeight="Bold" />
+                      </Button>
+                    </StackPanel>
+                  </Border>
+                  <!-- Dix pluies -->
+                  <Border Grid.Column="1" CornerRadius="20" BorderThickness="2" BorderBrush="#FFD84D" Padding="18,20" BoxShadow="0 0 34 2 #55FFC93C">
+                    <Border.Background>
+                      <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                        <GradientStop Offset="0" Color="#CC6A2E78" />
+                        <GradientStop Offset="1" Color="#CC2A1250" />
+                      </LinearGradientBrush>
+                    </Border.Background>
+                    <StackPanel Spacing="8">
+                      <TextBlock Text="☄️" FontFamily="Segoe UI Emoji" FontSize="40" LineHeight="54" Padding="0,6,0,0" HorizontalAlignment="Center" />
+                      <TextBlock Text="Déluge d'étoiles ×10" FontSize="21" FontWeight="Bold" Foreground="#FFD84D" HorizontalAlignment="Center" />
+                      <TextBlock Text="50 pin's" FontSize="30" FontWeight="Black" Foreground="White" HorizontalAlignment="Center" />
+                      <TextBlock Text="40 bronze et 10 argent ou or" FontSize="13" Foreground="#F1D9F5" HorizontalAlignment="Center" />
+                      <Button Command="{Binding DrawManyCommand}" IsEnabled="{Binding CanDrawMany}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,12" Margin="0,8,0,0"
+                              CornerRadius="14" Classes="primary">
+                        <TextBlock Text="Déchaîner le ciel · 1 000 ✦" FontSize="17" FontWeight="Bold" />
+                      </Button>
+                    </StackPanel>
+                  </Border>
+                </Grid>
+
+                <!-- Chances de l'étoile rare -->
+                <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+                  <TextBlock Text="La 5ᵉ étoile de chaque pluie :" FontSize="13" Foreground="#AAB4E6" VerticalAlignment="Center" />
+                  <Border Background="#33D5DCE8" BorderBrush="#D5DCE8" BorderThickness="1" CornerRadius="12" Padding="12,3">
+                    <TextBlock Text="Argent 90 %" FontSize="12" FontWeight="Bold" Foreground="#EEF2FA" />
+                  </Border>
+                  <Border Background="#33FFC93C" BorderBrush="#FFC93C" BorderThickness="1" CornerRadius="12" Padding="12,3">
+                    <TextBlock Text="Or 10 %" FontSize="12" FontWeight="Bold" Foreground="#FFD84D" />
+                  </Border>
+                </StackPanel>
+                <TextBlock Text="{Binding MissingText}" IsVisible="{Binding HasMissing}" Foreground="#FFC93C" TextAlignment="Center" TextWrapping="Wrap" />
+                <TextBlock Text="Connecte-toi (bouton « Connexion » en haut) pour faire tomber des étoiles et garder tes pin's." IsVisible="{Binding Disconnected}" Foreground="#FFC93C" TextAlignment="Center" TextWrapping="Wrap" />
+
+                <StackPanel Spacing="6" Margin="0,10,0,0" Opacity="0.75" IsVisible="{Binding IsTester}">
+                  <TextBlock Text="Démonstration (essai, gratuit, rien n'est gardé)" FontSize="11" Foreground="#AAB4E6" HorizontalAlignment="Center" />
+                  <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                    <Button Content="Pluie" Command="{Binding DemoCommand}" FontSize="12" Padding="10,3" />
+                    <Button Content="Or" Command="{Binding DemoCommand}" CommandParameter="or" FontSize="12" Padding="10,3" />
+                    <Button Content="Fake-out" Command="{Binding DemoCommand}" CommandParameter="fakeout" FontSize="12" Padding="10,3" />
+                    <Button Content="Fusion" Command="{Binding DemoCommand}" CommandParameter="fusion" FontSize="12" Padding="10,3" />
+                    <Button Content="x10" Command="{Binding DemoCommand}" CommandParameter="x10" FontSize="12" Padding="10,3" />
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+              </Viewbox>
+              <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsRaining}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,14,16,0">
+                <Button x:Name="RevealAll" Content="✦  Tout découvrir" Padding="14,6" IsVisible="False" />
+                <Button x:Name="CloseRain" Content="✕  Fermer" Command="{Binding CloseRainCommand}" Padding="14,6" IsVisible="False" />
+              </StackPanel>
+            </Grid>
+          </Border>
+        </Grid>
+      </DockPanel>
+    </Border>
+
+    <!-- Visionneuse 3D : une fenêtre carrée par-dessus l'onglet. Le pin's occupe toute la fenêtre et n'est coupé qu'à ses bords. -->
+    <Border x:Name="ViewerBack" Background="#B3120A24" IsVisible="{Binding IsViewerOpen}">
+      <Border x:Name="ViewerWindow" Width="600" Height="600" HorizontalAlignment="Center" VerticalAlignment="Center" ClipToBounds="True"
+              CornerRadius="16" Background="#1B1035" BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1">
+        <Panel>
+          <!-- Halo doux derrière le pin's. -->
+          <Ellipse Width="420" Height="420" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.55" IsHitTestVisible="False">
+            <Ellipse.Fill>
+              <RadialGradientBrush>
+                <GradientStop Offset="0" Color="#66FFC93C" />
+                <GradientStop Offset="1" Color="#00FFC93C" />
+              </RadialGradientBrush>
+            </Ellipse.Fill>
+          </Ellipse>
+          <v:PinViewer x:Name="Viewer" Model="{Binding ViewerModel}" />
+          <Grid ColumnDefinitions="*,Auto" Margin="16,12,12,0" VerticalAlignment="Top">
+            <StackPanel VerticalAlignment="Center" IsHitTestVisible="False">
+              <TextBlock Text="{Binding Selected.Title}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource BrushTitleText}" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding Selected.CardName}" FontSize="12" Opacity="0.7" />
+            </StackPanel>
+            <Button Grid.Column="1" Content="✕" Command="{Binding CloseCommand}" Padding="10,4" VerticalAlignment="Top" ToolTip.Tip="Fermer" />
+          </Grid>
+          <StackPanel VerticalAlignment="Bottom" Spacing="6" Margin="8,0,8,10">
+            <StackPanel IsVisible="{Binding CanChooseTier}" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" Margin="0">
+          <ToggleButton IsChecked="{Binding IsBronze, Mode=OneWay}" Command="{Binding TierCommand}" CommandParameter="Bronze" Padding="12,5">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <Ellipse Width="14" Height="14" StrokeThickness="3.5" Stroke="#D88A52" VerticalAlignment="Center" />
+              <TextBlock Text="Bronze" />
+            </StackPanel>
+          </ToggleButton>
+          <ToggleButton IsChecked="{Binding IsArgent, Mode=OneWay}" Command="{Binding TierCommand}" CommandParameter="Argent" Padding="12,5">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <Ellipse Width="14" Height="14" StrokeThickness="3.5" Stroke="#D5DCE8" VerticalAlignment="Center" />
+              <TextBlock Text="Argent" />
+            </StackPanel>
+          </ToggleButton>
+          <ToggleButton IsChecked="{Binding IsOr, Mode=OneWay}" Command="{Binding TierCommand}" CommandParameter="Or" Padding="12,5">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <Ellipse Width="14" Height="14" StrokeThickness="3.5" Stroke="#FFC93C" VerticalAlignment="Center" />
+              <TextBlock Text="Or" />
+            </StackPanel>
+          </ToggleButton>
+          <ToggleButton IsChecked="{Binding IsCristal, Mode=OneWay}" Command="{Binding TierCommand}" CommandParameter="Cristal" Padding="12,5">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <Ellipse Width="14" Height="14" StrokeThickness="3.5" Stroke="#B27BFF" VerticalAlignment="Center" />
+              <TextBlock Text="Cristal" />
+            </StackPanel>
+          </ToggleButton>
+        </StackPanel>
+            <Button Content="Remettre face" Command="{Binding ResetCommand}" Padding="12,4" HorizontalAlignment="Center"
+                    ToolTip.Tip="Glisse pour faire tourner · molette : zoom · double-clic : remettre face" />
+          </StackPanel>
+        </Panel>
+      </Border>
+    </Border>
+  </Grid>
+</UserControl>

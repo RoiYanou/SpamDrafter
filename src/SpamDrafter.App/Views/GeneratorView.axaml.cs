@@ -8,9 +8,11 @@ public partial class GeneratorView : UserControl
     public GeneratorView()
     {
         InitializeComponent();
-        PanelLayout.Attach(RootGrid, "generator", ResetLayout);
+        PanelLayout.Attach(RootGrid, "generator");
         Picker.CardActivated += (_, _) => (DataContext as GeneratorViewModel)?.AddCommand.Execute(null);
         Picker.DropTarget = DeckZone;
+        Picker.ExcludeTarget = ExcludeZone;
+        Picker.CardExcluded += card => (DataContext as GeneratorViewModel)?.Exclude(card);
         LayoutUpdated += (_, _) => CookBench.TryStart(this);   // glisser une carte de côté et la déposer sur le deck
     }
 

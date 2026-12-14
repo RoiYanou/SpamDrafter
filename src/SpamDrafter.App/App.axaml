@@ -62,6 +62,33 @@
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
 
+      <!-- Mêmes angles arrondis pour toutes les listes et tous les menus qui s'ouvrent. -->
+      <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
+
+      <!-- Pin's : la pastille « nombre par rareté », et une place de la vitrine. -->
+      <DataTemplate x:Key="PinCountTemplate" x:DataType="vm:PinCount">
+        <Border Background="#33000000" CornerRadius="16" Padding="12,5" Margin="0,0,8,6">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <Ellipse Width="14" Height="14" StrokeThickness="3.5" Stroke="{Binding Color, Converter={x:Static vm:AchievementLook.Hex}}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Count}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+      </DataTemplate>
+
+      <!-- Un succès : étoiles des paliers obtenus, description du palier suivant, barre de progression. -->
+      <DataTemplate x:Key="AchievementTemplate" x:DataType="vm:AchievementLine">
+        <Border Background="#22000000" CornerRadius="10" Padding="12,8" Margin="0,0,0,6" Opacity="{Binding Started, Converter={x:Static vm:AchievementLook.Dim}}">
+          <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="3">
+            <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="1" Text="{Binding Stars}" FontSize="15" Foreground="{StaticResource BrushYellow}" />
+            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource BrushTextSecondary}" />
+            <ProgressBar Grid.Row="2" Minimum="0" Maximum="1" Value="{Binding Fraction}" Height="6" MinHeight="6" VerticalAlignment="Center" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Progress}" FontSize="12" />
+          </Grid>
+        </Border>
+      </DataTemplate>
+
       <!-- Repères d'un deck, partout pareils (Deck builder excepté, qui a ses propres colonnes) : ★ favori, toque (deck du chef, dessinée), emoji choisi. -->
       <DataTemplate x:Key="DeckMarks" x:DataType="cd:Deck">
         <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
@@ -121,7 +148,7 @@
       <DataTemplate x:Key="DeckChipHome" x:DataType="vm:DeckChip">
         <Grid Width="118" Height="168" ToolTip.Tip="{Binding TalentName}">
           <Border IsVisible="{Binding IsEmpty}" BorderBrush="{StaticResource BrushViolet}" BorderThickness="2" CornerRadius="12" Opacity="0.8" />
-          <v:CardFace IsVisible="{Binding HasCard}" Item="{Binding Card}" ImageOverride="{Binding HomeImage}" TalentTag="{Binding TalentTag}" ShowName="True" ShowElement="False" ShowRarity="True" HoverZoom="False" />
+          <v:CardFace IsVisible="{Binding HasCard}" Item="{Binding Card}" ImageOverride="{Binding HomeImage}" TalentTag="{Binding TalentTag}" ShowName="True" ShowElement="False" ShowRarity="True" />
         </Grid>
       </DataTemplate>
 
@@ -134,15 +161,15 @@
       </DataTemplate>
       <!-- Une carte dans une liste d'un sous-onglet de la Bibliothèque : un clic l'ouvre dans « Cartes ». -->
       <DataTemplate x:Key="CardLinkRow" x:DataType="vm:CardLink">
-        <Button Command="{Binding Open}" CommandParameter="{Binding}" Background="Transparent" Padding="6" HorizontalAlignment="Stretch"
+        <Button Command="{Binding Open}" CommandParameter="{Binding}" Background="Transparent" Padding="6" HorizontalAlignment="Stretch" v:DragScroll.Through="True"
                 HorizontalContentAlignment="Left" ToolTip.Tip="Ouvrir la fiche de la carte">
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" Opacity="{Binding Dim}">
             <Grid Width="96" Height="136">
               <v:CardFace Item="{Binding Card}" ImageOverride="{Binding SkinThumbnail}" ShowElement="True" ShowRarity="True" ShowIncome="True" HoverZoom="False" />
             </Grid>
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
               <TextBlock Text="{Binding Card.Name}" Classes="title" FontSize="16" />
-              <TextBlock Text="{Binding Note}" Classes="value" FontSize="12" IsVisible="{Binding HasNote}" />
+              <TextBlock Text="{Binding Detail}" Classes="value" FontSize="12" IsVisible="{Binding HasNote}" />
             </StackPanel>
           </Grid>
         </Button>

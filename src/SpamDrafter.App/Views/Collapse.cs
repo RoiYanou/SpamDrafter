@@ -21,6 +21,9 @@ public sealed class Collapse : ContentControl
     public static readonly StyledProperty<double> MenuWidthProperty = AvaloniaProperty.Register<Collapse, double>(nameof(MenuWidth), double.NaN);
     public static readonly StyledProperty<bool> AlignRightProperty = AvaloniaProperty.Register<Collapse, bool>(nameof(AlignRight));
     public static readonly StyledProperty<Thickness> ButtonPaddingProperty = AvaloniaProperty.Register<Collapse, Thickness>(nameof(ButtonPadding), new Thickness(12, 8));
+    public static readonly StyledProperty<bool> ShowArrowProperty = AvaloniaProperty.Register<Collapse, bool>(nameof(ShowArrow), true);
+    /// <summary>Faux : le bouton n'a pas de flèche (boutons des talents).</summary>
+    public bool ShowArrow { get => GetValue(ShowArrowProperty); set => SetValue(ShowArrowProperty, value); }
     public static readonly StyledProperty<bool> OpensUpProperty = AvaloniaProperty.Register<Collapse, bool>(nameof(OpensUp));
     /// <summary>Largeur voulue du menu ouvert (au minimum celle du bouton) ; vide = celle du bouton.</summary>
     public double MenuWidth { get => GetValue(MenuWidthProperty); set => SetValue(MenuWidthProperty, value); }
@@ -50,9 +53,14 @@ public sealed class Collapse : ContentControl
             row.Children.Add(title);
             Grid.SetColumn(_arrow, 1);
             row.Children.Add(_arrow);
+            if (!owner.ShowArrow) { _arrow.IsVisible = false; row.ColumnSpacing = 0; }
             var button = new Button { Content = row, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = ButtonPadding };
             button.Bind(Button.PaddingProperty, new Binding(nameof(ButtonPadding)) { Source = owner });
             button.Click += (_, _) => IsOpen = !IsOpen;
+            // Les classes posées sur le menu habillent aussi son bouton (boutons des talents dans la fiche d'une carte).
+            void CopyClasses() { foreach (var c in owner.Classes.Where(c => !c.StartsWith(':') && !button.Classes.Contains(c)).ToList()) button.Classes.Add(c); }
+            CopyClasses();
+            owner.Classes.CollectionChanged += (_, _) => CopyClasses();
 
             var body = new ContentPresenter { Margin = new Thickness(0) };
             body.Bind(ContentPresenter.ContentProperty, new Binding(nameof(Content)) { Source = owner });
@@ -60,7 +68,8 @@ public sealed class Collapse : ContentControl
             var frame = _frame = new Border
             {
                 Child = body, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1.5),
-                Padding = new Thickness(4), BoxShadow = BoxShadows.Parse("0 6 18 0 #99000000"),
+                // Pas d'ombre : le menu est dessiné dans un rectangle qui la couperait net, ce qui ferait des coins carrés.
+                Padding = new Thickness(4),
             };
             var scaleBox = new LayoutTransformControl { Child = frame };
             var popup = new Popup

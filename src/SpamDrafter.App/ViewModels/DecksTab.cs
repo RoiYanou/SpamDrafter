@@ -39,6 +39,8 @@ public sealed class DeckRow : ViewModelBase
     public bool VersionImpacted { get; init; }
     public bool VersionBroken { get; init; }
     public bool VersionUnknown { get; init; }
+    /// <summary>D'une ancienne version, encore valide et hors corbeille : le joueur peut le marquer vérifié depuis l'aperçu.</summary>
+    public bool CanMarkChecked { get; init; }
     public IReadOnlyList<string> VersionLines { get; init; } = Array.Empty<string>();
     /// <summary>Les différences avec la version actuelle, prêtes à afficher : vert = buff, rouge = nerf, gris = mixte.</summary>
     public IReadOnlyList<VersionLine> VersionItems { get; init; } = Array.Empty<VersionLine>();
@@ -482,6 +484,7 @@ public sealed class DecksTabViewModel : ViewModelBase
         PurgeCommand = new RelayCommand(_ => AskPurge(Selected.ToList()), _ => HasSelection && IsTrash);
         EmptyTrashCommand = new RelayCommand(_ => AskPurge(_all.ToList()), _ => IsTrash && _all.Count > 0);
         MarkCheckedCommand = new RelayCommand(_ => MarkChecked(), _ => !IsTrash && Selected.Any(r => !r.IsCurrentVersion && !r.VersionBroken));
+        CheckPreviewCommand = new RelayCommand(_ => { if (_preview is { CanMarkChecked: true } r) MarkChecked(_lib.Decks.Where(d => d.Id == r.Id).ToList()); });
         OpenCommand = new RelayCommand(p => { if (p is DeckRow r) OpenRequested?.Invoke(r.Deck); else if (_preview is not null) OpenRequested?.Invoke(_preview.Deck); });
         RateCommand = new RelayCommand(p => { if ((p as DeckRow ?? _preview) is { } r) RateRequested?.Invoke(r.Deck); });
         CopyTextCommand = new RelayCommand(_ => CopyText(), _ => HasSelection);
@@ -532,6 +535,8 @@ public sealed class DecksTabViewModel : ViewModelBase
     public RelayCommand PurgeCommand { get; private set; } = null!;
     public RelayCommand EmptyTrashCommand { get; private set; } = null!;
     public RelayCommand MarkCheckedCommand { get; private set; } = null!;
+    /// <summary>Marque vérifié le deck montré dans l'aperçu, coché ou non.</summary>
+    public RelayCommand CheckPreviewCommand { get; private set; } = null!;
     public RelayCommand OpenCommand { get; private set; } = null!;
     public RelayCommand RateCommand { get; private set; } = null!;
     public RelayCommand CopyTextCommand { get; private set; } = null!;
@@ -787,6 +792,7 @@ public sealed class DecksTabViewModel : ViewModelBase
             d.Slots.Select(s => (_items.TryGetValue(s.CardId, out var it) ? it.Name : s.CardId) + " " + (s.TalentId is null ? "" : _kb.TalentName(s.TalentId)))));
         var row = new DeckRow(d, OnRowSelection)
         {
+            CanMarkChecked = !trashed && !same && !impact.Broken,
             Chips = DeckChipsConverter.Build(d.Slots),
             Elements = elements,
             ElementIds = used.ToList(), IsPrecision = traits.Precision, IsCrit = traits.Crit, Traits = traitChips,
@@ -1352,10 +1358,12 @@ public sealed class DecksTabViewModel : ViewModelBase
 
     private void EndConfirm() { ConfirmText = ""; _confirmAction = null; }
 
-    private void MarkChecked()
+    private void MarkChecked() => MarkChecked(SelectedDecks());
+
+    private void MarkChecked(IEnumerable<Deck> chosen)
     {
         var current = _kb.Manifest.GameVersion;
-        var decks = SelectedDecks().Where(d => d.GameVersion != current && ImpactOf(d) is { Broken: false }).ToList();
+        var decks = chosen.Where(d => d.GameVersion != current && ImpactOf(d) is { Broken: false }).ToList();
         if (decks.Count == 0) return;
         Do($"Marquer {decks.Count} {Plural(decks.Count, "deck", "decks")} comme vérifié(s) pour SPAM {current}", () =>
         {

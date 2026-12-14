@@ -22,8 +22,11 @@ namespace SpamDrafter.App.Views;
 /// <item>Quand la liste ne bouge plus, les cartes pas encore vues sont photographiées en arrière-plan, une à la fois.</item>
 /// </list>
 /// </summary>
-public sealed class LazyTile : Decorator
+public sealed class LazyTile : Decorator, Avalonia.Rendering.ICustomHitTest
 {
+    /// <summary>La case sent la souris sur toute sa place, même quand la carte inclinée s'en écarte (sinon elle clignote au bord).</summary>
+    public bool HitTest(Point point) => new Rect(Bounds.Size).Contains(point);
+
     public static readonly StyledProperty<object?> ItemProperty = AvaloniaProperty.Register<LazyTile, object?>(nameof(Item));
     public static readonly StyledProperty<IDataTemplate?> ContentTemplateProperty = AvaloniaProperty.Register<LazyTile, IDataTemplate?>(nameof(ContentTemplate));
     /// <summary>La carte à afficher.</summary>
@@ -279,7 +282,7 @@ public sealed class LazyTile : Decorator
             var dpi = new Vector(96.0 * key.W / w, 96.0 * key.H / h);
             var rtb = new RenderTargetBitmap(new PixelSize(key.W, key.H), dpi);
             rtb.Render(this);
-            var shot = ToRaster(rtb, dpi);
+            var shot = ToRaster(rtb);
             _zoomAllowed = (_live as CardFace ?? _live?.FindDescendantOfType<CardFace>())?.HoverZoom ?? false;
             rtb.Dispose();
             DropSnapshot();
@@ -295,7 +298,7 @@ public sealed class LazyTile : Decorator
     /// Copie la photo dans une image ordinaire (en mémoire) : une surface de rendu se redessine plus lentement qu'une image simple
     /// à chaque image de l'écran.
     /// </summary>
-    private static Bitmap ToRaster(RenderTargetBitmap rtb, Vector dpi)
+    private static Bitmap ToRaster(RenderTargetBitmap rtb)
     {
         var size = rtb.PixelSize;
         var stride = size.Width * 4;
@@ -303,7 +306,9 @@ public sealed class LazyTile : Decorator
         try
         {
             rtb.CopyPixels(new PixelRect(size), buffer, stride * size.Height, stride);
-            return new Bitmap(Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul, buffer, size, dpi, stride);
+            // Déclarée à 96 points par pouce : sa taille égale ses pixels, et l’image la montre en entier. Avec le réglage de l’écran,
+            // seul le coin en haut à gauche était affiché (cartes grossies et rognées à 125 %).
+            return new Bitmap(Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul, buffer, size, new Vector(96, 96), stride);
         }
         finally { System.Runtime.InteropServices.Marshal.FreeHGlobal(buffer); }
     }

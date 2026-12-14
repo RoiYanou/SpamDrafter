@@ -13,8 +13,11 @@ public sealed record ResistanceItem(Bitmap? Icon, string Name, string Value, IBr
     public string Percent => Value.Replace(" %", "%");
 }
 
-public sealed record TalentLine(string Name, string Description, bool Owned = true)
+public sealed record TalentLine(string Name, string Description, bool Owned = true, System.Windows.Input.ICommand? Open = null)
 {
+    /// <summary>« Talent 1 : » d'un côté, le nom seul de l'autre : seul le nom est un lien.</summary>
+    public string Number => Name[..(Name.IndexOf(" : ", StringComparison.Ordinal) + 3)];
+    public string Title => Name[Number.Length..];
     /// <summary>Un talent non possédé reste lisible, mais grisé.</summary>
     public double Dim => Owned ? 1 : 0.42;
 }
@@ -110,6 +113,8 @@ public sealed class LibraryViewModel : ViewModelBase
     private string? _artistId;
     /// <summary>Clic sur le nom de l'illustrateur : demande l'ouverture de cet artiste dans l'onglet Artistes.</summary>
     public event Action<string>? OpenArtistRequested;
+    /// <summary>Le titre d'un talent est cliqué : l'ouvrir dans le sous-onglet « Talents » de la Bibliothèque.</summary>
+    public event Action<string>? OpenTalentRequested;
     public RelayCommand OpenArtistCommand => _openArtist ??= new RelayCommand(_ => { if (_artistId is { } id) OpenArtistRequested?.Invoke(id); });
     private RelayCommand? _openArtist;
 
@@ -287,7 +292,8 @@ public sealed class LibraryViewModel : ViewModelBase
         // Mode « possédés » : tous les talents restent visibles, ceux qui ne sont pas possédés sont grisés.
         var allowed = _collection is { OwnedOnly: true } col ? col.AllowedTalents(item) : null;
         Talents = c.Talents.Select((t, i) => (t, i))
-            .Select(x => new TalentLine($"Talent {x.i + 1} : {_kb.TalentName(x.t)}", DescribeTalent(x.t), allowed is null || allowed.Contains(x.t))).ToList();
+            .Select(x => new TalentLine($"Talent {x.i + 1} : {_kb.TalentName(x.t)}", DescribeTalent(x.t), allowed is null || allowed.Contains(x.t),
+                new RelayCommand(_ => OpenTalentRequested?.Invoke(x.t)))).ToList();
         _updatingSkins = true;
         SkinOptions = new[] { new SkinOption(null, "Carte de base") }
             .Concat(item.Skins.Select((s, i) => new SkinOption(s, SkinLabel(s, i, item.Skins.Count), s.Artist))).ToList();

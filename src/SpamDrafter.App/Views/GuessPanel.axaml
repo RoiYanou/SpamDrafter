@@ -10,7 +10,7 @@
       <Grid ColumnDefinitions="Auto,16,*" ColumnSpacing="0">
         <ContentControl Content="{Binding AnswerItem}" ContentTemplate="{StaticResource CardThumbFlat}" Width="150" VerticalAlignment="Top" IsVisible="{Binding ShowAnswerCard}" />
         <StackPanel Grid.Column="2" Spacing="6" VerticalAlignment="Center">
-          <TextBlock Text="{Binding ResultTitle}" Classes="title" FontSize="22" Foreground="{StaticResource BrushYellow}" />
+          <TextBlock Text="{Binding ResultTitle}" Classes="title" FontSize="22" Foreground="{StaticResource BrushTitleText}" />
           <TextBlock Text="{Binding ResultText}" FontSize="16" TextWrapping="Wrap" />
         </StackPanel>
       </Grid>

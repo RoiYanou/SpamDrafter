@@ -31,7 +31,7 @@ public static class IdeaCook
                                   + h.GenerationGrowth.GetValueOrDefault(el) * 5);
         var v = 2 * Sat(levels, 1);
         v += Sat(h.GivesBaseDamage - h.SelfBaseGiven, 3) * Math.Min(2, Math.Max(0.3, c.HitsPerTurn));
-        if (c.CritRatio > 1) v += Sat(h.GivesCrit + 5 * h.TeamCritPerTurn, 15) * (c.CritChance >= 20 ? 1 : 0.5);
+        if (c.CritRatio > 1) v += Sat(h.GivesCrit - h.TeamCritFirstCast + 5 * h.TeamCritPerTurn, 15) * (c.CritChance >= 20 ? 1 : 0.5);
         if (c.SelfHpGain || c.SelfHpGrowth >= 15) v += h.GivesImmunity ? 1 : 0;
         var longCd = c.PowerByCooldown.Where(kv => kv.Key >= 4).Sum(kv => kv.Value) / Math.Max(1, c.PowerByCooldown.Values.Sum());
         v += Sat(h.GivesTempo + (h.Innate.Contains("Temporality") && h.HealPerTurn > 0 ? 0.25 : 0), 0.3) * (0.3 + longCd);

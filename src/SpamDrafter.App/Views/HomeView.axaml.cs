@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using SpamDrafter.App.ViewModels;
 
 namespace SpamDrafter.App.Views;
@@ -29,33 +30,21 @@ public partial class HomeView : UserControl
     private bool _paused, _needsStart = true;
     private TipEffect _effect;
 
-    private readonly DispatcherTimer _greetTimer = new() { Interval = TimeSpan.FromMilliseconds(40) };
-    private readonly DateTime _greetStart = DateTime.UtcNow;
-
-    /// <summary>Couleur animée du bonjour : une teinte au hasard qui ondule et respire ; 1 fois sur 100, un arc-en-ciel qui défile.</summary>
-    private void AnimateGreeting()
-    {
-        if (DataContext is not ViewModels.HomeViewModel vm) return;
-        var t = Motion.Reduce ? 0 : (DateTime.UtcNow - _greetStart).TotalSeconds;
-        var color = vm.GreetingRainbow
-            ? FromHsv((t * 70) % 360, 0.75, 1)
-            : FromHsv((vm.GreetingHue + 14 * Math.Sin(t * 1.3) + 360) % 360, 0.55 + 0.15 * Math.Sin(t * 0.9), 0.9 + 0.1 * Math.Sin(t * 2.1));
-        GreetingText.Foreground = new SolidColorBrush(color);
-    }
-
-    private static Color FromHsv(double h, double s, double v)
-    {
-        var c = v * s; var x = c * (1 - Math.Abs(h / 60 % 2 - 1)); var m = v - c;
-        var (r, g, b) = (int)(h / 60) switch { 0 => (c, x, 0.0), 1 => (x, c, 0.0), 2 => (0.0, c, x), 3 => (0.0, x, c), 4 => (x, 0.0, c), _ => (c, 0.0, x) };
-        return Color.FromRgb((byte)((r + m) * 255), (byte)((g + m) * 255), (byte)((b + m) * 255));
-    }
+    private readonly DispatcherTimer _clockTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private readonly HashSet<Border> _hooked = new();
 
     public HomeView()
     {
         InitializeComponent();
-        _greetTimer.Tick += (_, _) => AnimateGreeting();
-        AttachedToVisualTree += (_, _) => { AnimateGreeting(); _greetTimer.Start(); };
-        DetachedFromVisualTree += (_, _) => _greetTimer.Stop();
+        var french = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+        void Tick()
+        {
+            var now = DateTime.Now;
+            ClockText.Text = char.ToUpper(now.ToString("dddd", french)[0]) + now.ToString("dddd d MMMM yyyy · HH:mm:ss", french)[1..];
+        }
+        _clockTimer.Tick += (_, _) => Tick();
+        AttachedToVisualTree += (_, _) => { Tick(); _clockTimer.Start(); };
+        DetachedFromVisualTree += (_, _) => _clockTimer.Stop();
         // Un clic sur la carte du jour l'ouvre en grand ; un clic sur le fond assombri la referme.
         Tilt.Attach(CardOfDayBox); Tilt.Attach(ZoomBox);
         CardOfDayBox.PointerPressed += (_, _) => (DataContext as ViewModels.HomeViewModel)?.OpenZoomCommand.Execute(null);
@@ -65,11 +54,63 @@ public partial class HomeView : UserControl
         };
 
         // L'ornement de la carte du jour suit la couleur secondaire du thème.
+        // Au survol, la carte du jour s'illumine nettement plus que les autres panneaux.
+        var hoverCard = false;
         void Glow()
         {
             var a = ThemeManager.Accent;
-            CardOfDayPanel.BoxShadow = BoxShadows.Parse($"0 0 22 2 #90{a.R:X2}{a.G:X2}{a.B:X2}, inset 0 0 18 0 #30{a.R:X2}{a.G:X2}{a.B:X2}");
+            var hex = $"{a.R:X2}{a.G:X2}{a.B:X2}";
+            CardOfDayPanel.BoxShadow = hoverCard && !Motion.Reduce
+                ? BoxShadows.Parse($"0 0 46 8 #D0{hex}, 0 0 14 2 #FFFFFFFF, inset 0 0 30 0 #66{hex}")
+                : BoxShadows.Parse($"0 0 22 2 #90{hex}, 0 0 14 2 #00FFFFFF, inset 0 0 18 0 #30{hex}");
         }
+        // Survol suivi au niveau de la page entière (plus fiable que l'entrée/sortie de chaque panneau) ; une info-bulle ouverte garde l'effet.
+        var hotPanels = new HashSet<Border>();
+        void SetHot(Border p, bool on)
+        {
+            if (p.Classes.Contains("hot") == on) return;
+            p.Classes.Set("hot", on);
+            if (ReferenceEquals(p, CardOfDayPanel)) { hoverCard = on; Glow(); }
+        }
+        var holdTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+        bool TipOpen(Border p) => p.GetVisualDescendants().OfType<Control>().Any(c => ToolTip.GetIsOpen(c));
+        holdTimer.Tick += (_, _) =>
+        {
+            foreach (var p in hotPanels.ToList()) if (!p.IsPointerOver && !TipOpen(p)) { hotPanels.Remove(p); SetHot(p, false); }
+            if (hotPanels.Count == 0) holdTimer.Stop();
+        };
+        AddHandler(PointerMovedEvent, (_, e) =>
+        {
+var now = new HashSet<Border>();
+            for (var v = e.Source as Visual; v is not null && !ReferenceEquals(v, this); v = v.GetVisualParent())
+                if (v is Border { } b && b.Classes.Contains("panel")) now.Add(b);
+            foreach (var p in hotPanels.Where(p => !now.Contains(p) && !TipOpen(p)).ToList()) { hotPanels.Remove(p); SetHot(p, false); }
+            foreach (var p in now) { hotPanels.Add(p); SetHot(p, true); }
+if (hotPanels.Count > 0) holdTimer.Start();
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        // Clic sur un panneau : son + petit enfoncement suivi d'un rebond. Écouté sur toute la page, même si un élément a « consommé » le clic.
+        AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+            var src = e.Source as Visual;
+            if (src?.FindAncestorOfType<Button>(true) is not null) return;   // un bouton a déjà son propre son
+            Border? panel = null;
+            for (var v = src; v is not null && !ReferenceEquals(v, this); v = v.GetVisualParent())
+                if (v is Border b && b.Classes.Contains("panel")) { panel = b; break; }
+            if (panel is null) return;
+            Sounds.PlayAnyPanel();
+            if (Motion.Reduce) return;
+            panel.Classes.Set("pop", true);
+            DispatcherTimer.RunOnce(() => panel.Classes.Set("pop", false), TimeSpan.FromMilliseconds(120));
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        AttachedToVisualTree += (_, _) =>
+        {
+            foreach (var panel in this.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("panel") && !_hooked.Contains(b)).ToList())
+            {
+                _hooked.Add(panel);
+            }
+        };
+        CardOfDayPanel.Transitions = new Avalonia.Animation.Transitions { new Avalonia.Animation.TransformOperationsTransition { Property = Visual.RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(320), Easing = new Avalonia.Animation.Easings.BackEaseOut() }, new Avalonia.Animation.BoxShadowsTransition { Property = Border.BoxShadowProperty, Duration = TimeSpan.FromMilliseconds(250) } };
         Glow();
         ThemeManager.Changed += Glow;
         DetachedFromVisualTree += (_, _) => ThemeManager.Changed -= Glow;

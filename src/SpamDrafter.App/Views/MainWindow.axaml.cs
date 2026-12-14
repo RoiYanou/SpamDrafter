@@ -103,16 +103,19 @@ public partial class MainWindow : Window
         DispatcherTimer.RunOnce(() => new CrashWindow(path, text).ShowDialog(this), TimeSpan.FromMilliseconds(800));
     }
 
-    /// <summary>Contact : copie le nom Discord dans le presse-papiers.</summary>
-    private async void CopyDiscord_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    /// <summary>Contact : copie dans le presse-papiers le texte porté par le bouton.</summary>
+    private async void Copy_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        try { if (Clipboard is { } cb) await cb.SetTextAsync("RoiYanou"); } catch (Exception) { }
+        if (sender is not Button { Tag: string text } button || Clipboard is null) return;
+        try { await Clipboard.SetTextAsync(text); button.Content = "Copié ✓"; } catch (Exception) { }
     }
 
-    /// <summary>Contact : ouvre la page GitHub du projet dans le navigateur.</summary>
-    private async void OpenGitHub_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    /// <summary>Contact : ouvre l'adresse portée par le bouton (navigateur ou logiciel de courrier).</summary>
+    private async void OpenLink_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        try { await Launcher.LaunchUriAsync(new Uri(SpamDrafter.Core.Updates.UpdateSource.GitHubRepository)); } catch (Exception) { }
+        if (sender is not Button { Tag: string link }) return;
+        if (link.Contains("discord.gg", StringComparison.Ordinal)) (DataContext as MainViewModel)?.DiscordClicked();
+        try { await Launcher.LaunchUriAsync(new Uri(link)); } catch (Exception) { }
     }
 
     /// <summary>
@@ -167,6 +170,7 @@ public partial class MainWindow : Window
         KeyDown += (_, e) =>
         {
             if (e.Key == Avalonia.Input.Key.F && e.KeyModifiers == Avalonia.Input.KeyModifiers.Control) { FocusSearch(); e.Handled = true; }
+            if (e.Key == Avalonia.Input.Key.F11) { SetFullScreen(WindowState != Avalonia.Controls.WindowState.FullScreen); e.Handled = true; }
         };
         // Titre de l'application : un clic le fait rebondir et joue l'un de trois petits sons voisins, au hasard.
         BrandBox.PointerPressed += (_, _) => { Bounce.Run(BrandBox); Sounds.PlayAnyTitle(); };
@@ -178,6 +182,8 @@ public partial class MainWindow : Window
         icons.AddDrafter(NavDrafter, DrafterCanvas, DrafterPink, DrafterHeadPink, DrafterPurpleA, DrafterPurpleB, DrafterHeadPurple);
         icons.AddWheel(NavChallenges, WheelSpin);
         icons.AddDice(NavGames, DiceBody, new[] { DicePipTL, DicePipTR, DicePipML, DicePipC, DicePipMR, DicePipBL, DicePipBR });
+        icons.AddStats(NavStats, new Avalonia.Controls.Shapes.Shape[] { StatsBar1, StatsBar2, StatsBar3 });
+        icons.AddStar(NavAchievements, StarBody, StarGlow);
         icons.AddContact(ContactButton, ContactDot1, ContactDot2, ContactDot3);
         icons.Kick();   // état de départ (livre ouvert si son onglet est celui choisi)
         Rail.PointerEntered += (_, _) => { brand.Hover = true; brand.Kick(); };
@@ -207,6 +213,9 @@ public partial class MainWindow : Window
             && Screens.All.Any(sc => sc.WorkingArea.Contains(new PixelPoint(x + 60, y + 20))))
             Position = new PixelPoint(x, y);
         if (s.Maximized) WindowState = Avalonia.Controls.WindowState.Maximized;
+        _beforeFullScreen = WindowState;
+        // Un instant après : Windows doit d'abord avoir donné à la fenêtre la taille qu'elle reprendra en sortant.
+        if (s.FullScreen) Dispatcher.UIThread.Post(() => WindowState = Avalonia.Controls.WindowState.FullScreen, DispatcherPriority.Background);
     }
 
     private void SaveWindow()
@@ -214,7 +223,8 @@ public partial class MainWindow : Window
         if (DataContext is not MainViewModel vm) return;
         vm.SaveSettings(s =>
         {
-            s.Maximized = WindowState == Avalonia.Controls.WindowState.Maximized;
+            s.FullScreen = WindowState == Avalonia.Controls.WindowState.FullScreen;
+            s.Maximized = (s.FullScreen ? _beforeFullScreen : WindowState) == Avalonia.Controls.WindowState.Maximized;
             if (WindowState == Avalonia.Controls.WindowState.Normal)
             {
                 s.WindowWidth = Width; s.WindowHeight = Height;
@@ -224,6 +234,97 @@ public partial class MainWindow : Window
     }
 
     private bool _quitAsked, _watchingConfirm;
+
+    // Résolution : tailles proposées (en pixels), seulement celles qui tiennent sur l'écran.
+    private static readonly PixelSize[] Resolutions = [new(1280, 720), new(1366, 768), new(1600, 900), new(1920, 1080), new(2560, 1440)];
+    private readonly List<PixelSize> _offered = [];
+    private Avalonia.Controls.WindowState _beforeFullScreen;
+    private bool _syncingDisplay;
+
+    private void SetFullScreen(bool full)
+    {
+        if (full == (WindowState == Avalonia.Controls.WindowState.FullScreen)) return;
+        if (full) { _beforeFullScreen = WindowState; SaveWindow(); }   // la taille à reprendre en sortant
+        WindowState = full ? Avalonia.Controls.WindowState.FullScreen : _beforeFullScreen;
+    }
+
+    private void FullScreen_Changed(object? sender, RoutedEventArgs e)
+    {
+        if (!_syncingDisplay) SetFullScreen(FullScreenBox.IsChecked == true);
+    }
+
+    /// <summary>La liste et la case reflètent la fenêtre telle qu'elle est.</summary>
+    private void SyncDisplaySettings()
+    {
+        _syncingDisplay = true;
+        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        _offered.Clear();
+        if (screen is not null)
+            _offered.AddRange(Resolutions.Where(r => r.Width <= screen.WorkingArea.Width && r.Height <= screen.WorkingArea.Height - (int)(32 * screen.Scaling)));
+        var items = new List<string> { "Personnalisée", "Maximisée" };
+        items.AddRange(_offered.Select(r => $"{r.Width} × {r.Height}"));
+        if (ResolutionBox.ItemsSource is not List<string> old || !old.SequenceEqual(items)) ResolutionBox.ItemsSource = items;
+        var current = PixelSize.FromSize(ClientSize, RenderScaling);
+        ResolutionBox.SelectedIndex = WindowState switch
+        {
+            Avalonia.Controls.WindowState.Maximized => 1,
+            Avalonia.Controls.WindowState.Normal => _offered.FindIndex(r => Math.Abs(r.Width - current.Width) < 3 && Math.Abs(r.Height - current.Height) < 3) is >= 0 and var i ? i + 2 : 0,
+            _ => 0,
+        };
+        FullScreenBox.IsChecked = WindowState == Avalonia.Controls.WindowState.FullScreen;
+        _syncingDisplay = false;
+    }
+
+    private void Resolution_Changed(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingDisplay || ResolutionBox.SelectedIndex < 1) return;
+        if (ResolutionBox.SelectedIndex == 1) { WindowState = Avalonia.Controls.WindowState.Maximized; return; }
+        var size = _offered[ResolutionBox.SelectedIndex - 2];
+        WindowState = Avalonia.Controls.WindowState.Normal;
+        // Après le retour à une fenêtre ordinaire : la taille, puis le centrage sur l'écran.
+        Dispatcher.UIThread.Post(() =>
+        {
+            Width = size.Width / RenderScaling; Height = size.Height / RenderScaling;
+            if (Screens.ScreenFromWindow(this) is { } screen)
+                Position = new PixelPoint(screen.WorkingArea.X + (screen.WorkingArea.Width - size.Width) / 2,
+                    screen.WorkingArea.Y + Math.Max(0, (screen.WorkingArea.Height - size.Height - (int)(32 * screen.Scaling)) / 2));
+        }, DispatcherPriority.Background);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if ((change.Property == WindowStateProperty || change.Property == ClientSizeProperty) && ResolutionBox is not null)
+            Dispatcher.UIThread.Post(SyncDisplaySettings, DispatcherPriority.Background);
+    }
+    private SpamLink? _spam;
+
+    private void HotKey_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm) return;
+        vm.CapturingHotKey = true;
+        (sender as Button)?.Focus();
+    }
+
+    private void HotKey_KeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
+    {
+        if (DataContext is not MainViewModel { CapturingHotKey: true } vm) return;
+        e.Handled = true;
+        if (e.Key == Avalonia.Input.Key.Escape) { vm.CapturingHotKey = false; return; }
+        var name = e.Key.ToString();
+        if (name.Length == 2 && name[0] == 'D' && char.IsDigit(name[1])) name = name[1..];   // rangée des chiffres : « D1 » → « 1 »
+        var m = e.KeyModifiers;
+        var key = new SpamDrafter.Core.Overlay.HotKey(m.HasFlag(Avalonia.Input.KeyModifiers.Control),
+            m.HasFlag(Avalonia.Input.KeyModifiers.Alt), m.HasFlag(Avalonia.Input.KeyModifiers.Shift), name);
+        if (!key.IsValid) return;   // Ctrl ou Alt seul : on attend la touche
+        vm.OverlayHotKey = key.ToString();
+        vm.CapturingHotKey = false;
+    }
+
+    private void HotKey_LostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel vm) vm.CapturingHotKey = false;
+    }
 
     private int _toastGeneration;
 
@@ -236,11 +337,30 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        DustHarvest.Target = BannerDust;
+        // Retour sur SpamDrafter (après une partie, par exemple) : les succès sont relus tout de suite.
+        Activated += (_, _) => { if (DataContext is MainViewModel vm) _ = vm.Account.RefreshNowAsync(); };
+        // Les particules réagissent à la souris (voir MouseWind).
+        AddHandler(PointerMovedEvent, (_, e) => MouseWind.Move(e.GetPosition(this)), Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        PointerExited += (_, _) => MouseWind.Leave();
         DragScroll.Attach(this);   // toutes les listes défilent en glissant la souris (bouton gauche enfoncé)
+        // Bouton « Réinitialiser les dimensions » du bandeau : il suit la page affichée (et le sous-onglet Decks de la Bibliothèque).
+        ResetDimensions.Click += (_, _) => PanelLayout.ResetActive();
+        PanelLayout.ActiveChanged += () => ResetDimensions.IsVisible = PanelLayout.ActiveModified;
         DataContextChanged += (_, _) =>
         {
             if (DataContext is not MainViewModel vm) return;
+            void Which() => PanelLayout.ActiveKey = vm.SelectedTab switch
+            {
+                0 => vm.LibraryTabs?.IsDecksTab == true ? "decks" : null, 1 => "builder", 2 => "drafter.columns", 3 => "generator", 5 => "tester", _ => null,
+            };
+            vm.PropertyChanged += (_, a) => { if (a.PropertyName == nameof(vm.SelectedTab)) Which(); };
+            void HookLibrary() { if (vm.LibraryTabs is { } lt) lt.PropertyChanged += (_, a) => { if (a.PropertyName == nameof(lt.IsDecksTab)) Which(); }; Which(); }
+            if (vm.LibraryTabs is not null) HookLibrary();
+            else vm.PropertyChanged += (_, a) => { if (a.PropertyName == nameof(vm.IsLoaded) && vm.IsLoaded) HookLibrary(); };
+            Which();
             // Message « Pas de triche pendant le quizz du jour ! » : il rebondit en apparaissant, puis disparaît en fondu.
+            vm.Account.RestartRequested += Restart;
             vm.LockMessageRequested += () =>
             {
                 PopIn.Play(LockToast, 0.55);
@@ -249,8 +369,36 @@ public partial class MainWindow : Window
             };
         };
         WireSounds();
-        Opened += (_, _) => { RestoreWindow(); _ = Task.Run(Sounds.Warm); _ = PrewarmAsync(); HookModeTransition(); ShowCrashReport(); };
-        Closed += (_, _) => { SaveWindow(); SpamDrafter.App.ViewModels.MusicPlayer.Shutdown(); };
+        // Boutons utilisés (journal des usages) : leur nom dans le code, avec la taille de l'écran une fois la fenêtre ouverte.
+        AddHandler(Avalonia.Controls.Button.ClickEvent, (_, e) =>
+        {
+            if (e.Source is Avalonia.Controls.Button { Command: { } command } b && DataContext is MainViewModel vm
+                && SpamDrafter.App.ViewModels.UsageLog.CommandName(command, b.DataContext, vm) is { } name)
+                vm.Usage?.Add("bouton", name);
+        }, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        Opened += (_, _) =>
+        {
+            if (DataContext is MainViewModel vm && Screens.ScreenFromWindow(this) is { } screen)
+                vm.Usage?.Add("ecran", $"{screen.Bounds.Width}x{screen.Bounds.Height}; echelle={screen.Scaling}");
+        };
+        Closed += (_, _) =>
+        {
+            if (DataContext is not MainViewModel vm) return;
+            vm.NoteTab(vm.SelectedTab);
+            vm.Usage?.Add("fermeture");
+            vm.Usage?.FlushOnClose();
+        };
+        // Les onglets se resserrent selon la place qu'ils prennent vraiment (et non selon une hauteur fixée d'avance,
+        // fausse dès qu'on ajoute un onglet) : on repart du format normal à chaque changement, puis on serre tant que ça dépasse.
+        Rail.SizeChanged += (_, _) => { Rail.Classes.Set("compact", false); Rail.Classes.Set("tiny", false); };
+        NavScroll.ScrollChanged += (_, _) =>
+        {
+            if (NavScroll.Extent.Height <= NavScroll.Viewport.Height + 0.5) return;
+            if (!Rail.Classes.Contains("compact")) Rail.Classes.Set("compact", true);
+            else Rail.Classes.Set("tiny", true);
+        };
+        Opened += (_, _) => { RestoreWindow(); _ = Task.Run(Sounds.Warm); _ = PrewarmAsync(); HookModeTransition(); ShowCrashReport(); StartSpamLink(); SyncDisplaySettings(); };
+        Closed += (_, _) => { if (OperatingSystem.IsWindows()) _spam?.Stop(); SaveWindow(); SpamDrafter.App.ViewModels.MusicPlayer.Shutdown(); if (_restart && Environment.ProcessPath is { } exe) System.Diagnostics.Process.Start(exe); };
         // Phase 12, lot A : fermer la fenêtre avec un deck modifié et non sauvegardé demande d'abord confirmation.
         Closing += (_, e) =>
         {
@@ -267,6 +415,23 @@ public partial class MainWindow : Window
             builder.RequestLeave(() => { _allowClose = true; Close(); }, "Quitter SpamDrafter");
             _quitAsked = builder.ConfirmVisible;
         };
+    }
+
+    private bool _restart;
+
+    /// <summary>Redémarrage demandé depuis la page Compte, pour retrouver les données reçues. La fermeture garde ses confirmations.</summary>
+    private void Restart()
+    {
+        _restart = true;
+        Close();
+        if (IsVisible) _restart = false;
+    }
+
+    private void StartSpamLink()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        SpamButton.IsVisible = true;
+        _spam = new SpamLink(this, SpamButton, SpamIcon, SpamFallback, SpamLabel, SpamMessage);
     }
 
     /// <summary>Bouton « Importer des données… » (D-060) : le joueur choisit un paquet SpamDrafter-donnees-….zip.</summary>

@@ -9,6 +9,24 @@ public sealed class DeckStyle
     public string? Emoji { get; set; }
 }
 
+/// <summary>Mise en scène choisie dans la fenêtre « Présenter » un deck.</summary>
+public sealed class PresentationSettings
+{
+    public string Background { get; set; } = "elements";
+    public string Decor { get; set; } = "stars";
+    /// <summary>Image du joueur pour le fond « Mon image » (chemin sur son ordinateur).</summary>
+    public string? ImagePath { get; set; }
+    public bool Blur { get; set; } = true;
+    public string Layout { get; set; } = "fan";
+    public string CardStyle { get; set; } = "full";
+    public string Format { get; set; } = "landscape";
+    /// <summary>Taille des cartes, de 0,6 à 1 (1 : le plus grand possible).</summary>
+    public double Scale { get; set; } = 0.9;
+    public bool Talents { get; set; } = true;
+    public bool Stats { get; set; } = true;
+    public bool Glow { get; set; } = true;
+}
+
 /// <summary>Réglages retenus de l'onglet « Decks » de la Bibliothèque.</summary>
 public sealed class DecksTabSettings
 {
@@ -26,6 +44,8 @@ public sealed class BrowserSettings
 {
     public string? Element { get; set; }
     public string? Rarity { get; set; }
+    /// <summary>Filtres « Effets » et « Passifs » cochés (identifiants séparés par des virgules).</summary>
+    public string? Effects { get; set; }
     public string? Species { get; set; }
     public string? Region { get; set; }
     public string? Chronology { get; set; }
@@ -53,8 +73,12 @@ public sealed class AppSettings
     public string MusicTrack { get; set; } = "";
     /// <summary>Contour des cartes : « rarity » (par défaut, couleur de la rareté), « black » ou « multicolor ».</summary>
     public string CardFrame { get; set; } = "rarity";
+    /// <summary>Le joueur a rejoint le Discord : le contour de carte multicolore est débloqué.</summary>
+    public bool DiscordReward { get; set; }
     /// <summary>« Désactiver les animations » : coupe l'inclinaison, le retournement, le reflet, les étoiles et les transitions.</summary>
     public bool ReduceAnimations { get; set; }
+    /// <summary>Animation d'ambiance du mois sur l'accueil.</summary>
+    public bool MonthEffect { get; set; } = true;
     /// <summary>Thème de couleur : « default » (violet), un élément : fire, light, earth, nature, shadow, water.</summary>
     public string ElementTheme { get; set; } = "default";
     /// <summary>Fond étoilé : vitesse du scintillement (1 = normal), nombre, taille (1 = normale) et couleur (#RRGGBB).</summary>
@@ -70,6 +94,7 @@ public sealed class AppSettings
     /// <summary>Couleur et emoji choisis pour des decks (identifiant du deck → style) ; ordre manuel de « Mes decks ».</summary>
     public Dictionary<string, DeckStyle> DeckStyles { get; set; } = new();
     public List<string> DeckManualOrder { get; set; } = new();
+    public PresentationSettings Presentation { get; set; } = new();
     /// <summary>Largeur des colonnes réglées à la souris (« builder », « drafter », « generator ») ; absent = disposition d'origine.</summary>
     public Dictionary<string, List<double>> PanelLayouts { get; set; } = new();
     public double? WindowWidth { get; set; }
@@ -77,6 +102,8 @@ public sealed class AppSettings
     public int? WindowX { get; set; }
     public int? WindowY { get; set; }
     public bool Maximized { get; set; }
+    /// <summary>La fenêtre occupe tout l'écran, sans barre de titre (F11).</summary>
+    public bool FullScreen { get; set; }
     /// <summary>Onglet « Decks » de la Bibliothèque : mode d'affichage, tri, collection ouverte, mode des tags.</summary>
     public DecksTabSettings DecksTab { get; set; } = new();
     /// <summary>
@@ -97,6 +124,23 @@ public sealed class AppSettings
     public Dictionary<string, BrowserSettings> Browsers { get; set; } = new();
     /// <summary>Ingrédients écartés du Générateur (identifiants des cartes que le Cuisinier ne doit pas utiliser), gardés entre les sessions.</summary>
     public List<string> CookExcluded { get; set; } = new();
+
+    /// <summary>Logo SpamDrafter posé sur la fenêtre de SPAM : actif, place (0 à 1 dans la fenêtre du jeu) et taille.</summary>
+    public bool OverlayEnabled { get; set; } = true;
+
+    /// <summary>Cadre jaune et rose autour de l'image de profil du joueur pendant un duel SPAM (fonctionnalité expérimentale, désactivée par défaut).</summary>
+    public bool DuelFrameEnabled { get; set; }
+
+    /// <summary>Challenges par défaut déjà réussis dans SPAM (identifiant → date ISO de la première victoire) : gardés ici, ils ne se perdent pas si le deck est supprimé.</summary>
+    public Dictionary<string, string> ChallengeWins { get; set; } = new();   // ancien calcul local : plus utilisé
+
+    /// <summary>Thèmes de couleur débloqués par leur succès (identifiants des éléments). Le thème par défaut est toujours disponible.</summary>
+    public List<string> UnlockedThemes { get; set; } = new();
+    public double? OverlayPlaceX { get; set; }
+    public double? OverlayPlaceY { get; set; }
+    public double OverlayZoom { get; set; } = Overlay.OverlayMath.DefaultScale;
+    /// <summary>Raccourci pour passer de SPAM à SpamDrafter et inversement.</summary>
+    public string OverlayHotKey { get; set; } = Overlay.HotKey.Default;
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 

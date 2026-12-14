@@ -13,6 +13,10 @@ public enum SoundKind
     /// <summary>Jeux : mauvaise réponse, partie gagnée et perdue.</summary>
     Wrong, Win, Lose,
     Metal1, Metal2, Metal3,
+    /// <summary>Clic sur un panneau de l'accueil : trois variantes.</summary>
+    Panel1, Panel2, Panel3,
+    /// <summary>Récolte de poussière d'étoile : un jaillissement puis des carillons qui montent (fabriqué par le programme).</summary>
+    Harvest,
 }
 
 /// <summary>
@@ -87,6 +91,17 @@ public static class Sounds
         Play(kind);
     }
 
+    private static SoundKind _lastPanel = SoundKind.Panel3;
+
+    /// <summary>Un des trois sons de clic des panneaux, tiré au hasard ; jamais deux fois le même d'affilée.</summary>
+    public static void PlayAnyPanel()
+    {
+        SoundKind kind;
+        do kind = (SoundKind)((int)SoundKind.Panel1 + Random.Shared.Next(3)); while (kind == _lastPanel);
+        _lastPanel = kind;
+        Play(kind);
+    }
+
     [DllImport("winmm.dll", EntryPoint = "PlaySoundW")]
     private static extern bool PlaySound(byte[] sound, IntPtr module, int flags);
 
@@ -120,6 +135,10 @@ public static class Sounds
         [SoundKind.Metal1] = ("metal_cuivre_7cm", 0.38, 1.0),
         [SoundKind.Metal2] = ("metal_cuivre_8cm", 0.38, 1.0),
         [SoundKind.Metal3] = ("metal_alu_26cm", 0.38, 1.0),
+        // Clic sur un panneau de l'accueil : petit « bloup » de marimba bulleux suivi d'un scintillement.
+        [SoundKind.Panel1] = ("sd_panneau1", 0.34, 0.8),
+        [SoundKind.Panel2] = ("sd_panneau2", 0.34, 0.8),
+        [SoundKind.Panel3] = ("sd_panneau3", 0.34, 0.8),
     };
 
     /// <summary>Lit un son embarqué (.wav PCM 16 bits ou .ogg) en mono flottant ; null s'il manque ou s'il est illisible.</summary>
@@ -214,6 +233,13 @@ public static class Sounds
         SoundKind.Tab => new[] { (523.0, 0, 100, 0.03, 0.9), (659.0, 70, 130, 0.03, 0.9) },
         SoundKind.Success or SoundKind.Win or SoundKind.Open => new[] { (523.0, 0, 160, 0.0, 0.9), (659.0, 90, 160, 0.0, 0.9), (784.0, 180, 200, 0.0, 0.9) },
         SoundKind.Pop => new[] { (880.0, 0, 120, 0.12, 1.0) },
+        // Do majeur, comme les autres sons : un « bloup » de départ, des carillons de plus en plus aigus au rythme des étoiles, puis l'accord final.
+        SoundKind.Harvest => new[]
+        {
+            (392.0, 0, 160, 0.25, 0.8), (1047.0, 420, 200, 0.0, 0.45), (1175.0, 500, 200, 0.0, 0.45), (1319.0, 575, 200, 0.0, 0.45),
+            (1568.0, 645, 220, 0.0, 0.45), (1760.0, 710, 220, 0.0, 0.45), (2093.0, 775, 240, 0.0, 0.45),
+            (1047.0, 880, 700, 0.0, 0.5), (1319.0, 900, 680, 0.0, 0.42), (1568.0, 920, 660, 0.0, 0.36), (2093.0, 940, 640, 0.0, 0.3),
+        },
         SoundKind.Title1 => new[] { (660.0, 0, 120, 0.08, 1.0), (990.0, 80, 170, 0.03, 0.9) },
         SoundKind.Title2 => new[] { (588.0, 0, 120, 0.08, 1.0), (880.0, 80, 170, 0.03, 0.9) },
         SoundKind.Title3 => new[] { (740.0, 0, 120, 0.08, 1.0), (1109.0, 80, 170, 0.03, 0.9) },

@@ -1,0 +1,521 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SpamDrafter.App.ViewModels"
+             x:Class="SpamDrafter.App.Views.StatsPageView"
+             xmlns:v="using:SpamDrafter.App.Views"
+             xmlns:a="using:SpamDrafter.Core.Account"
+             x:DataType="vm:AccountViewModel">
+  <UserControl.Styles>
+    <!-- Vitrine : un bouton sans fond ni contour, on ne voit que le pin's. -->
+    <Style Selector="Button.pin">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <!-- Sans le nom « PART_ContentPresenter » : sinon le thème des boutons redessine un carré au survol. -->
+          <ContentPresenter Content="{TemplateBinding Content}" Background="Transparent" />
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.pin:pointerover">
+      <Setter Property="RenderTransform" Value="none" />
+    </Style>
+    <Style Selector="Button.pin:pressed">
+      <Setter Property="RenderTransform" Value="none" />
+    </Style>
+  </UserControl.Styles>
+  <UserControl.Resources>
+    <!-- Une carte les plus jouées : illustration, nom, parties et taux de victoires. -->
+    <DataTemplate x:Key="CardBarTemplate" x:DataType="a:DashboardBar">
+  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="0,0,0,8">
+        <Border Width="46" Height="64" CornerRadius="6" ClipToBounds="True" Background="#33000000" BorderBrush="#44FFFFFF" BorderThickness="1">
+          <Image Source="{Binding Key, Converter={x:Static vm:CardPictures.Image}}" Stretch="UniformToFill" />
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Text="{Binding Label}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="1" Text="{Binding Detail}" FontSize="11" Opacity="0.8" />
+          </Grid>
+          <ProgressBar Minimum="0" Maximum="1" Value="{Binding Fraction}" Height="8" CornerRadius="4" Foreground="{Binding Color, Converter={x:Static vm:AchievementLook.Hex}}" Background="#33FFFFFF" />
+        </StackPanel>
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="BarTemplate" x:DataType="a:DashboardBar">
+      <StackPanel Spacing="2" Margin="0,0,0,4">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <TextBlock Text="{Binding Label}" FontSize="13" TextTrimming="CharacterEllipsis" />
+          <TextBlock Grid.Column="1" Text="{Binding Detail}" FontSize="11" Opacity="0.8" />
+        </Grid>
+        <ProgressBar Minimum="0" Maximum="1" Value="{Binding Fraction}" Height="8" CornerRadius="4" Foreground="{Binding Color, Converter={x:Static vm:AchievementLook.Hex}}" Background="#33FFFFFF" />
+      </StackPanel>
+    </DataTemplate>
+    <!-- Une partie sur deux lignes : le résultat à gauche, puis les deux équipes côte à côte. -->
+    <DataTemplate x:Key="MatchTemplate" x:DataType="vm:MatchLine">
+      <Border Background="#22000000" CornerRadius="8" Padding="0,5,10,5" Margin="0,0,0,4" ClipToBounds="True">
+        <Grid ColumnDefinitions="4,72,*" ColumnSpacing="8">
+          <Border Background="{Binding ResultColor, Converter={x:Static vm:AchievementLook.Hex}}" CornerRadius="0,2,2,0" />
+          <TextBlock Grid.Column="1" Text="{Binding Result}" FontWeight="Bold" FontSize="13" VerticalAlignment="Center" Foreground="{Binding ResultColor, Converter={x:Static vm:AchievementLook.Hex}}" />
+          <StackPanel Grid.Column="2" Spacing="1">
+            <TextBlock Text="{Binding Header}" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <TextBlock Text="{Binding Mine}" TextWrapping="Wrap" FontSize="12" />
+              <TextBlock Grid.Column="1" Text="{Binding Theirs}" TextWrapping="Wrap" FontSize="12" Opacity="0.7" />
+            </Grid>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="DonutTemplate" x:DataType="vm:Donut">
+      <Border Background="#22000000" CornerRadius="14" Padding="18,12" Margin="0,0,10,8">
+        <StackPanel Spacing="6">
+          <TextBlock Text="{Binding Label}" FontSize="14" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" />
+          <Panel Width="150" Height="150">
+            <Ellipse Width="132" Height="132" Stroke="#33FFFFFF" StrokeThickness="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Arc Width="132" Height="132" StartAngle="-90" SweepAngle="{Binding Sweep}" Stroke="{Binding Color, Converter={x:Static vm:AchievementLook.Hex}}" StrokeThickness="14" StrokeLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Percent}" FontSize="26" FontWeight="Bold" HorizontalAlignment="Center" />
+              <TextBlock Text="{Binding Text}" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Panel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+  <Grid>
+  <Border Classes="panel" Margin="12" Padding="14" MaxWidth="1000" HorizontalAlignment="Stretch">
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Statistiques" FontSize="22" Foreground="{StaticResource BrushTitleText}" Margin="-24,-12,-24,-2" />
+      <ScrollViewer Classes="fade" Margin="0,10,0,0">
+        <StackPanel Spacing="12" HorizontalAlignment="Stretch">
+          <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="8">
+            <Button Content="Mes statistiques" Command="{Binding ShowStatsCommand}" Padding="14,5" Classes.primary="{Binding IsStatsPage}" />
+            <Button Grid.Column="1" Content="Gérer mon compte" Command="{Binding OpenCommand}" Padding="14,5" ToolTip.Tip="Déconnexion, compte SPAM relié, sauvegarde en ligne, suppression" />
+            <TextBox Grid.Column="3" Width="300" Text="{Binding Profile.Query}" PlaceholderText="Consulter un profil SpamDrafter..." MaxLength="40" ToolTip.Tip="Pseudo SPAM d'un joueur">
+              <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SearchProfileCommand}" /></TextBox.KeyBindings>
+            </TextBox>
+            <Button Grid.Column="4" Content="Chercher" Command="{Binding SearchProfileCommand}" Padding="14,5" />
+          </Grid>
+          <StackPanel Spacing="12" IsVisible="{Binding IsStatsPage}">
+            <!-- ===== Mes statistiques ===== -->
+            <StackPanel Spacing="12" >
+              <Border IsVisible="{Binding NeedsStatsConsent}" Background="#22000000" BorderBrush="{StaticResource BrushYellow}" BorderThickness="1.5" CornerRadius="10" Padding="12,10">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="Statistiques, historique et profil" FontSize="15" FontWeight="Bold" />
+                  <TextBlock Text="{Binding StatsConsentText}" TextWrapping="Wrap" FontSize="13" Opacity="0.9" />
+                  <Button Classes="primary" Content="J'accepte" Command="{Binding AcceptBackupCommand}" Padding="14,6" />
+                </StackPanel>
+              </Border>
+              <TextBlock IsVisible="{Binding StatsNeedLink}" TextWrapping="Wrap" Text="Relie d'abord ton compte SPAM (bouton « Mon compte » en haut)." />
+              <StackPanel IsVisible="{Binding CanShowStats}">
+              <Border Classes="banniere" Classes.elementaire="{Binding Profile.Look.IsElementBanner}" Padding="14,12" IsVisible="{Binding Profile.HasMine}">
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="14">
+                  <!-- Toujours sur une seule ligne : le tout rétrécit si la fenêtre est trop étroite. -->
+                  <v:BannerLine Grid.ColumnSpan="2">
+                  <StackPanel Orientation="Horizontal" Spacing="14">
+                  <!-- Contour par défaut : le même liseré doré sur fond violet que la pastille de niveau, qui s'y accroche. -->
+                  <Panel Width="78" Height="86" VerticalAlignment="Center">
+                    <Ellipse Width="76" Height="76" VerticalAlignment="Top" Fill="#2A1E4F" Stroke="{StaticResource BrushYellow}" StrokeThickness="2" />
+                    <!-- Contour multicolore (récompense du Discord). -->
+                    <Ellipse Width="78" Height="78" VerticalAlignment="Top" Margin="0,-1,0,0" StrokeThickness="5" IsVisible="{Binding Profile.Look.IsRainbowFrame}">
+                      <Ellipse.Stroke>
+                        <ConicGradientBrush Center="50%,50%">
+                          <GradientStop Offset="0" Color="#FF5C5C" />
+                          <GradientStop Offset="0.17" Color="#FFB340" />
+                          <GradientStop Offset="0.34" Color="#FFE84D" />
+                          <GradientStop Offset="0.5" Color="#5BE37D" />
+                          <GradientStop Offset="0.67" Color="#4FC3F7" />
+                          <GradientStop Offset="0.84" Color="#B28DFF" />
+                          <GradientStop Offset="1" Color="#FF5C5C" />
+                        </ConicGradientBrush>
+                      </Ellipse.Stroke>
+                    </Ellipse>
+                    <Border VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,6,0,0" Width="64" Height="64" CornerRadius="32" ClipToBounds="True" Background="#33000000">
+                      <Panel>
+                        <Image Source="{Binding AvatarImage}" Stretch="UniformToFill" IsVisible="{Binding HasAvatar}" />
+                        <TextBlock Text="{Binding Profile.Mine.Name, Converter={x:Static vm:AchievementLook.Initial}}" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding NoAvatar}" />
+                      </Panel>
+                    </Border>
+                    <!-- Filet doré intérieur, par-dessus l'image. -->
+                    <Ellipse Width="66" Height="66" VerticalAlignment="Top" Margin="0,5,0,0" Stroke="#99FFD84D" StrokeThickness="1.5" IsHitTestVisible="False" />
+                    <!-- Niveau, à cheval sur le bas du contour. -->
+                    <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" MinWidth="34" CornerRadius="10" Padding="8,1" Background="#2A1E4F"
+                            BorderBrush="{StaticResource BrushYellow}" BorderThickness="2" ToolTip.Tip="Niveau"
+                            IsVisible="{Binding Profile.Dashboard.HasLevel, FallbackValue=False}">
+                      <TextBlock Text="{Binding Profile.Dashboard.Level}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" />
+                    </Border>
+                  </Panel>
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="{Binding Profile.Mine.Name}" FontSize="24" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" />
+                    <TextBlock Text="{Binding Profile.Look.TitleText}" FontSize="13" FontStyle="Italic" Foreground="#E8D9FF" HorizontalAlignment="Left"
+                               Background="Transparent" ToolTip.Tip="{Binding Profile.Look.TitleHint}" />
+                    <!-- Rang et classement. -->
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0" IsVisible="{Binding Profile.HasMine}">
+                      <Image Source="{Binding Profile.Dashboard.RankImage, Converter={x:Static vm:RankPictures.Image}}" Height="36" VerticalAlignment="Center"
+                             IsVisible="{Binding Profile.Dashboard.RankImage, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Profile.Dashboard.RankText}" FontSize="15" FontWeight="Bold" />
+                        <TextBlock Text="{Binding Profile.Dashboard.RankingText}" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </StackPanel>
+                  <!-- Vitrine : 3 cartes et leur contour de maîtrise. -->
+                  <Border Classes="vitrine" Margin="10,0,0,0" VerticalAlignment="Center">
+                    <StackPanel Spacing="4" Margin="10,10,10,8">
+                      <TextBlock Text="Vitrine de cartes" FontSize="12" FontWeight="Bold" Foreground="#FFE3A3" HorizontalAlignment="Center" />
+                      <ItemsControl ItemsSource="{Binding Profile.CardShowcase}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:MasteryCard">
+                            <Button Classes="pin" Command="{Binding $parent[UserControl].((vm:AccountViewModel)DataContext).Profile.PickCardCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding Hint}">
+                              <StackPanel>
+                                <Panel Width="78" Height="104">
+                                  <v:MasteryFrame Picture="{Binding CardId, Converter={x:Static vm:CardPictures.Image}}" Level="{Binding Level}" />
+                                  <TextBlock Text="+" FontSize="28" Opacity="0.5" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Empty}" />
+                                </Panel>
+                              </StackPanel>
+                            </Button>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                  <!-- Vitrine : 3 pin's choisis par le joueur. -->
+                  <Border Classes="vitrine" Margin="10,0,0,0" VerticalAlignment="Center">
+                    <Panel>
+                      <StackPanel Spacing="4" Margin="8,8,8,10">
+                        <TextBlock Text="Vitrine de pin's" FontSize="12" FontWeight="Bold" Foreground="#FFE3A3" HorizontalAlignment="Center" />
+                        <ItemsControl ItemsSource="{Binding Pins.Showcase}" VerticalAlignment="Center">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ShowcaseSlot">
+                              <Button Classes="pin" Width="108" Height="114"
+                                      Command="{Binding $parent[UserControl].((vm:AccountViewModel)DataContext).Pins.PickCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding Hint}">
+                                <Panel>
+                                  <Ellipse Classes="creux" />
+                                  <v:HoverBox>
+                                    <Panel Width="94" Height="94">
+                                      <Image Source="{Binding Image}" />
+                                      <TextBlock Text="+" FontSize="34" Opacity="0.5" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Empty}" />
+                                    </Panel>
+                                  </v:HoverBox>
+                                </Panel>
+                              </Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Panel>
+                  </Border>
+                  </StackPanel>
+                  <!-- Poussière d'étoile obtenue : au milieu de la place qui reste à droite du bandeau. -->
+                  <StackPanel VerticalAlignment="Center" Spacing="2" Margin="14,0">
+                    <TextBlock Text="✦" FontSize="30" Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" />
+                    <TextBlock Text="{Binding Profile.EarnedNumber}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" />
+                    <TextBlock Text="poussière d'étoile obtenue" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" HorizontalAlignment="Center" />
+                  </StackPanel>
+                  </v:BannerLine>
+                </Grid>
+              </Border>
+              <StackPanel DataContext="{Binding Profile}" x:DataType="vm:ProfileViewModel" Spacing="8" Margin="0,12,0,4">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                  <CheckBox IsChecked="{Binding IsPublic}" Content="Mon profil est visible des autres utilisateurs" />
+                  <Button Grid.Column="1" Content="Actualiser" Command="{Binding RefreshCommand}" Padding="12,4" VerticalAlignment="Center" />
+                </Grid>
+                <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="12" Opacity="0.85" />
+              </StackPanel>
+              <!-- Catégories : chaque statistique n'apparaît que dans la sienne. -->
+              <WrapPanel Margin="0,0,0,4">
+                <Button Classes="toggle" Classes.on="{Binding Profile.IsGamesTab}" Content="Parties" Command="{Binding Profile.TabCommand}" CommandParameter="Games" Padding="14,6" CornerRadius="14" Margin="0,0,8,8" />
+                <Button Classes="toggle" Classes.on="{Binding Profile.IsCardsTab}" Content="Cartes" Command="{Binding Profile.TabCommand}" CommandParameter="Cards" Padding="14,6" CornerRadius="14" Margin="0,0,8,8" />
+                <Button Classes="toggle" Classes.on="{Binding Profile.IsTournamentsTab}" Content="Tournois officiels" Command="{Binding Profile.TabCommand}" CommandParameter="Tournaments" Padding="14,6" CornerRadius="14" Margin="0,0,8,8" />
+                <Button Classes="toggle" Classes.on="{Binding Profile.IsPinsTab}" Content="Pin's" Command="{Binding Profile.TabCommand}" CommandParameter="Pins" Padding="14,6" CornerRadius="14" Margin="0,0,8,8" />
+                <Button Classes="toggle" Classes.on="{Binding Profile.IsAchievementsTab}" Content="Succès" Command="{Binding Profile.TabCommand}" CommandParameter="Achievements" Padding="14,6" CornerRadius="14" Margin="0,0,8,8" />
+              </WrapPanel>
+              <StackPanel IsVisible="{Binding IsGamesTab}" DataContext="{Binding Profile}" x:DataType="vm:ProfileViewModel" Spacing="12">
+                <StackPanel IsVisible="{Binding HasDashboard}">
+                  <StackPanel Spacing="8" DataContext="{Binding Dashboard}" x:DataType="a:StatsDashboard">
+                  <!-- Une seule carte : le taux de victoire et le nombre de parties à gauche, le détail par mode à droite. -->
+                  <Border Background="#22000000" CornerRadius="14" Padding="14,10">
+                    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="16">
+                      <Panel Width="108" Height="108" VerticalAlignment="Center" ToolTip.Tip="{Binding WinRateHint}">
+                        <Ellipse Width="98" Height="98" Stroke="#33FFFFFF" StrokeThickness="10" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Arc Width="98" Height="98" StartAngle="-90" SweepAngle="{Binding WinSweep}" Stroke="#5BE37D" StrokeThickness="10" StrokeLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding WinRateText}" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" />
+                          <TextBlock Text="victoires" FontSize="10" Foreground="{StaticResource BrushTextSecondary}" HorizontalAlignment="Center" />
+                        </StackPanel>
+                      </Panel>
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6" MaxWidth="180">
+                        <ItemsControl ItemsSource="{Binding Tiles}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="a:DashboardTile">
+                              <StackPanel>
+                                <TextBlock Text="{Binding Value}" FontSize="24" FontWeight="Bold" />
+                                <TextBlock Text="{Binding Label}" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" />
+                                <TextBlock Text="{Binding Hint}" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" />
+                              </StackPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding WinRateHint}" FontSize="11" Opacity="0.85" TextWrapping="Wrap" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding HasModes}">
+                        <TextBlock Text="Victoires par mode" FontSize="13" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" />
+                        <ItemsControl ItemsSource="{Binding Modes}" ItemTemplate="{StaticResource BarTemplate}" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                  <!-- Forme récente -->
+                  <Border Background="#22000000" CornerRadius="14" Padding="14,10" IsVisible="{Binding HasRecent}">
+                    <StackPanel Spacing="6">
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <TextBlock Text="Forme récente" FontSize="13" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" />
+                        <TextBlock Grid.Column="1" Text="{Binding RecentText}" FontSize="11" Opacity="0.85" TextWrapping="Wrap" HorizontalAlignment="Right" />
+                      </Grid>
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ItemsControl ItemsSource="{Binding Recent}">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="a:DashboardDot">
+                              <Border Width="14" Height="20" CornerRadius="3" Background="{Binding Color, Converter={x:Static vm:AchievementLook.Hex}}" ToolTip.Tip="{Binding Tip}" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="◀ ancienne · récente ▶" FontSize="10" Foreground="{StaticResource BrushTextSecondary}" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                  </StackPanel>
+                </StackPanel>
+                  <Border Background="#22000000" CornerRadius="14" Padding="14,10">
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="Parties par mois" FontSize="13" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" />
+                      <TextBlock Text="Aucune partie gardée pour l'instant." IsVisible="{Binding !HasMonths}" FontSize="12" Opacity="0.8" />
+                      <ItemsControl ItemsSource="{Binding Months}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:MonthBar">
+                            <StackPanel VerticalAlignment="Bottom" Spacing="0" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                              <TextBlock Text="{Binding Total}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,2" />
+                              <Border Width="24" Height="{Binding OtherHeight}" Background="#FF6B7A" CornerRadius="4,4,0,0" />
+                              <Border Width="24" Height="{Binding WinHeight}" Background="#5BE37D" />
+                              <Border Width="34" Height="1" Background="#55FFFFFF" />
+                              <TextBlock Text="{Binding Label}" FontSize="10" HorizontalAlignment="Center" Foreground="{StaticResource BrushTextSecondary}" Margin="0,2,0,0" />
+                            </StackPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock Text="Vert : victoires. Rouge : le reste. Depuis que ton compte est relié." FontSize="10" Foreground="{StaticResource BrushTextSecondary}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Border>
+                <TextBlock Text="{Binding MatchesTitle}" FontWeight="Bold" />
+                <ItemsControl ItemsSource="{Binding ShownMatches}" ItemTemplate="{StaticResource MatchTemplate}" />
+                <Button Content="Afficher plus" Command="{Binding MoreCommand}" IsVisible="{Binding HasMore}" Padding="14,6" />
+              </StackPanel>
+              <StackPanel IsVisible="{Binding IsCardsTab}" DataContext="{Binding Profile}" x:DataType="vm:ProfileViewModel" Spacing="12">
+                <ItemsControl ItemsSource="{Binding CardDonuts}" ItemTemplate="{StaticResource DonutTemplate}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+                <Border Background="#22000000" CornerRadius="14" Padding="16,12" IsVisible="{Binding HasDashboard}">
+                  <StackPanel Spacing="6" DataContext="{Binding Table}" x:DataType="vm:CardTable">
+                    <TextBox Text="{Binding Query}" PlaceholderText="Chercher une carte..." MaxLength="60" Width="320" HorizontalAlignment="Left" />
+                    <Grid ColumnDefinitions="52,*,110,90,130" ColumnSpacing="8">
+                      <Button Grid.ColumnSpan="2" Classes="toggle" Content="{Binding NameHeader}" Command="{Binding SortCommand}" CommandParameter="name" HorizontalAlignment="Stretch" Padding="10,4" />
+                      <Button Grid.Column="3" Classes="toggle" Content="{Binding GamesHeader}" Command="{Binding SortCommand}" CommandParameter="games" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,4" />
+                      <Button Grid.Column="4" Classes="toggle" Content="{Binding RateHeader}" Command="{Binding SortCommand}" CommandParameter="rate" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,4" />
+                      <Button Grid.Column="2" Classes="toggle" Content="{Binding MasteryHeader}" Command="{Binding SortCommand}" CommandParameter="mastery" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,4" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CardRow">
+                          <Border Background="#22000000" CornerRadius="8" Padding="10,4" Margin="0,0,0,4">
+                            <Grid ColumnDefinitions="52,*,110,90,130" ColumnSpacing="8">
+                              <v:MasteryFrame Width="48" Height="64" Picture="{Binding Id, Converter={x:Static vm:CardPictures.Image}}" Level="{Binding Level}" />
+                              <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                              <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3">
+                                <TextBlock Text="{Binding LevelText}" FontSize="12" HorizontalAlignment="Center" />
+                                <ProgressBar Minimum="0" Maximum="1" Value="{Binding LevelFraction}" Height="5" MinHeight="5" MinWidth="0" CornerRadius="3" Foreground="{StaticResource BrushYellow}" Background="#33FFFFFF" />
+                              </StackPanel>
+                              <TextBlock Grid.Column="3" Text="{Binding GamesText}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                              <TextBlock Grid.Column="4" Text="{Binding RateText}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" />
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="Aucune carte ne porte ce nom." IsVisible="{Binding NoResult}" Opacity="0.8" />
+                    <Button Content="Afficher plus" Command="{Binding MoreCommand}" IsVisible="{Binding HasMore}" Padding="14,6" />
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+              <StackPanel IsVisible="{Binding IsTournamentsTab}" DataContext="{Binding Profile}" x:DataType="vm:ProfileViewModel" Spacing="12">
+                <StackPanel Spacing="14" IsVisible="{Binding HasDashboard}">
+                  <StackPanel Spacing="14" DataContext="{Binding Dashboard}" x:DataType="a:StatsDashboard">
+                  <TextBlock Text="Statistiques des tournois" FontSize="15" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" IsVisible="{Binding HasTrophies}" />
+                  <ItemsControl ItemsSource="{Binding Trophies}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="a:DashboardTile">
+                        <Border Background="#33000000" BorderBrush="#66FFD84D" BorderThickness="1" CornerRadius="12" Padding="14,8" MinWidth="90" Margin="0,0,8,8">
+                          <StackPanel HorizontalAlignment="Center" Spacing="0">
+                            <TextBlock Text="{Binding Icon}" FontFamily="Segoe UI Emoji" FontSize="20" LineHeight="28" Padding="0,3,0,0" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding Value}" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding Label}" FontSize="10" Foreground="{StaticResource BrushTextSecondary}" HorizontalAlignment="Center" />
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Text="{Binding TournamentNote}" FontSize="10" Foreground="{StaticResource BrushTextSecondary}" />
+                  <TextBlock Text="Aucun tournoi officiel joué pour le moment." Opacity="0.8" IsVisible="{Binding !HasTrophies}" />
+                  <!-- Derniers tournois -->
+                  <Border Background="#22000000" CornerRadius="14" Padding="16,12" IsVisible="{Binding HasTournaments}">
+                    <StackPanel Spacing="8">
+                      <TextBlock Text="Derniers tournois" FontSize="15" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" />
+                      <ItemsControl ItemsSource="{Binding Tournaments}" ItemTemplate="{StaticResource BarTemplate}" />
+                      <TextBlock Text="La barre est pleine pour une première place." FontSize="10" Foreground="{StaticResource BrushTextSecondary}" />
+                    </StackPanel>
+                  </Border>
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+              <Border Background="#22000000" CornerRadius="14" Padding="16,12" IsVisible="{Binding Profile.IsPinsTab}">
+                <StackPanel Spacing="8">
+                  <ContentControl Content="{Binding Pins.Obtained}" ContentTemplate="{StaticResource DonutTemplate}" HorizontalAlignment="Left" />
+                  <ItemsControl ItemsSource="{Binding Pins.Counts}" ItemTemplate="{StaticResource PinCountTemplate}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+              <Border Background="#22000000" CornerRadius="14" Padding="16,12" IsVisible="{Binding Profile.IsAchievementsTab}">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="Succès" FontSize="15" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" />
+                  <StackPanel DataContext="{Binding Profile}" x:DataType="vm:ProfileViewModel" Spacing="12">
+                    <TextBlock Text="Aucun succès réussi pour l'instant." IsVisible="{Binding HasNoDoneAchievement}" FontSize="12" Opacity="0.8" />
+                    <ItemsControl ItemsSource="{Binding DoneAchievements}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:AchievementGroup">
+                          <StackPanel Spacing="6" Margin="0,0,0,10">
+                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Bold" />
+                            <ItemsControl ItemsSource="{Binding Items}">
+                              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AchievementLine">
+                                  <Border Background="#26000000" BorderBrush="#88FFD84D" BorderThickness="1" CornerRadius="10" Padding="10,8" Margin="0,0,8,8">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                      <TextBlock Text="✓" FontSize="16" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" />
+                                      <StackPanel Grid.Column="1" Spacing="3">
+                                        <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Description}" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource BrushTextSecondary}" />
+                                        <ItemsControl ItemsSource="{Binding Chips}">
+                                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                          <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:TierChip">
+                                              <Border CornerRadius="8" Padding="6,1" Margin="0,0,4,2" Background="#FFD84D">
+                                                <TextBlock Text="{Binding Text}" FontSize="10" FontWeight="SemiBold" Foreground="#2A1E4F" />
+                                              </Border>
+                                            </DataTemplate>
+                                          </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                      </StackPanel>
+                                    </Grid>
+                                  </Border>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+              </StackPanel>
+            </StackPanel>
+
+          </StackPanel>
+          <!-- ===== Joueurs ===== -->
+            <StackPanel Spacing="10" IsVisible="{Binding IsPlayersPage}">
+              <StackPanel Spacing="10" DataContext="{Binding Profile}" x:DataType="vm:ProfileViewModel">
+                <StackPanel Spacing="10" IsVisible="{Binding IsSearching}">
+                  <TextBlock Text="{Binding SearchStatus}" TextWrapping="Wrap" FontSize="12" Opacity="0.85" />
+                  <ItemsControl ItemsSource="{Binding Found}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="a:FoundPlayer">
+                        <Button Content="{Binding Name}" HorizontalAlignment="Stretch" Margin="0,0,0,4" Padding="12,6"
+                                Command="{Binding $parent[ItemsControl].((vm:ProfileViewModel)DataContext).OpenPlayerCommand}" CommandParameter="{Binding}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+                <StackPanel Spacing="10" IsVisible="{Binding HasOther}">
+                  <Button Content="← Retour" Command="{Binding BackCommand}" Padding="12,4" />
+                  <Panel IsVisible="{Binding HasOther}"><v:ProfileSheetView DataContext="{Binding Other}" /></Panel>
+                  <TextBlock Text="Dernières parties" FontWeight="Bold" />
+                  <ItemsControl ItemsSource="{Binding OtherMatches}" ItemTemplate="{StaticResource MatchTemplate}" />
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+
+  <!-- Choix d'une carte pour la vitrine (les mieux maîtrisées d'abord). -->
+  <Border Background="#E6120A24" IsVisible="{Binding Profile.IsPickingCard}" Margin="12" CornerRadius="14" Padding="18">
+    <DockPanel DataContext="{Binding Profile}" x:DataType="vm:ProfileViewModel">
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,10">
+        <TextBlock Text="Choisis une carte à montrer" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Content="Retirer" Command="{Binding RemoveCardCommand}" Padding="12,5" />
+        <Button Grid.Column="2" Content="✕  Fermer" Command="{Binding CloseCardsCommand}" Padding="12,5" />
+      </Grid>
+      <TextBlock DockPanel.Dock="Top" Text="{Binding PickerHint}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{StaticResource BrushTextSecondary}" />
+      <ScrollViewer>
+        <ItemsControl ItemsSource="{Binding CardChoices}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MasteryCard">
+              <Button Classes="tile" Width="112" Padding="4" Margin="0,0,8,8" HorizontalContentAlignment="Stretch"
+                      Command="{Binding $parent[ItemsControl].((vm:ProfileViewModel)DataContext).ChooseCardCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding Hint}">
+                <StackPanel Spacing="2">
+                  <v:MasteryFrame Width="96" Height="128" Picture="{Binding CardId, Converter={x:Static vm:CardPictures.Image}}" Level="{Binding Level}" />
+                  <TextBlock Text="{Binding Name}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+
+  <!-- Choix d'un pin's pour la vitrine. -->
+  <Border Background="#E6120A24" IsVisible="{Binding Pins.IsPicking}" Margin="12" CornerRadius="14" Padding="18">
+    <DockPanel>
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,10">
+        <TextBlock Text="Choisis un pin's à montrer" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Content="Retirer" Command="{Binding Pins.RemoveCommand}" Padding="12,5" />
+        <Button Grid.Column="2" Content="✕  Fermer" Command="{Binding Pins.ClosePickerCommand}" Padding="12,5" />
+      </Grid>
+      <TextBlock DockPanel.Dock="Top" Text="Tu n'as pas encore de pin's. Fais tomber une pluie d'étoiles dans l'onglet « Pin's »." IsVisible="{Binding Pins.NoChoice}" Opacity="0.8" />
+      <ScrollViewer>
+        <ItemsControl ItemsSource="{Binding Pins.Choices}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PinItem">
+              <Button Classes="tile" Width="120" Height="150" Padding="5" Margin="0,0,8,8" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
+                      Command="{Binding $parent[UserControl].((vm:AccountViewModel)DataContext).Pins.ChooseCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding Hint}">
+                <StackPanel Spacing="3">
+                  <Image Source="{Binding Preview}" Width="104" Height="104" />
+                  <TextBlock Text="{Binding Name}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+  </Grid>
+</UserControl>

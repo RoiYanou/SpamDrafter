@@ -4,12 +4,6 @@ using SpamDrafter.Core.Knowledge;
 
 namespace SpamDrafter.App.ViewModels;
 
-/// <summary>Un succès de l'accueil : acquis (jaune) ou encore caché (« ??? »).</summary>
-public sealed record Achievement(string Label, bool Done)
-{
-    public string Text => Done ? Label : "???";
-}
-
 /// <summary>Astuces de l'accueil et de l'attente (génération) : des faits sur l'application, jamais des règles du jeu inventées.</summary>
 public static class Tips
 {
@@ -95,7 +89,6 @@ public sealed class HomeViewModel : ViewModelBase
     private readonly KnowledgeBase _kb;
     private readonly Func<DateTime> _utcNow;
     private DateOnly _day;
-    private int _doneCount;
 
     public HomeViewModel(KnowledgeBase kb, IReadOnlyList<CardItem> items, DeckLibrary decks, Action<Deck> openDeck, Action<CardItem> openCard,
         Func<DateTime>? utcNow = null)
@@ -107,8 +100,6 @@ public sealed class HomeViewModel : ViewModelBase
         OpenLastDeckCommand = new RelayCommand(_ => { if (LastDeck is { } d) openDeck(d); }, _ => LastDeck is not null);
         OpenCardOfDayCommand = new RelayCommand(_ => { if (CardOfDay is { } c) openCard(c); }, _ => CardOfDay is not null);
         decks.Changed += (_, _) => Refresh();
-        foreach (var i in items) i.SkinChanged += _ => { Raise(nameof(Achievements)); CheckAchievements(); };
-        _doneCount = Achievements.Count(a => a.Done);
         Refresh();
         // Minuit à Paris : la carte du jour change toute seule, sans relancer l'application.
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
@@ -143,22 +134,6 @@ public sealed class HomeViewModel : ViewModelBase
     public bool ShowImportPrompt => LastDeck is null && NoCards();
     public bool ShowCreatePrompt => LastDeck is null && !NoCards();
 
-    private static readonly (string Text, string Language)[] Greetings =
-    {
-        ("Bonjour !", "Français"), ("Hello!", "Anglais"), ("Hola!", "Espagnol"), ("Ciao!", "Italien"), ("Hallo!", "Allemand"),
-        ("Olá!", "Portugais"), ("Hej!", "Suédois"), ("Hei!", "Finnois"), ("Merhaba!", "Turc"), ("Aloha!", "Hawaïen"),
-        ("Namaste!", "Hindi"), ("Shalom!", "Hébreu"), ("Привет!", "Russe"), ("こんにちは！", "Japonais"), ("안녕하세요!", "Coréen"),
-        ("你好！", "Chinois"), ("Γειά σου!", "Grec"), ("Salam!", "Arabe"), ("Dzień dobry!", "Polonais"), ("Ahoj!", "Tchèque"),
-        ("Szia!", "Hongrois"), ("Sawubona!", "Zoulou"), ("Jambo!", "Swahili"),
-    };
-    private static readonly (string Text, string Language) PickedGreeting = Greetings[Random.Shared.Next(Greetings.Length)];
-    /// <summary>« Bonjour ! » dans une langue au hasard, changé à chaque démarrage (le même pour les deux modes).</summary>
-    public string Greeting => PickedGreeting.Text;
-    /// <summary>Nom de la langue du bonjour, affiché au survol.</summary>
-    public string GreetingLanguage => PickedGreeting.Language;
-    /// <summary>Teinte de départ (0 à 360) de la couleur animée du bonjour ; 1 chance sur 100 : arc-en-ciel animé.</summary>
-    public double GreetingHue { get; } = Random.Shared.NextDouble() * 360;
-    public bool GreetingRainbow { get; } = Random.Shared.NextDouble() < 0.01;
 
     public Deck? LastDeck { get; private set; }
     public bool HasLastDeck => LastDeck is not null;
@@ -236,29 +211,6 @@ public sealed class HomeViewModel : ViewModelBase
     public Action<TipSegment>? OpenTipTarget { get; set; }
     public void OpenTip(TipSegment segment) { if (segment.IsLink) OpenTipTarget?.Invoke(segment); }
 
-    public IReadOnlyList<string> News => new[]
-    {
-        $"SPAM {_kb.Manifest.GameVersion} · {_kb.Cards.Count} cartes",
-        $"{_kb.Cards.Sum(c => c.Skins?.Count ?? 0)} skins alternatifs, à choisir dans la fiche d'une carte",
-        "Nouveau : onglet Decks dans la Bibliothèque, nouveaux sons, cuisine plus fluide",
-    };
-
-    public IReadOnlyList<Achievement> Achievements
-    {
-        get
-        {
-            var generated = _decks.Decks.Count(d => d.IsGenerated);
-            return new[]
-            {
-                new Achievement("Premier deck", _decks.Decks.Count >= 1),
-                new Achievement("10 decks", _decks.Decks.Count >= 10),
-                new Achievement("Deck du chef", generated >= 1),
-                new Achievement("10 decks du chef", generated >= 10),
-                new Achievement("Chasseur de skins", _items.Any(i => i.SelectedSkinId is not null)),
-            };
-        }
-    }
-
     private void CheckDay()
     {
         var today = ParisClock.Today(_utcNow());
@@ -266,14 +218,6 @@ public sealed class HomeViewModel : ViewModelBase
         _day = today;
         foreach (var n in new[] { nameof(CardOfDay), nameof(CardOfDayName), nameof(CardOfDaySummary), nameof(CardOfDayCredit), nameof(CardOfDayImage) }) Raise(n);
         OpenCardOfDayCommand.RaiseCanExecuteChanged();
-    }
-
-    /// <summary>Un nouveau succès : petit carillon.</summary>
-    private void CheckAchievements()
-    {
-        var n = Achievements.Count(a => a.Done);
-        if (n > _doneCount) Sounds.Play(SoundKind.Success);
-        _doneCount = n;
     }
 
     /// <summary>Decks que le Deck builder montre (mode « possédés » : decks entièrement possédés) ; le deck mis en avant en fait partie.</summary>
@@ -292,9 +236,8 @@ public sealed class HomeViewModel : ViewModelBase
         LastDeckChips = LastDeck is null ? Array.Empty<DeckChip>() : DeckChipsConverter.Build(LastDeck.Slots);
         LastDeckSummary = LastDeck is null ? "" :
             $"{LastDeck.Slots.Count} carte{(LastDeck.Slots.Count > 1 ? "s" : "")} · {LastDeck.Slots.Count(s => s.TalentId is not null)} talent(s) choisi(s)";
-        foreach (var n in new[] { nameof(LastDeck), nameof(HasLastDeck), nameof(HasNoDeck), nameof(ShowImportPrompt), nameof(ShowCreatePrompt), nameof(LastDeckTitle), nameof(DeckMention), nameof(LastDeckChips), nameof(LastDeckSummary), nameof(Achievements) })
+        foreach (var n in new[] { nameof(LastDeck), nameof(HasLastDeck), nameof(HasNoDeck), nameof(ShowImportPrompt), nameof(ShowCreatePrompt), nameof(LastDeckTitle), nameof(DeckMention), nameof(LastDeckChips), nameof(LastDeckSummary) })
             Raise(n);
         OpenLastDeckCommand.RaiseCanExecuteChanged();
-        CheckAchievements();
     }
 }

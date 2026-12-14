@@ -7,6 +7,6 @@ public partial class LibraryTabsView : UserControl
     public LibraryTabsView()
     {
         InitializeComponent();
-        PanelLayout.Attach(DecksPage.Columns, "decks", ResetDecks);
+        PanelLayout.Attach(DecksPage.Columns, "decks");
     }
 }

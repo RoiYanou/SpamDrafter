@@ -29,6 +29,25 @@
       <Setter Property="Background" Value="Transparent" />
     </Style>
     <!-- Talents : le survol prend la couleur secondaire du thème ; un talent non possédé ne change pas de couleur mais reste cliquable. -->
+    <!-- Le titre du menu d'un talent est un lien, sans l'apparence d'un bouton. -->
+    <Style Selector="Button.talentlink">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="Button.talentlink:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.talentlink:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.talentbtn">
+      <Setter Property="Background" Value="{StaticResource BrushCardFill}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BrushCardEdge}" />
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="CornerRadius" Value="12" />
+    </Style>
     <Style Selector="Button.talentbtn:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.talentbtn:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{StaticResource BrushActionHover}" />
       <Setter Property="BorderBrush" Value="{StaticResource BrushYellow}" />
@@ -54,30 +73,35 @@
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:TalentLine">
-          <Button Classes="talentbtn" Classes.dim="{Binding !Owned}" Background="{StaticResource BrushCardFill}" BorderBrush="{StaticResource BrushCardEdge}" BorderThickness="1.5" CornerRadius="12" Padding="12,8" Margin="0,0,8,0" Opacity="{Binding Dim}"
-                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="Cliquer pour lire la description du talent">
-            <v:OutlinedText Text="{Binding Name}" FontWeight="SemiBold" Foreground="White" FontSize="14" HorizontalAlignment="Stretch" />
-            <Button.Flyout>
-              <Flyout Placement="Bottom">
-                <StackPanel MaxWidth="340" Spacing="4">
-                  <TextBlock x:DataType="vm:TalentLine" Text="{Binding Name}" Classes="hot" FontSize="15" TextWrapping="Wrap" />
-                  <TextBlock x:DataType="vm:TalentLine" Text="{Binding Description}" FontSize="13" TextWrapping="Wrap" />
-                </StackPanel>
-              </Flyout>
-            </Button.Flyout>
-          </Button>
+          <v:Collapse Classes="talentbtn" ShowArrow="False" Classes.dim="{Binding !Owned}" Margin="0,0,8,0" Opacity="{Binding Dim}" ButtonPadding="12,8"
+                      ToolTip.Tip="Cliquer pour lire la description du talent">
+            <v:Collapse.Header>
+              <v:OutlinedText Text="{Binding Name}" FontWeight="SemiBold" Foreground="White" FontSize="14" HorizontalAlignment="Stretch" />
+            </v:Collapse.Header>
+            <StackPanel Spacing="4" Margin="10,6">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock x:DataType="vm:TalentLine" Text="{Binding Number}" Classes="hot" FontSize="15" VerticalAlignment="Center" />
+                <Button x:DataType="vm:TalentLine" Classes="talentlink" Click="TalentLink_Click" Cursor="Hand" VerticalAlignment="Center" ToolTip.Tip="Voir les détails du talent">
+                  <TextBlock Text="{Binding Title}" Classes="hot" FontSize="15" TextWrapping="Wrap" TextDecorations="Underline" />
+                </Button>
+              </StackPanel>
+              <TextBlock x:DataType="vm:TalentLine" Text="{Binding Description}" FontSize="13" TextWrapping="Wrap" />
+            </StackPanel>
+          </v:Collapse>
         </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
       <Grid ColumnDefinitions="Auto,*">
         <StackPanel Width="300" VerticalAlignment="Top" Spacing="8" Margin="14,14,0,14" Panel.ZIndex="5">
         <!-- Fiche « vitrine » : la grande carte s'incline avec la souris et se retourne quand on change d'affichage. Elle passe devant le reste. -->
-        <Border x:Name="Hero" ZIndex="10" Width="300" Height="430" VerticalAlignment="Top" RenderTransformOrigin="50%,50%">
+        <Border x:Name="HeroZone" ZIndex="10" Width="300" Height="430" VerticalAlignment="Top" Background="Transparent">
+        <Border x:Name="Hero" Width="300" Height="430" VerticalAlignment="Top" RenderTransformOrigin="50%,50%">
           <Grid>
             <v:CardFace x:Name="HeroFace" VerticalAlignment="Top" Item="{Binding Browser.Selected}" ImageOverride="{Binding Image}" ShowName="True" ShowRarity="True" ShowElement="{Binding ShowCardInfo}" ShowIncome="{Binding ShowCardInfo}" ShowAbilities="{Binding ShowCardInfo}" CreditBelowAbilities="True" HoverZoom="False" Holo="True" Credit="{Binding ArtistCredit}" CreditCommand="{Binding OpenArtistCommand}" />
             <!-- Éclat de lumière qui traverse la carte à l'ouverture de la fiche. -->
             <Border x:Name="Sweep" CornerRadius="14" Margin="3" VerticalAlignment="Top" IsHitTestVisible="False" Opacity="0" />
           </Grid>
+        </Border>
         </Border>
         <!-- Affichage de la carte : carte de base ou skin alternatif (retenu comme affichage par défaut). -->
         <!-- Case « Voir la carte » juste sous la carte, puis le choix de l'affichage. -->
@@ -221,7 +245,7 @@
       </StackPanel>
     </ScrollViewer>
     <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,22,0" Spacing="6" Width="48">
-      <Button Classes="neutral" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding CloseOverlayCommand}" Padding="0,4" FontSize="16"
+      <Button Classes="danger" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding CloseOverlayCommand}" Padding="0,4" FontSize="16"
               ToolTip.Tip="Fermer la fiche (Échap ou clic en dehors)"><v:CrossMark /></Button>
       <Button Content="Lore" IsVisible="{Binding HasLore}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,4" FontSize="12"
               ToolTip.Tip="Lire le lore de la carte">

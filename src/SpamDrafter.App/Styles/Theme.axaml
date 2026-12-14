@@ -35,6 +35,8 @@
       <GradientStop Color="#E8D9A82E" Offset="0" /><GradientStop Color="#E8A67F1F" Offset="1" />
     </LinearGradientBrush>
     <SolidColorBrush x:Key="BrushActionEdge" Color="#FFC93C" />
+    <!-- Liseré des boutons : clair en haut, fondu en bas (effet de relief). -->
+    <LinearGradientBrush x:Key="BrushButtonEdge" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Color="#80FFFFFF" Offset="0" /><GradientStop Color="#1FFFFFFF" Offset="1" /></LinearGradientBrush>
     <LinearGradientBrush x:Key="BrushButtonFill" StartPoint="0%,0%" EndPoint="0%,100%">
       <GradientStop Color="#C08A5BE8" Offset="0" /><GradientStop Color="#C05A33AC" Offset="1" />
     </LinearGradientBrush>
@@ -54,7 +56,12 @@
     <SolidColorBrush x:Key="BrushAccentDark" Color="#E6B22E" />
     <SolidColorBrush x:Key="BrushAccentLight" Color="#FFE08A" />
     <SolidColorBrush x:Key="BrushAccentGlow" Color="#66FFC93C" />
-    <DropShadowEffect x:Key="GlowEffect" OffsetX="0" OffsetY="0" BlurRadius="12" Color="#FFC93C" Opacity="0.55" />
+    <SolidColorBrush x:Key="BrushAccentSoft" Color="#2EFFC93C" />
+    <!-- Titres : dégradé doré (réglé par ThemeManager selon le thème). -->
+    <LinearGradientBrush x:Key="BrushTitleText" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#FFE9A8" Offset="0" /><GradientStop Color="#FFC93C" Offset="0.55" /><GradientStop Color="#FFA43A" Offset="1" />
+    </LinearGradientBrush>
+    <DropShadowEffect x:Key="GlowEffect" OffsetX="0" OffsetY="0" BlurRadius="10" Color="#FFC93C" Opacity="0.35" />
     <SolidColorBrush x:Key="BrushText" Color="#FFFFFF" />
     <SolidColorBrush x:Key="BrushTextSecondary" Color="#B3FFFFFF" />
     <!-- Nuances des commandes : boutons et menus (violet plus clair que le fond), champs de saisie (plus sombres que le fond). -->
@@ -84,8 +91,8 @@
     <x:Double x:Key="FontSizeLead">16</x:Double>
     <x:Double x:Key="FontSizeHeading">20</x:Double>
     <x:Double x:Key="FontSizeTitle">26</x:Double>
-    <CornerRadius x:Key="RadiusControl">8</CornerRadius>
-    <CornerRadius x:Key="RadiusPanel">12</CornerRadius>
+    <CornerRadius x:Key="RadiusControl">10</CornerRadius>
+    <CornerRadius x:Key="RadiusPanel">16</CornerRadius>
   </Styles.Resources>
 
   <!-- Fond et texte de l'application -->
@@ -125,70 +132,144 @@
   <Style Selector="Border.panel">
     <Setter Property="Background" Value="{StaticResource BrushPanelFill}" />
     <Setter Property="BorderBrush" Value="{StaticResource BrushPanelEdge}" />
-    <Setter Property="BoxShadow" Value="0 0 16 0 #22FFFFFF" />
+    <Setter Property="BoxShadow" Value="0 8 24 0 #45000000" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource RadiusPanel}" />
     <Setter Property="Padding" Value="12" />
   </Style>
 
-  <!-- Boutons : secondaire (par défaut) = texte blanc, fond transparent, bordure violet clair ;
-       principal (classe « primary », un seul par écran) = fond jaune, texte violet très sombre. -->
-  <!-- Boutons : couleur principale du thème (violet par défaut), couleur secondaire (jaune par défaut) au survol ; un peu transparents. -->
+  <!-- Boutons : la couleur dit le rôle.
+       Violet = action ordinaire · or (primary) = action principale · rouge (danger) = supprimer, annuler ·
+       bleu (info) = réglage de l'affichage · rose (showcase) = mise en scène · fond sombre (combo) = liste à choix · discret (neutral) = fermer, effacer. -->
   <Style Selector="Button">
     <Setter Property="Background" Value="{StaticResource BrushButtonFill}" />
     <Setter Property="Foreground" Value="{StaticResource BrushText}" />
-    <Setter Property="BorderBrush" Value="{StaticResource BrushControlBorder}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BrushButtonEdge}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
-  </Style>
-  <Style Selector="Button:not(.nav)">
-    <Setter Property="Opacity" Value="0.86" />
-  </Style>
-  <Style Selector="Button:not(.nav):pointerover">
-    <Setter Property="Opacity" Value="0.95" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource BrushActionHover}" />
+    <Setter Property="Background" Value="{StaticResource BrushButtonHover}" />
     <Setter Property="Foreground" Value="{StaticResource BrushText}" />
     <Setter Property="BorderBrush" Value="{StaticResource BrushYellow}" />
   </Style>
   <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource BrushAccentDark}" />
-    <Setter Property="Foreground" Value="{StaticResource BrushText}" />
-  </Style>
-  <Style Selector="Button.primary, Button.accent">
-    <Setter Property="Background" Value="{StaticResource BrushButtonHover}" />
+    <Setter Property="Background" Value="{StaticResource BrushViolet}" />
     <Setter Property="Foreground" Value="{StaticResource BrushText}" />
     <Setter Property="BorderBrush" Value="{StaticResource BrushYellow}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="BorderThickness" Value="1.5" />
+  </Style>
+  <Style Selector="Button.primary, Button.accent">
+    <Setter Property="Background" Value="{StaticResource BrushPrimaryFill}" />
+    <Setter Property="Foreground" Value="{StaticResource BrushOnYellow}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BrushAccentLight}" />
+    <Setter Property="FontWeight" Value="Bold" />
   </Style>
   <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.accent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource BrushPrimaryHover}" />
     <Setter Property="Foreground" Value="{StaticResource BrushOnYellow}" />
+    <Setter Property="BorderBrush" Value="#F2FFFFFF" />
   </Style>
   <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.accent:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource BrushAccentDark}" />
     <Setter Property="Foreground" Value="{StaticResource BrushOnYellow}" />
   </Style>
-  <!-- Boutons « neutres » (croix de fermeture, effacer, retirer) : gardent la couleur principale du thème, pas la secondaire. -->
+  <Style Selector="Button.primary, Button.accent">
+    <Setter Property="FontFamily" Value="{StaticResource FontTitle}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Button.danger">
+    <Setter Property="Background"><LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Color="#E0556A" Offset="0" /><GradientStop Color="#B02A47" Offset="1" /></LinearGradientBrush></Setter>
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="BorderBrush" Value="#FF9AA6" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background"><LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Color="#F06A7E" Offset="0" /><GradientStop Color="#C4324F" Offset="1" /></LinearGradientBrush></Setter>
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="BorderBrush" Value="#F2FFFFFF" />
+  </Style>
+  <Style Selector="Button.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#9A2440" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <!-- Rouge atténué pour les croix répétées sur chaque ligne d'une liste ; il redevient vif au survol. -->
+  <Style Selector="Button.danger.faded">
+    <Setter Property="Foreground" Value="#8CFFFFFF" />
+    <Setter Property="Background"><LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Color="#70E0556A" Offset="0" /><GradientStop Color="#70B02A47" Offset="1" /></LinearGradientBrush></Setter>
+    <Setter Property="BorderBrush" Value="#70FF9AA6" />
+  </Style>
+  <Style Selector="Button.info">
+    <Setter Property="Background"><LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Color="#3D9FD8" Offset="0" /><GradientStop Color="#22679F" Offset="1" /></LinearGradientBrush></Setter>
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="BorderBrush" Value="#8FDBFF" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="Button.info:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background"><LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Color="#52B4EC" Offset="0" /><GradientStop Color="#2A7BBB" Offset="1" /></LinearGradientBrush></Setter>
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="BorderBrush" Value="#F2FFFFFF" />
+  </Style>
+  <Style Selector="Button.info:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#1F5C8E" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.soft">
+    <Setter Property="Background"><LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Color="#7A55D6" Offset="0" /><GradientStop Color="#573A9E" Offset="1" /></LinearGradientBrush></Setter>
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="BorderBrush" Value="#B79CFF" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="Button.soft:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background"><LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Color="#9270EC" Offset="0" /><GradientStop Color="#6A48BC" Offset="1" /></LinearGradientBrush></Setter>
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="BorderBrush" Value="#F2FFFFFF" />
+  </Style>
+  <Style Selector="Button.soft:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#4E3490" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.showcase">
+    <Setter Property="Background"><LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%"><GradientStop Color="#FF72D2" Offset="0" /><GradientStop Color="#8B5CF6" Offset="1" /></LinearGradientBrush></Setter>
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="BorderBrush" Value="#FFC2F0" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="Button.showcase:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background"><LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%"><GradientStop Color="#FF93E0" Offset="0" /><GradientStop Color="#A57DFF" Offset="1" /></LinearGradientBrush></Setter>
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="BorderBrush" Value="#F2FFFFFF" />
+  </Style>
+  <Style Selector="Button.showcase:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#7A4BE0" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
   <Style Selector="Button.neutral">
-    <Setter Property="Background" Value="{StaticResource BrushButtonFill}" />
-    <Setter Property="BorderBrush" Value="{StaticResource BrushControlBorder}" />
+    <Setter Property="Background" Value="#1FFFFFFF" />
+    <Setter Property="BorderBrush" Value="#33FFFFFF" />
   </Style>
   <Style Selector="Button.neutral:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource BrushButtonHover}" />
+    <Setter Property="Background" Value="#3DFFFFFF" />
+    <Setter Property="BorderBrush" Value="#99FFFFFF" />
   </Style>
   <Style Selector="Button.neutral:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource BrushViolet}" />
+    <Setter Property="Background" Value="#26FFFFFF" />
   </Style>
-  <!-- Bouton à bascule (ex. « Base » / « Skin ») : la classe « on » le met en jaune. -->
+  <!-- Bouton à bascule (ex. « Base » / « Skin ») : éteint = creux et sombre ; la classe « on » le met en couleur. -->
+  <Style Selector="Button.toggle">
+    <Setter Property="Background" Value="{StaticResource BrushField}" />
+    <Setter Property="Foreground" Value="{StaticResource BrushTextSecondary}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BrushControlBorder}" />
+  </Style>
   <Style Selector="Button.toggle.on">
-    <Setter Property="Background" Value="{StaticResource BrushYellow}" />
+    <Setter Property="Background" Value="{StaticResource BrushPrimaryFill}" />
     <Setter Property="Foreground" Value="{StaticResource BrushOnYellow}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BrushAccentLight}" />
+    <Setter Property="FontWeight" Value="Bold" />
   </Style>
   <Style Selector="Button.toggle.on:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource BrushAccentLight}" />
+    <Setter Property="Background" Value="{StaticResource BrushPrimaryHover}" />
     <Setter Property="Foreground" Value="{StaticResource BrushOnYellow}" />
   </Style>
 
@@ -292,6 +373,25 @@
     <Setter Property="Foreground" Value="{StaticResource BrushTextSecondary}" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
+  <!-- Barre latérale : les onglets se resserrent quand la place manque (classes posées par MainWindow). -->
+  <Style Selector="Border.rail StackPanel.navtop">
+    <Setter Property="Spacing" Value="6" />
+  </Style>
+  <Style Selector="Border.rail StackPanel.navbottom">
+    <Setter Property="Spacing" Value="8" />
+  </Style>
+  <Style Selector="Border.rail.compact StackPanel.navtop, Border.rail.compact StackPanel.navbottom">
+    <Setter Property="Spacing" Value="3" />
+  </Style>
+  <Style Selector="Border.rail.compact Button.nav">
+    <Setter Property="Padding" Value="0,6" />
+  </Style>
+  <Style Selector="Border.rail.tiny StackPanel.navtop, Border.rail.tiny StackPanel.navbottom">
+    <Setter Property="Spacing" Value="1" />
+  </Style>
+  <Style Selector="Border.rail.tiny Button.nav">
+    <Setter Property="Padding" Value="0,2" />
+  </Style>
   <Style Selector="Button.nav:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="#2AFFFFFF" />
     <Setter Property="Foreground" Value="White" />
@@ -356,6 +456,8 @@
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Margin" Value="0,12,6,8" />
     <Setter Property="Padding" Value="18,8" />
+    <Setter Property="FontFamily" Value="{StaticResource FontTitle}" />
+    <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Background" Value="#33000000" />
     <Setter Property="BorderBrush" Value="{StaticResource BrushControlBorder}" />
     <!-- Onglets fermés sur les quatre côtés : plus d'impression d'onglet « coupé » en bas. -->
@@ -380,9 +482,18 @@
     <Setter Property="BorderBrush" Value="{StaticResource BrushYellow}" />
   </Style>
   <!-- Survol : seuls les onglets non choisis changent de couleur ; l'onglet choisi garde celle de la page, souris dessus ou non. -->
-  <Style Selector="TabItem /template/ ContentPresenter#PART_ContentPresenter, TabItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, TabItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="TabItem /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{StaticResource BrushTextSecondary}" />
+  </Style>
+  <Style Selector="TabItem:pointerover">
+    <Setter Property="Background" Value="#26FFFFFF" />
+  </Style>
+  <Style Selector="TabItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="TabItem:selected, TabItem:selected:pointerover">
+    <Setter Property="Background" Value="{StaticResource BrushAccentSoft}" />
   </Style>
   <Style Selector="TabItem:selected /template/ ContentPresenter#PART_ContentPresenter, TabItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, TabItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
@@ -396,13 +507,37 @@
     <Setter Property="Background" Value="{StaticResource BrushField}" />
     <Setter Property="BorderBrush" Value="{StaticResource BrushControlBorder}" />
     <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
-    <Setter Property="MinHeight" Value="34" />
+    <Setter Property="MinHeight" Value="36" />
     <!-- Le texte (et l'indication grisée) au milieu de la hauteur de la barre ; les zones de texte à plusieurs lignes le remettent en haut. -->
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
   <!-- Menus volants : fond translucide comme « Tri et filtres ». -->
   <Style Selector="FlyoutPresenter">
-    <Setter Property="Background" Value="#E02B1B52" />
+    <Setter Property="Background" Value="#F22B1B52" />
+    <Setter Property="CornerRadius" Value="14" />
+  </Style>
+  <Style Selector="ToolTip">
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="11,7" />
+  </Style>
+  <Style Selector="ProgressBar">
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Foreground" Value="{StaticResource BrushYellow}" />
+  </Style>
+  <Style Selector="ComboBoxItem">
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Margin" Value="4,1" />
+  </Style>
+  <Style Selector="MenuItem">
+    <Setter Property="CornerRadius" Value="8" />
+  </Style>
+  <!-- La ligne surlignée d'un menu reste à distance du bord : elle ne déborde pas sur les coins arrondis. -->
+  <Style Selector="MenuItem /template/ Border#PART_LayoutRoot">
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Margin" Value="4,1" />
+  </Style>
+  <Style Selector="ListBoxItem">
+    <Setter Property="CornerRadius" Value="8" />
   </Style>
   <Style Selector="ComboBox">
     <Setter Property="Background" Value="{StaticResource BrushControl}" />
@@ -411,34 +546,22 @@
     <Setter Property="MinHeight" Value="34" />
   </Style>
 
-  <!-- Variantes de boutons : danger (rouge), information (bleu clair), doux (violet plein). -->
-  <Style Selector="Button.danger">
-    <Setter Property="Background"><LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Color="#88E85A6A" Offset="0" /><GradientStop Color="#88B02A4A" Offset="1" /></LinearGradientBrush></Setter>
-    <Setter Property="BorderBrush" Value="#E07070" />
+  <!-- Liste qui garde le focus : un liseré suffit (le thème de base la repeignait d'un voile brunâtre). -->
+  <Style Selector="ComboBox:focus-visible /template/ Border#HighlightBackground">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{StaticResource BrushYellow}" />
   </Style>
-  <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#99D04A4A" />
-    <Setter Property="BorderBrush" Value="#FF9A9A" />
+  <!-- Tuiles de jeu : grandes cartes arrondies au dégradé profond. -->
+  <Style Selector="Button.tile">
+    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%"><GradientStop Color="#F05B3BB0" Offset="0" /><GradientStop Color="#F02A1A5E" Offset="1" /></LinearGradientBrush>
+    </Setter>
   </Style>
-  <Style Selector="Button.info">
-    <Setter Property="Background"><LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Color="#8850B8F0" Offset="0" /><GradientStop Color="#88286CB0" Offset="1" /></LinearGradientBrush></Setter>
-    <Setter Property="BorderBrush" Value="{StaticResource BrushCyan}" />
-  </Style>
-  <Style Selector="Button.info:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#992A6FA8" />
-    <Setter Property="BorderBrush" Value="#B5F0FF" />
-  </Style>
-  <!-- « Présenter » : dégradé rose-violet lumineux, texte blanc. -->
-  <Style Selector="Button.showcase">
-    <Setter Property="Background"><LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%"><GradientStop Color="#FF7AD9" Offset="0" /><GradientStop Color="#8B5CF6" Offset="1" /></LinearGradientBrush></Setter>
-    <Setter Property="BorderBrush" Value="#FFC2F0" />
-    <Setter Property="Foreground" Value="White" />
-    <Setter Property="FontWeight" Value="Bold" />
-  </Style>
-  <Style Selector="Button.showcase:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background"><LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%"><GradientStop Color="#FF98E4" Offset="0" /><GradientStop Color="#A07BFF" Offset="1" /></LinearGradientBrush></Setter>
-    <Setter Property="BorderBrush" Value="White" />
-    <Setter Property="Foreground" Value="White" />
+  <Style Selector="Button.tile:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%"><GradientStop Color="#F0704CCC" Offset="0" /><GradientStop Color="#F0382474" Offset="1" /></LinearGradientBrush>
+    </Setter>
   </Style>
   <!-- Menu flottant sans marge ni largeur maximale : il prend toute la largeur que le code lui donne (menu « Détails et repères »). -->
   <Style Selector="FlyoutPresenter.tight">
@@ -447,30 +570,27 @@
     <Setter Property="MaxWidth" Value="2400" />
     <Setter Property="Opacity" Value="0.96" />
   </Style>
-  <!-- Bouton qui a l'allure d'une liste déroulante (« Filtrer par ») : même fond, même bord, même hauteur, chevron à droite. -->
+  <!-- Bouton qui a l'allure d'une liste déroulante (« Filtrer par ») : fond creux comme un champ, chevron à droite. -->
   <Style Selector="Button.combo">
-    <Setter Property="Background" Value="{StaticResource BrushControl}" />
+    <Setter Property="Background" Value="{StaticResource BrushField}" />
     <Setter Property="BorderBrush" Value="{StaticResource BrushControlBorder}" />
     <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
-    <Setter Property="MinHeight" Value="34" />
-    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="MinHeight" Value="36" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
-  <Style Selector="Button.soft">
-    <Setter Property="Background"><LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Color="#A09A6BF5" Offset="0" /><GradientStop Color="#A0603CB8" Offset="1" /></LinearGradientBrush></Setter>
-    <Setter Property="BorderBrush" Value="#B79CFF" />
+  <Style Selector="Button.combo:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource BrushControl}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BrushYellow}" />
   </Style>
-  <!-- Survol : un violet plus clair (le jaune du survol par défaut ne va pas avec ce bouton). -->
-  <Style Selector="Button.soft:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background"><LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Color="#C0B08CFF" Offset="0" /><GradientStop Color="#C0764BD8" Offset="1" /></LinearGradientBrush></Setter>
-    <Setter Property="BorderBrush" Value="#D5C4FF" />
-    <Setter Property="Foreground" Value="White" />
-  </Style>
-  <Style Selector="Button.soft:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#B0603CB8" />
-    <Setter Property="Foreground" Value="White" />
+  <!-- Indisponible : gris et plat, on voit tout de suite qu'il n'y a rien à cliquer (placé après les variantes pour l'emporter). -->
+  <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#14FFFFFF" />
+    <Setter Property="Foreground" Value="#59FFFFFF" />
+    <Setter Property="BorderBrush" Value="#1FFFFFFF" />
   </Style>
 
   <!-- Textes : titre de section (jaune, souligné), valeur (bleu clair, gras), mise en avant (rose), réussite (vert), alerte (orange, gras),
@@ -480,7 +600,6 @@
     <Setter Property="FontSize" Value="17" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{StaticResource BrushYellow}" />
-    <Setter Property="TextDecorations" Value="Underline" />
     <Setter Property="Margin" Value="0,14,0,4" />
   </Style>
   <!-- Lueur jaune sous les textes importants pour les faire ressortir. -->
@@ -520,7 +639,6 @@
   </Style>
   <Style Selector="TextBlock.hint">
     <Setter Property="Foreground" Value="{StaticResource BrushTextSecondary}" />
-    <Setter Property="FontStyle" Value="Italic" />
     <Setter Property="FontSize" Value="12" />
   </Style>
 
@@ -614,4 +732,77 @@
   <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource BrushSelectFill}" />
   </Style>
+  <!-- Bouton du jeu SPAM (barre latérale) : l'icône grandit au survol et clignote pendant le lancement. -->
+  <Style Selector="Button.nav.spam Image">
+    <Setter Property="Transitions">
+      <Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" /></Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.nav.spam:pointerover Image">
+    <Setter Property="RenderTransform" Value="scale(1.18)" />
+  </Style>
+  <Style Selector="Button.nav.spam:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Window:not(.reduce) Button.nav.spam.starting Panel">
+    <Style.Animations>
+      <Animation Duration="0:0:1" IterationCount="INFINITE" Easing="SineEaseInOut">
+        <KeyFrame Cue="0%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+        <KeyFrame Cue="50%"><Setter Property="Opacity" Value="0.35" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+
+  <!-- Bannière par défaut du profil : un ciel de nuit bordé d'or. -->
+  <Style Selector="Border.banniere">
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Offset="0" Color="#3A2378" />
+        <GradientStop Offset="0.55" Color="#21154C" />
+        <GradientStop Offset="1" Color="#123056" />
+      </LinearGradientBrush>
+    </Setter>
+    <Setter Property="BorderBrush" Value="#88FFD84D" />
+    <Setter Property="BorderThickness" Value="1.5" />
+    <Setter Property="CornerRadius" Value="14" />
+  </Style>
+  <!-- Bannière « élémentaire » : les six éléments réunis (feu, lumière, terre, nature, eau, ombre), assombris pour rester lisible. -->
+  <Style Selector="Border.banniere.elementaire">
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,60%">
+        <GradientStop Offset="0" Color="#7A2414" />
+        <GradientStop Offset="0.2" Color="#7A6416" />
+        <GradientStop Offset="0.4" Color="#5A3D20" />
+        <GradientStop Offset="0.6" Color="#1C5C33" />
+        <GradientStop Offset="0.8" Color="#14507A" />
+        <GradientStop Offset="1" Color="#3D1F6E" />
+      </LinearGradientBrush>
+    </Setter>
+  </Style>
+  <!-- Vitrine par défaut : une niche de verre sombre, chaque pin's sur un halo. -->
+  <Style Selector="Border.vitrine">
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0" Color="#40FFFFFF" />
+        <GradientStop Offset="0.12" Color="#66150B36" />
+        <GradientStop Offset="1" Color="#99090420" />
+      </LinearGradientBrush>
+    </Setter>
+    <Setter Property="BorderBrush" Value="#99FFD84D" />
+    <Setter Property="BorderThickness" Value="1.5" />
+    <Setter Property="CornerRadius" Value="12" />
+  </Style>
+  <Style Selector="Ellipse.creux">
+    <Setter Property="Fill">
+      <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%" RadiusX="50%" RadiusY="50%">
+        <GradientStop Offset="0.35" Color="#558A6BFF" />
+        <GradientStop Offset="1" Color="#008A6BFF" />
+      </RadialGradientBrush>
+    </Setter>
+    <Setter Property="Margin" Value="2,8,2,0" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+
 </Styles>

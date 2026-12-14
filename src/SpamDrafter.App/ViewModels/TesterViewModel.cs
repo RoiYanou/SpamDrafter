@@ -62,6 +62,7 @@ public sealed class TesterViewModel : ViewModelBase
         TestCommand = new RelayCommand(_ => _ = TestAsync(complete: false), _ => CanRun);
         CompleteCommand = new RelayCommand(_ => _ = TestAsync(complete: true), _ => CanRun && !(HasReport && _reportComplete));
         CancelCommand = new RelayCommand(_ => _cts?.Cancel(), _ => IsBusy);
+        UpdateSheetCommand = new RelayCommand(_ => _ = TestAsync(_reportComplete, recompute: true), _ => CanCompute && IsSheetOutdated);
         ToggleDetailCommand = new RelayCommand(_ => ShowDetail = !ShowDetail, _ => HasReport && _reportComplete);
         ModeOneCommand = new RelayCommand(_ => IsCompare = false, _ => !IsBusy);
         ModeCompareCommand = new RelayCommand(_ => IsCompare = true, _ => !IsBusy);
@@ -219,6 +220,10 @@ public sealed class TesterViewModel : ViewModelBase
     }
     public string DetailButtonLabel => ShowDetail ? "Revenir à la fiche" : "Voir le détail";
     public bool CanShowDetail => HasReport && _reportComplete;
+    private bool _outdated;
+    /// <summary>La fiche affichée vient de la mémoire et date d'avant un changement des fiches : on propose de la recalculer.</summary>
+    public bool IsSheetOutdated => HasReport && _outdated;
+    public RelayCommand UpdateSheetCommand { get; }
     public bool CanRunComplete => CanCompute && !(HasReport && _reportComplete);
 
     private static string SlotsKey(Deck d) => string.Join(",", d.Slots.Select(s => $"{s.CardId}:{s.TalentId}"));
@@ -226,7 +231,7 @@ public sealed class TesterViewModel : ViewModelBase
 
     private void ClearReport()
     {
-        _reportKey = null; _reportComplete = false;
+        _reportKey = null; _reportComplete = false; _outdated = false;
         _sheet = ""; _detail = ""; ShowDetail = false; ReportTitle = ""; Status = "";
         NoteText = ""; NoteLabel = ""; WinsText = ""; NoteHint = ""; NoteDetail = ""; Gauge = 0;
         NotifyReport();
@@ -234,8 +239,8 @@ public sealed class TesterViewModel : ViewModelBase
 
     private void NotifyReport()
     {
-        Raise(nameof(HasReport)); Raise(nameof(Report)); Raise(nameof(CanShowDetail)); Raise(nameof(CanRunComplete));
-        ToggleDetailCommand.RaiseCanExecuteChanged(); CompleteCommand.RaiseCanExecuteChanged();
+        Raise(nameof(HasReport)); Raise(nameof(Report)); Raise(nameof(CanShowDetail)); Raise(nameof(CanRunComplete)); Raise(nameof(IsSheetOutdated));
+        ToggleDetailCommand.RaiseCanExecuteChanged(); CompleteCommand.RaiseCanExecuteChanged(); UpdateSheetCommand.RaiseCanExecuteChanged();
     }
 
     private void ShowNote(double score, double margin95, int games)
@@ -250,9 +255,9 @@ public sealed class TesterViewModel : ViewModelBase
         Avalonia.Threading.DispatcherTimer.RunOnce(() => Gauge = points, TimeSpan.FromMilliseconds(120));
     }
 
-    private void ShowReport(Deck deck, string title, string sheet, string detail, bool complete)
+    private void ShowReport(Deck deck, string title, string sheet, string detail, bool complete, bool outdated = false)
     {
-        _reportKey = SlotsKey(deck); _reportComplete = complete;
+        _reportKey = SlotsKey(deck); _reportComplete = complete; _outdated = outdated;
         ReportTitle = title; _sheet = sheet; _detail = detail;
         ShowDetail = false;
         NotifyReport();
@@ -266,23 +271,23 @@ public sealed class TesterViewModel : ViewModelBase
         var hit = _history.FindReport(slots, complete: true, Effort.Normal) is { NoteScore: not null, Sheet: not null } full ? full
             : _history.FindReport(slots, complete: false, Effort.Normal) is { NoteScore: not null, Sheet: not null } sheet ? sheet : null;
         if (hit is null) return;
-        ShowReport(deck, hit.Title ?? deck.Name, hit.Sheet!, hit.Detail ?? "", hit.Complete);
+        ShowReport(deck, hit.Title ?? deck.Name, hit.Sheet!, hit.Detail ?? "", hit.Complete, hit.SheetVersion < SheetWriter.Version);
         ShowNote(hit.NoteScore!.Value, hit.NoteMargin95, hit.NoteGames);
         Status = $"Rapport retrouvé en mémoire (calculé {HistoryText.When(hit.CreatedUtc)}) : aucun nouveau calcul.";
     }
 
     /// <summary>Calcule la note et la fiche du deck choisi (<paramref name="complete"/> : analyse complète, plus longue).</summary>
-    public async Task TestAsync(bool complete)
+    public async Task TestAsync(bool complete, bool recompute = false)
     {
         if (_coordinator is not { } coordinator || _selected is not { } sel || IsBusy) return;
         var deck = sel.Deck;
         var slots = AsDuel(deck);
         var key = SlotsKey(deck);
         // Même rapport déjà calculé : repris de la mémoire.
-        if (_history?.FindReport(slots, complete, Effort.Normal) is { NoteScore: not null, Sheet: not null } hit)
+        if (!recompute && _history?.FindReport(slots, complete, Effort.Normal) is { NoteScore: not null, Sheet: not null } hit)
         {
             ClearReport();
-            ShowReport(deck, hit.Title ?? deck.Name, hit.Sheet!, hit.Detail ?? "", hit.Complete);
+            ShowReport(deck, hit.Title ?? deck.Name, hit.Sheet!, hit.Detail ?? "", hit.Complete, hit.SheetVersion < SheetWriter.Version);
             ShowNote(hit.NoteScore!.Value, hit.NoteMargin95, hit.NoteGames);
             ShowDetail = complete;
             Status = $"Rapport retrouvé en mémoire (calculé {HistoryText.When(hit.CreatedUtc)}) : aucun nouveau calcul.";

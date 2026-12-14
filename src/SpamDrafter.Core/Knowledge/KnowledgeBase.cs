@@ -25,6 +25,15 @@ public sealed class KnowledgeBase
     public IReadOnlyList<Ordered> Rarities { get; }
     public string Language { get; }
 
+    /// <summary>Les rangs du jeu (ranks.json), du plus bas au plus haut. Vide pour une base plus ancienne.</summary>
+    public IReadOnlyList<Rank> Ranks { get; private init; } = Array.Empty<Rank>();
+
+    /// <summary>Le rang d'un score d'étoiles, comme le jeu : le premier dont le seuil atteint le score, sinon le dernier.</summary>
+    public Rank? RankFor(long? stars) => stars is { } n ? Ranks.FirstOrDefault(r => n <= r.Threshold) ?? Ranks.LastOrDefault() : null;
+
+    /// <summary>Filtres « Effets » et « Passifs » de la collection du jeu, dans son ordre. Vide pour une base plus ancienne.</summary>
+    public IReadOnlyList<EffectFilter> EffectFilters { get; private init; } = Array.Empty<EffectFilter>();
+
     private KnowledgeBase(string dir, string language, Manifest manifest, List<Card> cards, List<Talent> talents,
         List<Ordered> elements, List<Ordered> rarities, Dictionary<string, string> texts)
     {
@@ -63,8 +72,19 @@ public sealed class KnowledgeBase
                     throw new InvalidDataException($"Carte « {c.SanitizedName} » : talent inconnu « {t} ».");
 
         return new KnowledgeBase(dir, language, manifest, cards.OrderBy(c => c.Order).ToList(), talents,
-            elements, rarities, texts);
+            elements, rarities, texts)
+        {
+            Ranks = File.Exists(Path.Combine(dir, "ranks.json")) ? Read<List<Rank>>("ranks.json").OrderBy(r => r.Threshold).ToList() : new List<Rank>(),
+            EffectFilters = File.Exists(Path.Combine(dir, "effectfilters.json")) ? Read<List<EffectFilter>>("effectfilters.json") : new List<EffectFilter>(),
+        };
     }
+
+    /// <summary>
+    /// Un fichier commun à toutes les versions (pin's, titres des cartes) : dans la base installée, ou dans le dossier
+    /// <c>knowledge</c> au-dessus d'elle quand on travaille depuis les sources. Null s'il n'y en a pas.
+    /// </summary>
+    public string? SharedFile(string name) =>
+        new[] { Path.Combine(Directory, name), Path.Combine(Directory, "..", name) }.FirstOrDefault(File.Exists);
 
     public Card? FindCard(string id) => _cardsById.GetValueOrDefault(id);
     public Talent? FindTalent(string id) => _talentsById.GetValueOrDefault(id);

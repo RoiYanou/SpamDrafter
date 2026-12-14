@@ -27,6 +27,8 @@ public sealed class HistoryEntry
     public string? Title { get; set; }
     public string? Sheet { get; set; }
     public string? Detail { get; set; }
+    /// <summary>Rapport : version de la fiche (<see cref="Analysis.SheetWriter.Version"/>) ; 0 = calculée avant la numérotation.</summary>
+    public int SheetVersion { get; set; }
     public int Duels { get; set; }
     public double ElapsedSeconds { get; set; }
     /// <summary>Rapport : la mesure de la note (taux de victoires, marge à 95 %, duels), pour la réafficher sans recalcul (phase 14).
@@ -130,7 +132,7 @@ public sealed class GenerationHistory
         Add(new HistoryEntry
         {
             Kind = HistoryKind.Report, Key = ReportKey(deck, complete, effort), Label = label, Effort = effort.ToString(),
-            Slots = deck.ToList(), Complete = complete, Title = title, Sheet = sheet, Detail = detail,
+            Slots = deck.ToList(), Complete = complete, Title = title, Sheet = sheet, Detail = detail, SheetVersion = Analysis.SheetWriter.Version,
             Duels = duels, ElapsedSeconds = elapsedSeconds,
             NoteScore = note?.Value, NoteMargin95 = note?.Margin95 ?? 0, NoteGames = note?.Games ?? 0,
         });

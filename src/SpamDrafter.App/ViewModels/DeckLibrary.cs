@@ -54,6 +54,8 @@ public sealed class DeckLibrary
     }
 
     /// <summary>Un autre deck porte-t-il déjà ce nom ? (sans accents ni casse, D-072)</summary>
+    public IReadOnlyList<Deck> History(Guid id) => _store.History(id);
+
     public bool NameTaken(string name, Guid exceptId) => DeckNames.IsTaken(Decks, name, exceptId);
 
     /// <summary>Sauvegarde tous les decks dans un .zip ; renvoie leur nombre.</summary>

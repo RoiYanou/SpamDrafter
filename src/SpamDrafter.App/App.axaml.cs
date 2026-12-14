@@ -12,6 +12,7 @@ public partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
         Views.ScrollFade.Register();
+        Views.AppCursors.Register();
         // Un menu déroulant ouvert ne bloque plus le clic suivant : on peut cliquer directement ailleurs (le menu se ferme et le clic agit).
         Avalonia.Controls.Primitives.TemplatedControl.TemplateAppliedEvent.AddClassHandler<Avalonia.Controls.ComboBox>((cb, e) =>
         {

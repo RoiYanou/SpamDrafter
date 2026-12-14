@@ -10,8 +10,10 @@ public static class Tilt
     public static void Attach(Control box)
     {
         var rotation = new Rotate3DTransform { Depth = 700 };
-        box.RenderTransform = rotation;
-        box.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+        // La case reste immobile (c'est elle qui sent la souris) : seul le dessin de la carte tourne.
+        var surface = (box as Border)?.Child is CardFace face ? face.TiltSurface : box;
+        surface.RenderTransform = rotation;
+        surface.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
         box.PointerMoved += (_, e) =>
         {
             if (Motion.Reduce || box.Bounds.Width < 1) return;

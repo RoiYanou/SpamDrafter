@@ -20,26 +20,115 @@
   <LayoutTransformControl LayoutTransform="{Binding UiTransform}">
   <Grid>
   <DockPanel Margin="80,0,0,0">
-    <DockPanel DockPanel.Dock="Top" Margin="14,6">
+    <DockPanel DockPanel.Dock="Top" Margin="18,10,14,6">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" DataContext="{Binding Updater}">
         <TextBlock Text="{Binding Status}" Opacity="0.7" FontSize="12" VerticalAlignment="Center" MaxWidth="80" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Status}" />
         <Button Content="Redémarrer pour mettre à jour" Command="{Binding RestartCommand}"
                 IsVisible="{Binding UpdateReady}" FontSize="12" Padding="8,2" />
         <Button Content="Rechercher une mise à jour" Command="{Binding CheckCommand}"
                 IsVisible="{Binding IsInstalled}" FontSize="12" Padding="8,2" />
+        <!-- Visible seulement si les colonnes de la page affichée ne sont plus à leur largeur d'origine. -->
+        <Button x:Name="ResetDimensions" Content="Réinitialiser les dimensions" IsVisible="False" Classes="info" FontSize="12" Padding="12,4" CornerRadius="14"
+                ToolTip.Tip="Remet les colonnes de cette page à leur largeur d'origine" />
+        <!-- Cloche : récompenses, succès à récolter, jeux du jour. -->
+        <Button DataContext="{Binding $parent[Window].DataContext}" x:DataType="vm:MainViewModel" Command="{Binding ReadNotificationsCommand}" ToolTip.Tip="Notifications"
+                FontSize="12" Padding="9,3" CornerRadius="14" VerticalAlignment="Center">
+          <Panel>
+            <TextBlock Text="🔔" FontFamily="Segoe UI Emoji" FontSize="15" LineHeight="21" Padding="0,2,0,0" />
+            <v:CountBadge IsVisible="{Binding Notifications.HasUnread}" Text="{Binding Notifications.Badge}" Width="15" Height="15" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-7,0" />
+          </Panel>
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight">
+              <StackPanel Width="320" Spacing="8">
+                <TextBlock Classes="title" Text="Notifications" FontSize="20" />
+                <TextBlock Text="Rien de nouveau pour l'instant." IsVisible="{Binding Notifications.IsEmpty}" FontSize="12" Opacity="0.8" />
+                <ScrollViewer Classes="fade" MaxHeight="380">
+                  <ItemsControl ItemsSource="{Binding Notifications.Items}" Margin="0,0,10,0">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:Notice">
+                        <Border Background="#26000000" BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Padding="10,8" Margin="0,0,0,6">
+                          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <TextBlock Text="{Binding Icon}" FontFamily="Segoe UI Emoji" FontSize="18" LineHeight="26" Padding="0,3,0,0" />
+                            <StackPanel Grid.Column="1" Spacing="2">
+                              <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="Bold" TextWrapping="Wrap" />
+                              <TextBlock Text="{Binding Text}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource BrushTextSecondary}" />
+                              <TextBlock Text="{Binding When}" FontSize="10" Opacity="0.6" />
+                            </StackPanel>
+                            <Ellipse Grid.Column="2" Width="8" Height="8" Fill="{StaticResource BrushYellow}" IsVisible="{Binding Unread}" VerticalAlignment="Top" Margin="0,4,0,0" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+                <Button Content="Tout effacer" Command="{Binding ClearNotificationsCommand}" IsVisible="{Binding !Notifications.IsEmpty}" FontSize="11" Padding="8,2" HorizontalAlignment="Right" />
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+        <!-- Image de profil avec son contour, niveau et poussière d'étoile (compte relié à SPAM). -->
+        <Button DataContext="{Binding $parent[Window].((vm:MainViewModel)DataContext).Account}" x:DataType="vm:AccountViewModel" IsVisible="{Binding CanShowStats}"
+                Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).SelectTabCommand}" CommandParameter="8"
+                ToolTip.Tip="Ton profil : voir tes statistiques" Padding="4,1,10,1" CornerRadius="18" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Panel Width="32" Height="32">
+              <Ellipse Width="32" Height="32" Fill="#2A1E4F" Stroke="{StaticResource BrushYellow}" StrokeThickness="1.5" />
+              <Ellipse Width="32" Height="32" StrokeThickness="3" IsVisible="{Binding Profile.Look.IsRainbowFrame}">
+                <Ellipse.Stroke>
+                  <ConicGradientBrush Center="50%,50%">
+                    <GradientStop Offset="0" Color="#FF5C5C" />
+                    <GradientStop Offset="0.17" Color="#FFB340" />
+                    <GradientStop Offset="0.34" Color="#FFE84D" />
+                    <GradientStop Offset="0.5" Color="#5BE37D" />
+                    <GradientStop Offset="0.67" Color="#4FC3F7" />
+                    <GradientStop Offset="0.84" Color="#B28DFF" />
+                    <GradientStop Offset="1" Color="#FF5C5C" />
+                  </ConicGradientBrush>
+                </Ellipse.Stroke>
+              </Ellipse>
+              <Border Width="25" Height="25" CornerRadius="13" ClipToBounds="True" Background="#33000000">
+                <Panel>
+                  <Image Source="{Binding AvatarImage}" Stretch="UniformToFill" IsVisible="{Binding HasAvatar}" />
+                  <TextBlock Text="{Binding Profile.Mine.Name, Converter={x:Static vm:AchievementLook.Initial}}" FontSize="13" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding NoAvatar}" />
+                </Panel>
+              </Border>
+            </Panel>
+            <Border CornerRadius="9" Padding="7,0" Background="#2A1E4F" BorderBrush="{StaticResource BrushYellow}" BorderThickness="1.5" VerticalAlignment="Center"
+                    IsVisible="{Binding Profile.Dashboard.HasLevel, FallbackValue=False}">
+              <TextBlock Text="{Binding Profile.Dashboard.Level, StringFormat='Niv. {0}'}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" />
+            </Border>
+            <TextBlock x:Name="BannerDust" Text="{Binding Pins.DustText, StringFormat='{}{0} ✦'}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <!-- Compte SpamDrafter : « Connexion », ou « Mon compte » une fois connecté (à gauche de « Toutes les cartes et talents »). -->
+        <Button x:Name="AccountButton" DataContext="{Binding $parent[Window].((vm:MainViewModel)DataContext).Account}" x:DataType="vm:AccountViewModel" IsVisible="{Binding !CanShowStats}"
+                Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).AccountButtonCommand}" ToolTip.Tip="{Binding NavLabel}" FontSize="12" Padding="10,4" CornerRadius="14">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+              <Canvas Width="24" Height="24">
+                <Ellipse Canvas.Left="7.5" Canvas.Top="3" Width="9" Height="9" Fill="#7FD3FF" Stroke="#3C9BE0" StrokeThickness="1.4" />
+                <Path Data="M3.5 21 a8.5 7.5 0 0 1 17 0 Z" Fill="#7FD3FF" Stroke="#3C9BE0" StrokeThickness="1.4" StrokeJoin="Round" />
+                <Ellipse Canvas.Left="15.5" Canvas.Top="14.5" Width="7" Height="7" Fill="#5BE37D" Stroke="#1E1640" StrokeThickness="1.2" IsVisible="{Binding IsConnected}" />
+              </Canvas>
+            </Viewbox>
+            <TextBlock Text="{Binding NavLabel}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
         <!-- Phase 15 : interrupteur « Toutes les cartes et talents / Cartes et talents possédés » et accès à la collection, à côté de « Paramètres ». -->
         <StackPanel Orientation="Horizontal" Spacing="8" DataContext="{Binding $parent[Window].((vm:MainViewModel)DataContext).Collection}" x:DataType="vm:CollectionViewModel">
           <StackPanel Orientation="Horizontal" Spacing="0" ToolTip.Tip="Choisis ce que les listes affichent : tout le jeu, ou seulement ce que tu possèdes dans SPAM.">
-            <Button Classes="toggle" Classes.on="{Binding !OwnedOnly}" Command="{Binding SetModeCommand}" CommandParameter="all" Content="Toutes les cartes et talents" FontSize="11" Padding="6,2" CornerRadius="6,0,0,6" />
-            <Button Classes="toggle" Classes.on="{Binding OwnedOnly}" Command="{Binding SetModeCommand}" CommandParameter="owned" Content="Cartes et talents possédés" FontSize="11" Padding="6,2" CornerRadius="0,6,6,0" />
+            <Button Classes="toggle" Classes.on="{Binding !OwnedOnly}" Command="{Binding SetModeCommand}" CommandParameter="all" Content="Toutes les cartes et talents" FontSize="12" Padding="12,4" CornerRadius="14,0,0,14" />
+            <Button Classes="toggle" Classes.on="{Binding OwnedOnly}" Command="{Binding SetModeCommand}" CommandParameter="owned" Content="Cartes et talents possédés" FontSize="12" Padding="12,4" CornerRadius="0,14,14,0" />
           </StackPanel>
           <Panel>
-            <Button Content="Importer" Command="{Binding OpenCommand}" IsEnabled="{Binding !$parent[Window].((vm:MainViewModel)DataContext).NavLocked}" FontSize="11" Padding="6,2" ToolTip.Tip="Importer les cartes et talents que tu possèdes dans SPAM" />
+            <Button Content="Importer" Command="{Binding OpenCommand}" IsEnabled="{Binding !$parent[Window].((vm:MainViewModel)DataContext).NavLocked}" FontSize="12" Padding="12,4" CornerRadius="14" ToolTip.Tip="Importer les cartes et talents que tu possèdes dans SPAM" />
             <!-- Pendant le quizz, le bouton est désactivé mais un clic affiche quand même le message anti-triche. -->
             <Border Background="Transparent" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).NavLocked}" PointerPressed="LockedControl_Pressed" />
           </Panel>
         </StackPanel>
-        <v:Collapse FontSize="12" ButtonPadding="8,2" AlignRight="True" MenuWidth="330" DataContext="{Binding $parent[Window].DataContext}" ToolTip.Tip="Réglages, aide et données">
+        <!-- Message du bouton SPAM de la barre latérale (jeu ou Steam introuvable). -->
+        <TextBlock x:Name="SpamMessage" IsVisible="False" FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource BrushYellow}" />
+        <v:Collapse FontSize="12" ButtonPadding="12,4" AlignRight="True" MenuWidth="330" DataContext="{Binding $parent[Window].DataContext}" ToolTip.Tip="Réglages, aide et données">
           <v:Collapse.Header>
             <StackPanel Orientation="Horizontal" Spacing="6">
               <!-- Engrenage (Material Design Icons, Apache 2.0) -->
@@ -48,54 +137,98 @@
               <TextBlock Text="Paramètres" VerticalAlignment="Center" />
               </StackPanel>
           </v:Collapse.Header>
-          <ScrollViewer MaxHeight="600" Margin="8">
+          <ScrollViewer Classes="fade" MaxHeight="600" Margin="8">
               <StackPanel Spacing="8" Margin="0,0,14,0" x:DataType="vm:MainViewModel">
                 <TextBlock Classes="title" Text="Paramètres" FontSize="20" />
-                <TextBlock Classes="title glow" Text="Couleurs" FontSize="15" Foreground="{StaticResource BrushYellow}" Margin="-24,-6,-24,-12" />
-                <StackPanel Spacing="2"><TextBlock Text="Thème de couleur" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><ComboBox ItemsSource="{Binding ThemeOptions}" SelectedIndex="{Binding ThemeIndex}" HorizontalAlignment="Stretch" /></StackPanel>
-                <StackPanel Spacing="2"><TextBlock Text="Contour des cartes" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><ComboBox ItemsSource="{Binding CardFrameOptions}" SelectedIndex="{Binding CardFrameIndex}" HorizontalAlignment="Stretch" /></StackPanel>
-                <TextBlock Classes="title glow" Text="Accessibilité" FontSize="15" Foreground="{StaticResource BrushYellow}" Margin="-24,-6,-24,-12" />
-                <StackPanel Spacing="2"><TextBlock Text="Taille de l'interface" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><ComboBox ItemsSource="{Binding UiScaleOptions}" SelectedIndex="{Binding UiScaleIndex}" HorizontalAlignment="Stretch" /></StackPanel>
-                <CheckBox Content="Contraste élevé" IsChecked="{Binding HighContrast}" />
-                <TextBlock Classes="title glow" Text="Sons" FontSize="15" Foreground="{StaticResource BrushYellow}" Margin="-24,-6,-24,-12" />
-                <CheckBox Content="Effets sonores" IsChecked="{Binding SoundsEnabled}" />
-                <StackPanel Spacing="2"><TextBlock Text="Volume" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><Slider Minimum="0" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding SoundVolume}" /></StackPanel>
-                <CheckBox Content="Musique du jeu" IsChecked="{Binding MusicEnabled}" IsEnabled="{Binding HasMusic}" />
-                <TextBlock Text="{Binding MusicHint}" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" TextWrapping="Wrap" IsVisible="{Binding !HasMusic}" />
-                <StackPanel Spacing="2" IsVisible="{Binding HasMusic}">
-                    <TextBlock Text="Musique" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" />
-                    <ComboBox ItemsSource="{Binding MusicTitles}" SelectedIndex="{Binding MusicIndex}" HorizontalAlignment="Stretch" />
-                    <TextBlock Text="Volume de la musique" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" Margin="0,4,0,0" />
-                    <Slider Minimum="0" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding MusicVolume}" />
-                </StackPanel>
-                <TextBlock Classes="title glow" Text="Animations" FontSize="15" Foreground="{StaticResource BrushYellow}" Margin="-24,-6,-24,-12" />
-                <CheckBox Content="Désactiver les animations" IsChecked="{Binding ReduceAnimations}" />
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="title glow" Text="Particules" FontSize="15" Foreground="{StaticResource BrushYellow}" Margin="-24,-6,-24,-12" />
-                  <Button Grid.Column="1" Content="Réglages par défaut" Command="{Binding ResetParticlesCommand}" IsVisible="{Binding ParticlesModified}" VerticalAlignment="Center" FontSize="11" Padding="8,2" />
-                </Grid>
-                <StackPanel Spacing="2"><TextBlock Text="Vitesse des particules" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><Slider Minimum="0.1" Maximum="5" TickFrequency="0.1" IsSnapToTickEnabled="True" Value="{Binding StarSpeed}" /></StackPanel>
-                <StackPanel Spacing="2"><TextBlock Text="Nombre de particules" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><Slider Minimum="0" Maximum="400" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding StarCount}" /></StackPanel>
-                <StackPanel Spacing="2"><TextBlock Text="Taille des particules" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><Slider Minimum="0.3" Maximum="4" TickFrequency="0.1" IsSnapToTickEnabled="True" Value="{Binding StarSize}" /></StackPanel>
-                <StackPanel Spacing="2"><TextBlock Text="Couleur des particules" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><ComboBox ItemsSource="{Binding StarColorOptions}" SelectedIndex="{Binding StarColorIndex}" HorizontalAlignment="Stretch" /></StackPanel>
-                <TextBlock Classes="title glow" Text="Aide" FontSize="15" Foreground="{StaticResource BrushYellow}" Margin="-24,-6,-24,-12" />
-                <TextBlock Text="Raccourcis clavier" FontWeight="SemiBold" FontSize="13" />
-                <StackPanel Spacing="4">
-                <TextBlock Text="Ctrl+1 à Ctrl+8 : Accueil, Bibliothèque, Deck Builder, Drafter, Cuisine, Deck Tester, Challenges, Jeux" TextWrapping="Wrap" />
-                <TextBlock Text="Ctrl+F : aller à la recherche" TextWrapping="Wrap" />
-                <TextBlock Text="Échap : fermer la fiche d'une carte, vider la recherche" TextWrapping="Wrap" />
-                <TextBlock Text="Clic sur une carte (Deck Builder, Drafter, Cuisine) : l'ajouter" TextWrapping="Wrap" />
-                <TextBlock Text="Deck builder : Ctrl+S sauvegarder, Ctrl+N nouveau, Ctrl+D dupliquer, Ctrl+Z annuler, Ctrl+Y rétablir" TextWrapping="Wrap" />
-                <TextBlock Text="Flèches ▲ ▼ dans « Mes decks » : choisir l'ordre des decks" TextWrapping="Wrap" />
-                </StackPanel>
-                <TextBlock Classes="title glow" Text="Données" FontSize="15" Foreground="{StaticResource BrushYellow}" Margin="-24,-6,-24,-12" />
-                <!-- Le moins utilisé : tout en bas. -->
-                <Button Content="Importer des données…" Click="ImportData_Click" FontSize="12" Padding="8,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                        ToolTip.Tip="Installer un fichier SpamDrafter-donnees-….zip (sans connexion)" />
+                <Border BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Background="#18000000" Padding="12,8,12,12">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="🎨 Affichage" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushYellow}" />
+                    <StackPanel Spacing="2"><TextBlock Text="Thème de couleur" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><ComboBox ItemsSource="{Binding ThemeOptions}" SelectedIndex="{Binding ThemeIndex}" HorizontalAlignment="Stretch" /><TextBlock Text="{Binding ThemeHint}" IsVisible="{Binding HasThemeHint}" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource BrushYellow}" /></StackPanel>
+                    <StackPanel Spacing="2"><TextBlock Text="Contour des cartes" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><ComboBox ItemsSource="{Binding CardFrameOptions}" SelectedIndex="{Binding CardFrameIndex}" HorizontalAlignment="Stretch" /><TextBlock Text="{Binding CardFrameHint}" IsVisible="{Binding HasCardFrameHint}" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource BrushYellow}" /></StackPanel>
+                    <StackPanel Spacing="2"><TextBlock Text="Taille de l'interface" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><ComboBox ItemsSource="{Binding UiScaleOptions}" SelectedIndex="{Binding UiScaleIndex}" HorizontalAlignment="Stretch" /></StackPanel>
+                    <CheckBox Content="Contraste élevé" IsChecked="{Binding HighContrast}" />
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="Résolution de la fenêtre" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" />
+                      <ComboBox x:Name="ResolutionBox" SelectionChanged="Resolution_Changed" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                    <CheckBox x:Name="FullScreenBox" Content="Plein écran (F11)" IsCheckedChanged="FullScreen_Changed" />
+                  </StackPanel>
+                </Border>
+                <Border BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Background="#18000000" Padding="12,8,12,12">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="🔊 Son" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushYellow}" />
+                    <CheckBox Content="Effets sonores" IsChecked="{Binding SoundsEnabled}" />
+                    <StackPanel Spacing="2" IsVisible="{Binding SoundsEnabled}"><TextBlock Text="Volume des effets" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><Slider Minimum="0" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding SoundVolume}" /></StackPanel>
+                    <CheckBox Content="Musique du jeu" IsChecked="{Binding MusicEnabled}" IsEnabled="{Binding HasMusic}" />
+                    <TextBlock Text="{Binding MusicHint}" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" TextWrapping="Wrap" IsVisible="{Binding !HasMusic}" />
+                    <StackPanel Spacing="8" IsVisible="{Binding HasMusic}">
+                      <StackPanel Spacing="2"><TextBlock Text="Musique" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><ComboBox ItemsSource="{Binding MusicTitles}" SelectedIndex="{Binding MusicIndex}" HorizontalAlignment="Stretch" /></StackPanel>
+                      <StackPanel Spacing="2"><TextBlock Text="Volume de la musique" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><Slider Minimum="0" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding MusicVolume}" /></StackPanel>
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+                <Border BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Background="#18000000" Padding="12,8,12,12">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="✨ Animations" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushYellow}" />
+                    <CheckBox Content="Désactiver toutes les animations" IsChecked="{Binding ReduceAnimations}" />
+                    <StackPanel Spacing="8" IsEnabled="{Binding !ReduceAnimations}">
+                      <CheckBox Content="Effet du mois sur l'accueil" IsChecked="{Binding MonthEffectEnabled}" />
+                      <v:Collapse Header="Particules du fond" HorizontalAlignment="Stretch">
+                        <StackPanel Spacing="8" Margin="0,8,0,0">
+                          <StackPanel Spacing="2"><TextBlock Text="Nombre" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><Slider Minimum="0" Maximum="400" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding StarCount}" /></StackPanel>
+                          <StackPanel Spacing="2"><TextBlock Text="Taille" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><Slider Minimum="0.3" Maximum="4" TickFrequency="0.1" IsSnapToTickEnabled="True" Value="{Binding StarSize}" /></StackPanel>
+                          <StackPanel Spacing="2"><TextBlock Text="Vitesse" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><Slider Minimum="0.1" Maximum="5" TickFrequency="0.1" IsSnapToTickEnabled="True" Value="{Binding StarSpeed}" /></StackPanel>
+                          <StackPanel Spacing="2"><TextBlock Text="Couleur" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><ComboBox ItemsSource="{Binding StarColorOptions}" SelectedIndex="{Binding StarColorIndex}" HorizontalAlignment="Stretch" /></StackPanel>
+                          <Button Content="Réglages par défaut" Command="{Binding ResetParticlesCommand}" IsVisible="{Binding ParticlesModified}" FontSize="11" Padding="8,2" />
+                        </StackPanel>
+                      </v:Collapse>
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+                <Border BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Background="#18000000" Padding="12,8,12,12">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="🎮 Jeu SPAM" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushYellow}" />
+                    <CheckBox Content="Afficher le logo SpamDrafter sur SPAM" IsChecked="{Binding OverlayEnabled}" />
+                    <StackPanel Spacing="2">
+                      <CheckBox Content="Cadre autour de mon image de profil en duel" IsChecked="{Binding DuelFrameEnabled}" />
+                      <TextBlock Text="Fonctionnalité expérimentale : un cadre jaune et rose entoure ton image de profil pendant les duels SPAM (chargement, plateau, résumé)." TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" Margin="26,0,0,0" />
+                    </StackPanel>
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="Raccourci pour passer de SPAM à SpamDrafter" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" />
+                      <Button Content="{Binding HotKeyButtonText}" Click="HotKey_Click" KeyDown="HotKey_KeyDown" LostFocus="HotKey_LostFocus" FontSize="12" Padding="8,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+                <Border BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Background="#18000000" Padding="12,8,12,12">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="❓ Aide" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushYellow}" />
+                    <v:Collapse Header="Raccourcis clavier" HorizontalAlignment="Stretch">
+                    <StackPanel Spacing="4">
+                    <TextBlock Text="Ctrl+1 à Ctrl+8 : Accueil, Bibliothèque, Deck Builder, Drafter, Cuisine, Deck Tester, Challenges, Jeux" TextWrapping="Wrap" />
+                    <TextBlock Text="Ctrl+F : aller à la recherche" TextWrapping="Wrap" />
+                    <TextBlock Text="F11 : plein écran" TextWrapping="Wrap" />
+                    <TextBlock Text="Ctrl+Alt+S (réglable dans « Jeu SPAM ») : passer de SPAM à SpamDrafter et inversement" TextWrapping="Wrap" />
+                    <TextBlock Text="Échap : fermer la fiche d'une carte, vider la recherche" TextWrapping="Wrap" />
+                    <TextBlock Text="Clic sur une carte (Deck Builder, Drafter, Cuisine) : l'ajouter" TextWrapping="Wrap" />
+                    <TextBlock Text="Deck builder : Ctrl+S sauvegarder, Ctrl+N nouveau, Ctrl+D dupliquer, Ctrl+Z annuler, Ctrl+Y rétablir" TextWrapping="Wrap" />
+                    <TextBlock Text="Flèches ▲ ▼ dans « Mes decks » : choisir l'ordre des decks" TextWrapping="Wrap" />
+                    </StackPanel>
+                    </v:Collapse>
+                  </StackPanel>
+                </Border>
+                <Border BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Background="#18000000" Padding="12,8,12,12">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="💾 Données" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushYellow}" />
+                    <Button Content="Importer des données…" Click="ImportData_Click" FontSize="12" Padding="8,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            ToolTip.Tip="Installer un fichier SpamDrafter-donnees-….zip (sans connexion)" />
+                  </StackPanel>
+                </Border>
               </StackPanel>
               </ScrollViewer>
         </v:Collapse>
-        <TextBlock Text="{Binding Version, StringFormat='Version {0}'}" Opacity="0.6" FontSize="12" VerticalAlignment="Center" />
+        <Border Background="#22FFFFFF" CornerRadius="10" Padding="9,2" VerticalAlignment="Center">
+          <TextBlock Text="{Binding Version, StringFormat='v{0}'}" Opacity="0.75" FontSize="11" FontWeight="SemiBold" />
+        </Border>
       </StackPanel>
       <DockPanel>
         <v:MarqueeText Text="{Binding Header}" Opacity="0.6" FontSize="12" VerticalAlignment="Center" />
@@ -103,7 +236,7 @@
     </DockPanel>
     <!-- Phase 15 : interrupteur « Toutes les cartes et talents / Cartes et talents possédés » et accès à la collection. -->
     <!-- Sans données (premier lancement, erreur) : la bannière en grand au lieu d'une fenêtre vide. -->
-    <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="SpamDrafter" FontSize="64" Foreground="{StaticResource BrushYellow}" Margin="-10,48,-10,-12"
+    <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="SpamDrafter" FontSize="64" Foreground="{StaticResource BrushTitleText}" Margin="-10,48,-10,-12"
                HorizontalAlignment="Center" IsVisible="{Binding !IsLoaded}" />
     <!-- Quoi de neuf : SPAM a changé de version (phase 12, lot E) -->
     <Border DockPanel.Dock="Top" DataContext="{Binding WhatsNew}" IsVisible="{Binding IsVisible}" Margin="14,0,14,6"
@@ -111,7 +244,7 @@
       <StackPanel Spacing="6">
         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
         <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" FontSize="12" />
-        <ScrollViewer MaxHeight="160" IsVisible="{Binding DetailVisible}">
+        <ScrollViewer Classes="fade" MaxHeight="160" IsVisible="{Binding DetailVisible}">
           <ItemsControl ItemsSource="{Binding Lines}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="x:String">
@@ -134,7 +267,7 @@
       <!-- Texture animée du thème, derrière les particules. -->
       <v:ThemeTexture Grid.ColumnSpan="2" />
       <v:StarField Grid.ColumnSpan="2" />
-      <Border Grid.Column="1" Classes="panel" Margin="12" Padding="0">
+      <Border Grid.Column="1" Margin="12,4,12,12" Padding="0">
         <Panel x:Name="PagesHost">
           <v:HomeView x:Name="PageHome" v:PageFx.Enter="True" DataContext="{Binding Home}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsTab4}" />
           <v:LibraryTabsView x:Name="PageLibrary" v:PageFx.Enter="True" DataContext="{Binding LibraryTabs}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsTab0}" />
@@ -143,12 +276,20 @@
           <v:GeneratorView x:Name="PageGenerator" v:PageFx.Enter="True" DataContext="{Binding Generator}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsTab3}" />
           <v:ChallengesView x:Name="PageChallenges" v:PageFx.Enter="True" DataContext="{Binding Challenges}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsTab6}" />
           <v:GamesView x:Name="PageGames" v:PageFx.Enter="True" DataContext="{Binding Games}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsTab7}" />
+          <v:PinsView x:Name="PagePins" v:PageFx.Enter="True" DataContext="{Binding Pins}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsTab10}" />
+          <v:StatsPageView x:Name="PageStats" v:PageFx.Enter="True" DataContext="{Binding Account}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsTab8}" />
+          <v:AchievementsPageView x:Name="PageAchievements" v:PageFx.Enter="True" DataContext="{Binding Account}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsTab9}" />
           <v:TesterView x:Name="PageTester" v:PageFx.Enter="True" DataContext="{Binding Tester}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsTab5}" />
           <!-- Voile de démarrage : cache les pages pendant leur préchargement (elles sont affichées une fraction de seconde), puis s'efface en fondu. -->
           <!-- Message du quizz : les onglets sont verrouillés. -->
           <Border x:Name="LockToast" ZIndex="200" IsVisible="{Binding LockMessageVisible}" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,18,0,0"
                   Background="#F0B03030" BorderBrush="#FFFFFF" BorderThickness="1.5" CornerRadius="12" Padding="22,12">
             <TextBlock Text="Pas de triche pendant le quizz du jour !" FontSize="20" FontWeight="Bold" Foreground="White" />
+          </Border>
+          <!-- Statistiques et Succès sans compte connecté. -->
+          <Border ZIndex="200" IsVisible="{Binding LoginMessageVisible}" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,18,0,0"
+                  Background="#F0302A55" BorderBrush="{StaticResource BrushYellow}" BorderThickness="1.5" CornerRadius="12" Padding="22,12">
+            <TextBlock Text="Connecte-toi à ton compte SpamDrafter (bouton « Connexion » en haut) pour voir tes statistiques, tes succès et tes pin's." FontSize="16" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap" MaxWidth="560" />
           </Border>
           <Border x:Name="PrewarmCover" ZIndex="100" Background="{StaticResource BrushPanelSolid}" CornerRadius="{StaticResource RadiusPanel}">
             <Border.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.3" /></Transitions></Border.Transitions>
@@ -159,8 +300,12 @@
       <v:CardDetailView Grid.ColumnSpan="2" DataContext="{Binding QuickDetail}" />
       <!-- Ma collection (phase 15), par-dessus tout. -->
       <v:CollectionView Grid.ColumnSpan="2" DataContext="{Binding Collection}" />
+      <!-- Compte SpamDrafter (facultatif), par-dessus tout. -->
+      <v:AccountView Grid.ColumnSpan="2" DataContext="{Binding Account}" />
     </Grid>
   </DockPanel>
+  <!-- Étoiles de la récolte, par-dessus tout. -->
+  <v:DustHarvest ZIndex="600" />
   <!-- Barre latérale : de haut en bas de l'application. Repliée (icônes seules) ; au survol elle se déplie par-dessus le contenu et montre les noms. -->
   <Border x:Name="Rail" Classes="rail" HorizontalAlignment="Left" VerticalAlignment="Stretch" IsVisible="{Binding IsLoaded}" ZIndex="30" ClipToBounds="True">
     <Grid>
@@ -172,6 +317,7 @@
           </LinearGradientBrush>
         </Border.Background>
       </Border>
+      <v:RailEdge />
       <DockPanel Margin="10,12,10,12">
         <!-- Titre : « SD » quand la barre est repliée, « SpamDrafter » quand elle est dépliée (un clic le fait rebondir). -->
         <!-- Logo animé au survol (voir BrandAnimator) : les cartes se redressent, la rose glisse à droite en dévoilant « pamDrafter », puis les rayons de la bannière tournent. -->
@@ -209,7 +355,17 @@
             </Canvas>
           </Viewbox>
         </Grid>
-        <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,8,0,0">
+        <StackPanel Classes="navbottom" DockPanel.Dock="Bottom" Margin="0,8,0,0">
+          <!-- Lancer SPAM ou revenir sur le jeu (voir SpamLink). -->
+          <Button x:Name="SpamButton" Classes="nav spam" IsVisible="False">
+            <Grid>
+              <Panel Width="28" Height="28" HorizontalAlignment="Left" Margin="16,0,0,0" VerticalAlignment="Center">
+                <TextBlock x:Name="SpamFallback" Text="SPAM" FontSize="9" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Image x:Name="SpamIcon" />
+              </Panel>
+              <TextBlock x:Name="SpamLabel" Classes="navlabel" Text="Lancer SPAM" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="56,0,8,0" TextTrimming="CharacterEllipsis" />
+            </Grid>
+          </Button>
           <Border Height="1" Margin="8,0" Background="{StaticResource BrushControlBorder}" Opacity="0.7" />
           <Button x:Name="ContactButton" Classes="nav">
             <Grid>
@@ -228,24 +384,42 @@
               <Flyout Placement="RightEdgeAlignedBottom">
                 <StackPanel Width="290" Spacing="10">
                   <TextBlock Classes="title" Text="Contact" FontSize="20" />
-                  <TextBlock TextWrapping="Wrap" FontSize="13" Text="Une idée, une suggestion ou un bug à signaler ? Écris-moi sur Discord." />
+                  <TextBlock TextWrapping="Wrap" FontSize="13" Text="Une idée, une suggestion ou un bug à signaler ? Rejoins le Discord ou écris-nous." />
+                  <Button Content="Rejoindre le Discord" Click="OpenLink_Click" Tag="https://discord.gg/YWXxC8uFDc" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="12,8" />
                   <Border Background="#22000000" BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                       <StackPanel>
-                        <TextBlock Text="Discord" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" />
-                        <TextBlock Text="RoiYanou" FontSize="16" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" />
+                        <TextBlock Text="Mail" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" />
+                        <HyperlinkButton Content="contact@spamdrafter.com" Click="OpenLink_Click" Tag="mailto:contact@spamdrafter.com" Padding="0" FontSize="14" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" />
                       </StackPanel>
-                      <Button Grid.Column="1" Content="Copier" Click="CopyDiscord_Click" Padding="10,4" FontSize="12" VerticalAlignment="Center" />
+                      <Button Grid.Column="1" Content="Copier" Click="Copy_Click" Tag="contact@spamdrafter.com" Padding="10,4" FontSize="12" VerticalAlignment="Center" />
                     </Grid>
                   </Border>
-                  <Button Content="Ouvrir le GitHub du projet" Click="OpenGitHub_Click" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="12,8" />
-                  <TextBlock Text="github.com/RoiYanou/SpamDrafter" FontSize="11" Opacity="0.7" HorizontalAlignment="Center" />
+                  <Border Background="#22000000" BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                      <StackPanel>
+                        <TextBlock Text="Site" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" />
+                        <HyperlinkButton Content="spamdrafter.com" Click="OpenLink_Click" Tag="https://spamdrafter.com" Padding="0" FontSize="14" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                  <Border Background="#22000000" BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                      <StackPanel>
+                        <TextBlock Text="GitHub" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" />
+                        <HyperlinkButton Content="github.com/RoiYanou/SpamDrafter" Click="OpenLink_Click" Tag="https://github.com/RoiYanou/SpamDrafter" Padding="0" FontSize="14" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
                 </StackPanel>
               </Flyout>
             </Button.Flyout>
           </Button>
         </StackPanel>
-        <StackPanel Spacing="6">
+        <!-- Les onglets prennent la place qui reste entre le titre et le bas : ils ne peuvent pas passer sous « Lancer SPAM ».
+             Ils se resserrent d'abord (voir MainWindow) ; s'ils ne tiennent toujours pas, la molette les fait défiler. -->
+        <ScrollViewer x:Name="NavScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Classes="navtop">
           <Button x:Name="NavHome" Classes="nav" Classes.locked="{Binding NavLocked}" Classes.on="{Binding IsTab4}" Command="{Binding SelectTabCommand}" CommandParameter="4">
             <Grid>
               <Border Width="4" Height="24" CornerRadius="2" HorizontalAlignment="Left" Background="{StaticResource BrushYellow}" IsVisible="{Binding IsTab4}" />
@@ -382,7 +556,52 @@
               <TextBlock Classes="navlabel" Text="Jeux" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="56,0,8,0" TextTrimming="CharacterEllipsis" />
             </Grid>
           </Button>
+          <Border Height="1" Margin="8,2" Background="{StaticResource BrushControlBorder}" Opacity="0.7" />
+          <!-- Statistiques et Succès : grisés sans compte connecté (un clic explique pourquoi). -->
+          <Button x:Name="NavStats" Classes="nav" Classes.locked="{Binding !Account.IsConnected}" Classes.on="{Binding IsTab8}" Command="{Binding SelectTabCommand}" CommandParameter="8">
+            <Grid>
+              <Border Width="4" Height="24" CornerRadius="2" HorizontalAlignment="Left" Background="{StaticResource BrushYellow}" IsVisible="{Binding IsTab8}" />
+              <Viewbox Width="26" Height="26" HorizontalAlignment="Left" Margin="17,0,0,0" VerticalAlignment="Center">
+                <Canvas Width="24" Height="24" UseLayoutRounding="False">
+                  <Rectangle x:Name="StatsBar1" Canvas.Left="3.5" Canvas.Top="12" Width="4.5" Height="8" RadiusX="1" RadiusY="1" Fill="#7FD3FF" Stroke="#3C9BE0" StrokeThickness="1.2" />
+                  <Rectangle x:Name="StatsBar2" Canvas.Left="9.75" Canvas.Top="6" Width="4.5" Height="14" RadiusX="1" RadiusY="1" Fill="#FFD84D" Stroke="#C99A1B" StrokeThickness="1.2" />
+                  <Rectangle x:Name="StatsBar3" Canvas.Left="16" Canvas.Top="9" Width="4.5" Height="11" RadiusX="1" RadiusY="1" Fill="#FF8FC4" Stroke="#D35A97" StrokeThickness="1.2" />
+                </Canvas>
+              </Viewbox>
+              <TextBlock Classes="navlabel" Text="Statistiques" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="56,0,8,0" TextTrimming="CharacterEllipsis" />
+            </Grid>
+          </Button>
+          <Button x:Name="NavPins" Classes="nav" Classes.locked="{Binding !Account.IsConnected}" Classes.on="{Binding IsTab10}" Command="{Binding SelectTabCommand}" CommandParameter="10">
+            <Grid>
+              <Border Width="4" Height="24" CornerRadius="2" HorizontalAlignment="Left" Background="{StaticResource BrushYellow}" IsVisible="{Binding IsTab10}" />
+              <Viewbox Width="26" Height="26" HorizontalAlignment="Left" Margin="17,0,0,0" VerticalAlignment="Center">
+                <Canvas Width="24" Height="24">
+                  <Ellipse Canvas.Left="2.5" Canvas.Top="2.5" Width="19" Height="19" Fill="#FFC93C" Stroke="#C99A1B" StrokeThickness="1.2" />
+                  <Ellipse Canvas.Left="5.5" Canvas.Top="5.5" Width="13" Height="13" Fill="#5B3FA8" Stroke="#A98AF0" StrokeThickness="0.8" />
+                  <Path Data="M12 8 L13.2 10.8 L16.2 11.1 L13.9 13.1 L14.6 16 L12 14.5 L9.4 16 L10.1 13.1 L7.8 11.1 L10.8 10.8 Z" Fill="#FFE08A" />
+                  <Path Data="M6.2 8.5 A7 7 0 0 1 10.5 5.4" Stroke="#FFFFFF" StrokeThickness="1.3" StrokeLineCap="Round" Opacity="0.8" />
+                </Canvas>
+              </Viewbox>
+              <TextBlock Classes="navlabel" Text="Pin's" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="56,0,8,0" TextTrimming="CharacterEllipsis" />
+            </Grid>
+          </Button>
+          <Button x:Name="NavAchievements" Classes="nav" Classes.locked="{Binding !Account.IsConnected}" Classes.on="{Binding IsTab9}" Command="{Binding SelectTabCommand}" CommandParameter="9">
+            <Grid>
+              <Border Width="4" Height="24" CornerRadius="2" HorizontalAlignment="Left" Background="{StaticResource BrushYellow}" IsVisible="{Binding IsTab9}" />
+              <Viewbox Width="26" Height="26" HorizontalAlignment="Left" Margin="17,0,0,0" VerticalAlignment="Center">
+                <Canvas Width="24" Height="24">
+                  <Path x:Name="StarBody" Data="M12 2.8 l2.7 5.6 6.1 0.9 -4.4 4.3 1 6.1 -5.4 -2.9 -5.4 2.9 1 -6.1 -4.4 -4.3 6.1 -0.9 Z" Fill="#FFD84D" Stroke="#C99A1B" StrokeThickness="1.3" StrokeJoin="Round" />
+                  <Path x:Name="StarGlow" Data="M12 2.8 l2.7 5.6 6.1 0.9 -4.4 4.3 1 6.1 -5.4 -2.9 -5.4 2.9 1 -6.1 -4.4 -4.3 6.1 -0.9 Z" Fill="#FFFFFF" Opacity="0" />
+                </Canvas>
+              </Viewbox>
+              <TextBlock Classes="navlabel" Text="Succès" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="56,0,8,0" TextTrimming="CharacterEllipsis" />
+              <!-- Un succès attend d'être récolté : un point rouge qui bat, en haut à droite de l'étoile. -->
+              <v:PulseDot Width="27" Height="27" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="27,-14,0,0"
+                          IsVisible="{Binding Account.Profile.HasPendingRewards}" />
+            </Grid>
+          </Button>
         </StackPanel>
+        </ScrollViewer>
       </DockPanel>
     </Grid>
   </Border>

@@ -299,8 +299,7 @@ public sealed class DeckBuilderViewModel : ViewModelBase
         parts.Add(tag);
         TagsText = string.Join(", ", parts);
     });
-    public bool Favorite { get => _favorite; private set { if (Set(ref _favorite, value)) Raise(nameof(FavoriteLabel)); } }
-    public string FavoriteLabel => _favorite ? "★ Favori" : "☆ Favori";
+    public bool Favorite { get => _favorite; private set { Set(ref _favorite, value); } }
 
     /// <summary>Le deck en cours a des modifications que la sauvegarde n'a pas encore enregistrées.</summary>
     public bool IsDirty => !Capture().SameAs(_saved);
@@ -438,6 +437,7 @@ public sealed class DeckBuilderViewModel : ViewModelBase
         RaiseStats();
         SetSelected(_library.Decks.FirstOrDefault(x => x.Id == d.Id) ?? d);
         ResetHistory(saved: true);
+        LoadSavedVersions(d);
         Status = "";
         Revalidate();
         RefreshVersion();
@@ -451,6 +451,7 @@ public sealed class DeckBuilderViewModel : ViewModelBase
         _selectedSaved = d;
         Raise(nameof(IsLocked)); Raise(nameof(CanEditCards)); RaiseChallenge();
         Raise(nameof(SelectedSaved));
+        RaiseDecor();   // couleur, emoji et marge du nom suivent le deck ouvert
         DeleteCommand.RaiseCanExecuteChanged();
     }
 
@@ -476,12 +477,58 @@ public sealed class DeckBuilderViewModel : ViewModelBase
         text.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .DistinctBy(TextSearch.Normalize).ToList();
 
-    private void RaiseDirty() { Raise(nameof(IsDirty)); Raise(nameof(DirtyText)); Raise(nameof(SaveButtonText)); }
+    private void RaiseDirty() { Raise(nameof(IsDirty)); Raise(nameof(DirtyText)); Raise(nameof(SaveButtonText)); Raise(nameof(IsNewDeck)); }
 
     /// <summary>« Sauvegarder le deck » pour un nouveau deck, « Enregistrer les modifications » pour un deck déjà enregistré.</summary>
     public string SaveButtonText => _library.Decks.Any(d => d.Id == _current.Id) ? "Enregistrer les modifications" : "Sauvegarder le deck";
 
+    // ----- « Générer un nom » : seulement pendant la création d'un deck, jamais sur un deck déjà enregistré -----
+    public bool IsNewDeck => !_library.Decks.Any(d => d.Id == _current.Id);
+    private readonly HashSet<string> _proposedNames = new();
+    private RelayCommand? _generateName;
+    public RelayCommand GenerateNameCommand => _generateName ??= new RelayCommand(_ => GenerateName());
+
+    /// <summary>Ce qui peut rapprocher deux cartes : éléments utilisés, rareté, effets et passifs, statistiques, illustration.</summary>
+    private IReadOnlyList<NameTrait> TraitsOf(CardItem c)
+    {
+        var traits = new List<NameTrait> { new("element", c.Card.Element), new("rarity", c.Card.Rarity) };
+        foreach (var key in _kb.EffectFilters.Where(f => f.Cards.Contains(c.Card.Id)).Select(f => f.NameKey[(f.NameKey.LastIndexOf('.') + 1)..]))
+            traits.Add(key.StartsWith("Boost") ? new("element", key["Boost".Length..].ToLowerInvariant()) : new("effect", key));
+        traits.AddRange(DeckNameGenerator.Motifs(c.Card.SanitizedName).Select(m => new NameTrait("motif", m)));
+        // « Beaucoup » ou « peu » : par rapport aux autres cartes de cette version (quart le plus haut ou le plus bas).
+        var hp = _kb.Cards.Select(x => x.Hp).Order().ToList();
+        var income = _kb.Cards.Select(x => x.GoldIncome).Order().ToList();
+        if (c.Card.Hp > hp[hp.Count * 3 / 4]) traits.Add(new("stat", "tank"));
+        if (c.Card.Hp < hp[hp.Count / 4]) traits.Add(new("stat", "frail"));
+        if (c.Card.GoldIncome > income[income.Count * 3 / 4]) traits.Add(new("stat", "rich"));
+        return traits;
+    }
+
+    private void GenerateName()
+    {
+        if (!IsNewDeck) return;
+        if (Slots.Count < Deck.MaxCards) { Status = $"Choisis les {Deck.MaxCards} cartes avant de générer un nom."; return; }
+        var name = DeckNameGenerator.Next(Slots.Select(s => TraitsOf(s.Card)).ToList(),
+            n => DeckNames.IsTaken(_library.Decks, n, _current.Id) || _proposedNames.Contains(n) || n == Name, Random.Shared);
+        if (name is null) { Status = "Aucun nouveau nom trouvé pour ces cartes."; return; }
+        _proposedNames.Add(name);
+        _lastEditWasName = false;
+        Status = "";
+        Name = name;
+    }
+
     private void RaiseUndoRedo() { UndoCommand.RaiseCanExecuteChanged(); RedoCommand.RaiseCanExecuteChanged(); }
+
+    /// <summary>
+    /// À l'ouverture d'un deck, « Annuler » retrouve aussi les versions enregistrées auparavant, même après avoir fermé l'application.
+    /// Un deck de challenge ne se modifie plus : rien à remonter.
+    /// </summary>
+    private void LoadSavedVersions(Deck d)
+    {
+        if (d.IsChallenge) return;
+        _undo.AddRange(_library.History(d.Id).Select(v => new EditState(v.Name, v.Slots.ToList(), string.Join(", ", v.Tags), d.Favorite)).Reverse());
+        RaiseUndoRedo();
+    }
 
     private void ResetHistory(bool saved)
     {
@@ -698,7 +745,11 @@ public sealed class DeckBuilderViewModel : ViewModelBase
             return true;
         }
         SetSelected(_library.Decks.FirstOrDefault(d => d.Id == deck.Id) is { } shown && SavedDecks.Contains(shown) ? shown : null);
-        ResetHistory(saved: true);
+        // Les flèches gardent leur mémoire après un enregistrement : « Annuler » revient à ce qu'il y avait avant.
+        _last = _saved = Capture();
+        _lastEditWasName = false;
+        RaiseUndoRedo();
+        RaiseDirty();
         Status = Slots.Count == Deck.MaxCards ? "Deck sauvegardé." : "Brouillon sauvegardé (deck incomplet).";
         RefreshVersion();
         return true;
@@ -880,6 +931,8 @@ public sealed class DeckBuilderViewModel : ViewModelBase
     public IReadOnlyList<DeckChip> PresentationChips() =>
         DeckChipsConverter.Build(Slots.Select(s => new DeckSlot(s.Card.Card.Id, s.Talent.Id)));
     public string PresentationTitle => Name.Trim().Length > 0 ? Name.Trim() : "Mon deck";
+    public PresentationSettings PresentationLook => _settings?.Presentation ?? new PresentationSettings();
+    public void SavePresentationLook() => SettingsChanged?.Invoke();
 
     public void ApplySettings(AppSettings s)
     {
@@ -1041,6 +1094,7 @@ public sealed class DeckBuilderViewModel : ViewModelBase
         // La sélection suit le deck ouvert (l'objet a été rechargé depuis le disque).
         _selectedSaved = SavedDecks.FirstOrDefault(d => d.Id == _current.Id);
         Raise(nameof(SelectedSaved));
+        RaiseDecor();   // couleur, emoji et marge du nom suivent le deck ouvert
         DeleteCommand.RaiseCanExecuteChanged();
         Raise(nameof(DeckCountText));
     }
@@ -1048,7 +1102,9 @@ public sealed class DeckBuilderViewModel : ViewModelBase
     /// <summary>Affiche un message dans la zone d'état du deck.</summary>
     public void Notify(string text) => Status = text;
 
-    private void RaiseDecor() { Raise(nameof(DeckEmoji)); Raise(nameof(DeckColorBrush)); Raise(nameof(DeckColorChoices)); }
+    /// <summary>Le nom ne laisse de la place à gauche que si le deck a une barre de couleur.</summary>
+    public Avalonia.Thickness NamePadding => new(DeckDecor.StyleOf(_current.Id)?.Color is null ? 8 : 20, 5, 6, 5);
+    private void RaiseDecor() { Raise(nameof(NamePadding)); Raise(nameof(DeckEmoji)); Raise(nameof(DeckColorBrush)); Raise(nameof(DeckColorChoices)); }
 
     /// <summary>Carte et talent d'une place : la recherche dans « Mes decks » trouve aussi par carte ou talent.</summary>
     private string SlotText(DeckSlot s) =>

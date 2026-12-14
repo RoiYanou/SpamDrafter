@@ -56,15 +56,45 @@ public partial class CardGridPanel : UserControl
         FitWidth = width; FitHeight = width * TileHeight / TileWidth;
     }
 
+    /// <summary>
+    /// Tant que le menu des filtres est ouvert, un clic en dehors de lui (hors de la ligne du bouton) ou Échap le ferme ; le survol
+    /// d'autre chose (barre d'onglets comprise) ne le ferme pas.
+    /// </summary>
+    private void WatchOutside()
+    {
+        TopLevel? watched = null;
+        void Close() { if (DataContext is ViewModels.CardBrowser b) b.FiltersCollapsed = true; }
+        void Press(object? s, Avalonia.Input.PointerPressedEventArgs e)
+        {
+            if (!FilterFrame.IsEffectivelyVisible || e.Source is not Visual v) return;
+            if (ReferenceEquals(v, SearchRow) || SearchRow.IsVisualAncestorOf(v)) return;
+            if (ReferenceEquals(v, FilterFrame) || FilterFrame.IsVisualAncestorOf(v)) return;
+            // Les listes déroulantes du menu (tri, « Filtrer par ») s'ouvrent à part : elles en font partie.
+            if (TopLevel.GetTopLevel(v) is Avalonia.Controls.Primitives.PopupRoot) return;
+            if (v.GetVisualAncestors().Any(x => x is Avalonia.Controls.Primitives.OverlayPopupHost)) return;
+            Close();
+        }
+        void Key(object? s, Avalonia.Input.KeyEventArgs e) { if (e.Key == Avalonia.Input.Key.Escape && FilterFrame.IsEffectivelyVisible) Close(); }
+        AttachedToVisualTree += (_, _) =>
+        {
+            watched = TopLevel.GetTopLevel(this);
+            watched?.AddHandler(PointerPressedEvent, Press, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+            watched?.AddHandler(KeyDownEvent, Key, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        };
+        DetachedFromVisualTree += (_, _) =>
+        {
+            watched?.RemoveHandler(PointerPressedEvent, Press);
+            watched?.RemoveHandler(KeyDownEvent, Key);
+        };
+        FilterFrame.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && FilterFrame.IsVisible) OverlayMenu.StyleFrame(this, FilterFrame, 0xFA); };
+        FilterFrame.AttachedToVisualTree += (_, _) => OverlayMenu.StyleFrame(this, FilterFrame, 0xFA);
+    }
+
     public CardGridPanel()
     {
         InitializeComponent();
         DataContextChanged += (_, _) => BuildLoreMenu();
-        FilterPopup.PlacementTarget = SearchRow;
-        FilterPopup.OverlayInputPassThroughElement = SearchRow;
-        FilterPopup.Opened += (_, _) => { OverlayMenu.FreeOutside(FilterPopup, SearchRow, () => { if (DataContext is ViewModels.CardBrowser fc) fc.FiltersCollapsed = true; }); OverlayMenu.StyleFrame(this, FilterFrame); OverlayMenu.Fit(SearchRow, FilterScale, FilterFrame); };
-        // Un clic en dehors du menu le ferme : on le range aussi dans le réglage (le bouton « Filtres » repasse en position fermée).
-        FilterPopup.Closed += (_, _) => { if (DataContext is ViewModels.CardBrowser fb && fb.FiltersVisible) fb.FiltersCollapsed = true; };
+        WatchOutside();
         List.DoubleTapped += (_, _) => { if (!ClickToAdd) CardActivated?.Invoke(this, EventArgs.Empty); };
         List.AddHandler(PointerPressedEvent, OnTilePressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         List.AddHandler(PointerMovedEvent, OnTileMoved, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -145,6 +175,10 @@ public partial class CardGridPanel : UserControl
 
     /// <summary>Zone où l'on dépose une carte glissée vers la gauche ou la droite (le deck en cours) ; null : le glisser-déposer est désactivé.</summary>
     public Control? DropTarget { get; set; }
+
+    /// <summary>Zone « écarter » (Cuisine) : une carte déposée là n'est pas ajoutée mais signalée à <see cref="CardExcluded"/>.</summary>
+    public Control? ExcludeTarget { get; set; }
+    public event Action<ViewModels.CardItem>? CardExcluded;
 
     private const double MoveThreshold = 6;
 
@@ -244,7 +278,10 @@ public partial class CardGridPanel : UserControl
         var card = _pressedCard; var tile = _pressedTile; var mode = _mode;
         var opened = ClickOpensDetail && mode == PressMode.Undecided ? card : null;
         var overTarget = DropTarget is { } zone && new Rect(zone.Bounds.Size).Contains(e.GetPosition(zone));
+        // La zone « écarter » est dans la zone du deck : elle est regardée en premier.
+        var excluded = mode == PressMode.Drop && ExcludeTarget is { } bin && new Rect(bin.Bounds.Size).Contains(e.GetPosition(bin));
         EndPress(e);
+        if (excluded) { CardExcluded?.Invoke(card); ViewModels.Sounds.Play(ViewModels.SoundKind.Remove); return; }
         if (mode == PressMode.Scroll) _inertia.Release();
         if (opened is not null)   // Bibliothèque : le clic (relâché sans glisser) ouvre la fiche rapide
         {

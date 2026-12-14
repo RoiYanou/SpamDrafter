@@ -8,7 +8,7 @@ public partial class TesterView : UserControl
     public TesterView()
     {
         InitializeComponent();
-        PanelLayout.Attach(RootGrid, "tester", ResetLayout);
+        PanelLayout.Attach(RootGrid, "tester");
         // Mode « Comparer » : un clic remplit A ou B ; la liste n'en garde pas le surlignage.
         DeckList.SelectionChanged += (_, _) =>
         {

@@ -18,7 +18,7 @@ namespace SpamDrafter.Engines.Cooking;
 public enum CookFocus { All, Precision, Crit, Other }
 
 /// <summary>Ce qu'une carte apporte à une autre (pour l'affichage des liens).</summary>
-public sealed record CardGift(int From, int To, string Text);
+public sealed record CardGift(int From, int To, string Text, string? Rich = null);
 
 /// <summary>
 /// Les liens d'une carte du deck : ce dont elle a besoin, ce qu'elle reçoit (de qui), ce qu'elle donne (à qui), et ce qu'elle
@@ -54,8 +54,8 @@ public static class CookPriorities
     public static double AccuracyToAllies(CardSheet h) => Math.Max(0, h.GivesAccuracy - h.SelfAccuracyGiven);
     private static double AccTeam(CardSheet h) => Math.Min(AccuracyToAllies(h), h.TeamAccuracyGiven);
     /// <summary>Chance de critique donnée aux alliées (pas à elle-même).</summary>
-    public static double CritToAllies(CardSheet h) => Math.Max(0, h.GivesCrit - h.SelfCritGiven) + 5 * h.TeamCritPerTurn;
-    private static double CritTeam(CardSheet h) => Math.Min(Math.Max(0, h.GivesCrit - h.SelfCritGiven), h.TeamCritGiven) + 5 * h.TeamCritPerTurn;
+    public static double CritToAllies(CardSheet h) => Math.Max(0, h.GivesCrit - h.SelfCritGiven - h.TeamCritFirstCast) + 5 * h.TeamCritPerTurn;
+    private static double CritTeam(CardSheet h) => Math.Max(0, Math.Min(Math.Max(0, h.GivesCrit - h.SelfCritGiven), h.TeamCritGiven) - h.TeamCritFirstCast) + 5 * h.TeamCritPerTurn;
     private static double BaseToAllies(CardSheet h) => Math.Max(0, h.GivesBaseDamage - h.SelfBaseGiven);
     private static double BaseTeam(CardSheet h) => Math.Min(BaseToAllies(h), h.TeamBaseDamageGiven);
     private static IEnumerable<string> Produced(CardSheet s) => s.Generates.Where(g => g.Value > 0).Select(g => g.Key)
@@ -125,6 +125,14 @@ public static class CookPriorities
         /// <summary>Carte clé (celle qui frappe le plus, une carte imposée d'abord), ou −1.</summary>
         public int Key = -1;
         public readonly List<(int From, int To, string Kind, double Amount)> Edges = new();
+        /// <summary>Affichage des bonus de critique, précision et dégâts de base : montant ajouté par tour, montant donné une seule
+        /// fois (début de partie) et explication au survol. {de} et {vers} sont remplacés par les noms des cartes.</summary>
+        public readonly Dictionary<(int From, int To, string Kind), List<(double Rate, double Once, string Why)>> Shown = new();
+        public void Note(int from, int to, string kind, double rate, double once, string why)
+        {
+            if (!Shown.TryGetValue((from, to, kind), out var l)) Shown[(from, to, kind)] = l = new();
+            l.Add((rate, once, why));
+        }
         /// <summary>Par carte : ses dons et à quel point ils servent (0 à 1) ; PrecCrit : précision ou critique.</summary>
         public readonly List<(int Card, string Kind, double Usage, bool PrecCrit)> Gifts = new();
     }
@@ -172,6 +180,18 @@ public static class CookPriorities
             double precUse = -1, critUse = -1, baseUse = -1;
             foreach (var pkg in h.TargetedGifts.Where(g => g.Accuracy > 0 || g.Crit > 0 || g.BaseDamage > 0))
             {
+                // Affichage : ce que ce don apporte par tour (précision cumulée sur 5 tours ramenée à un tour ; critique : valeur × lancers
+                // par tour ; dégâts de base : déjà par tour). Talent de début de partie : donné une seule fois.
+                void NoteGift(int to, string kind, double v, int among)
+                {
+                    var once = pkg.PerTurn <= 0 && kind != "base";
+                    var rate = once ? 0 : kind == "crit" ? v * pkg.PerTurn : kind == "prec" ? v / CookNeeds.MeanTurn : v;
+                    var who = among > 1 ? $"à une carte tirée au hasard parmi {among} ({{vers}} en reçoit donc 1 sur {among} en moyenne)" : "à {vers}";
+                    var unit = kind == "crit" ? "% de critique" : kind == "prec" ? "% de précision" : "dégât(s) de base";
+                    x.Note(j, to, kind, rate / among, once ? v / among : 0,
+                        once ? $"{{de}} donne {F(v)} {unit} {who} au début de la partie."
+                             : $"{{de}} donne {F(rate)} {unit} par tour en moyenne {who}.");
+                }
                 double Benefit(int i) => x.Weight[i] * (
                     (pkg.Accuracy > 0 && sh[i].MissChance > 0 ? Math.Max(0.3, wp) * Math.Min(1, pkg.Accuracy / sh[i].MissChance) : 0)
                     + (pkg.Crit > 0 && sh[i].Hits && sh[i].CritRatio > 1 ? Math.Max(0.3, wc) * Sat(pkg.Crit, 15) * Want(i) : 0)
@@ -182,13 +202,14 @@ public static class CookPriorities
                 // lancers faits jusqu'au milieu de la partie (tour 5), au moins un.
                 if (pkg.Random)
                 {
-                    var share = Math.Max(1, pkg.PerTurn * CookNeeds.MeanTurn) / (rs.Count + 1);
+                    var casts = Math.Max(1, pkg.PerTurn * CookNeeds.MeanTurn);
+                    var share = casts / (rs.Count + 1);
                     var anyUse = false;
                     foreach (var i in rs)
                     {
-                        if (pkg.Accuracy > 0 && sh[i].MissChance > 0) { x.Prec[i] += share * pkg.Accuracy; x.Edges.Add((j, i, "prec", share * pkg.Accuracy)); }
-                        if (pkg.Crit > 0 && sh[i].Hits && sh[i].CritRatio > 1) { x.Crit[i] += share * pkg.Crit; x.Edges.Add((j, i, "crit", share * pkg.Crit)); }
-                        if (pkg.BaseDamage > 0 && sh[i].Hits) { x.BaseAmt[i] += share * pkg.BaseDamage; x.Edges.Add((j, i, "base", share * pkg.BaseDamage)); }
+                        if (pkg.Accuracy > 0 && sh[i].MissChance > 0) { x.Prec[i] += share * pkg.Accuracy; x.Edges.Add((j, i, "prec", share * pkg.Accuracy)); NoteGift(i, "prec", pkg.Accuracy, rs.Count + 1); }
+                        if (pkg.Crit > 0 && sh[i].Hits && sh[i].CritRatio > 1) { x.Crit[i] += share * pkg.Crit; x.Edges.Add((j, i, "crit", share * pkg.Crit)); NoteGift(i, "crit", pkg.Crit, rs.Count + 1); }
+                        if (pkg.BaseDamage > 0 && sh[i].Hits) { x.BaseAmt[i] += share * pkg.BaseDamage; x.Edges.Add((j, i, "base", share * pkg.BaseDamage)); NoteGift(i, "base", pkg.BaseDamage, rs.Count + 1); }
                         anyUse |= Benefit(i) > 0;
                     }
                     var use = rs.Count(i => Benefit(i) > 0) / (double)rs.Count;
@@ -202,19 +223,19 @@ public static class CookPriorities
                 if (pkg.Accuracy > 0)
                 {
                     var ok = sh[best].MissChance > 0;
-                    if (ok) { x.Prec[best] += pkg.Accuracy; x.Edges.Add((j, best, "prec", pkg.Accuracy)); }
+                    if (ok) { x.Prec[best] += pkg.Accuracy; x.Edges.Add((j, best, "prec", pkg.Accuracy)); NoteGift(best, "prec", pkg.Accuracy, 1); }
                     precUse = Math.Max(precUse, ok ? 1 : 0);
                 }
                 if (pkg.Crit > 0)
                 {
                     var ok = sh[best].Hits && sh[best].CritRatio > 1;
-                    if (ok) { x.Crit[best] += pkg.Crit; x.Edges.Add((j, best, "crit", pkg.Crit)); }
+                    if (ok) { x.Crit[best] += pkg.Crit; x.Edges.Add((j, best, "crit", pkg.Crit)); NoteGift(best, "crit", pkg.Crit, 1); }
                     critUse = Math.Max(critUse, ok ? Want(best) : 0);
                 }
                 if (pkg.BaseDamage > 0)
                 {
                     var ok = sh[best].Hits;
-                    if (ok) { x.BaseAmt[best] += pkg.BaseDamage; x.Edges.Add((j, best, "base", pkg.BaseDamage)); }
+                    if (ok) { x.BaseAmt[best] += pkg.BaseDamage; x.Edges.Add((j, best, "base", pkg.BaseDamage)); NoteGift(best, "base", pkg.BaseDamage, 1); }
                     baseUse = Math.Max(baseUse, ok ? Math.Min(1, Sat(sh[best].HitsPerTurn, 0.5) * 1.5) : 0);
                 }
             }
@@ -222,17 +243,23 @@ public static class CookPriorities
             // Aides à toute l'équipe : toutes les cartes concernées en profitent (un bonus par coup selon les coups par tour).
             if (AccTeam(h) > 0)
             {
-                foreach (var i in missers) { x.Prec[i] += AccTeam(h); x.Edges.Add((j, i, "prec", AccTeam(h))); }
+                var accOnce = Math.Min(AccTeam(h), h.TeamAccuracyAtStart);
+                foreach (var i in missers) { x.Note(j, i, "prec", (AccTeam(h) - accOnce) / CookNeeds.MeanTurn, accOnce, accOnce >= AccTeam(h) ? $"{{de}} donne {F(accOnce)} % de précision à toute l'équipe au début de la partie." : $"{{de}} donne {F((AccTeam(h) - accOnce) / CookNeeds.MeanTurn)} % de précision par tour en moyenne à toute l'équipe."); x.Prec[i] += AccTeam(h); x.Edges.Add((j, i, "prec", AccTeam(h))); }
                 precUse = Math.Max(precUse, missers.Count > 0 ? 1 : 0);
             }
             if (CritTeam(h) > 0)
             {
-                foreach (var i in critters) { var a = CritTeam(h) * HitFactor(sh[i]); x.Crit[i] += a; x.Edges.Add((j, i, "crit", a)); }
+                foreach (var i in critters) { var a = CritTeam(h) * HitFactor(sh[i]); x.Crit[i] += a; x.Edges.Add((j, i, "crit", a));
+                    var once = h.TeamCritRate > 0 ? 0 : CritTeam(h);
+                    x.Note(j, i, "crit", h.TeamCritRate, once, h.TeamCritRate > 0
+                        ? $"{{de}} donne {F(h.TeamCritRate)} % de chance de critique par tour en moyenne à toute l'équipe. Le bonus reste et s'additionne d'un tour à l'autre."
+                        : $"{{de}} donne {F(once)} % de chance de critique à toute l'équipe."); }
                 critUse = Math.Max(critUse, critters.Count == 0 ? 0 : Math.Min(1, Sat(critters.Sum(i => Want(i) * HitFactor(sh[i])), 1) * 2));
             }
             if (BaseTeam(h) > 0)
             {
-                foreach (var i in hitters) { x.BaseAmt[i] += BaseTeam(h); x.Edges.Add((j, i, "base", BaseTeam(h))); }
+                var baseOnce = Math.Min(BaseTeam(h), h.TeamBaseDamageAtStart);
+                foreach (var i in hitters) { x.Note(j, i, "base", BaseTeam(h) - baseOnce, baseOnce, baseOnce >= BaseTeam(h) ? $"{{de}} donne {F(baseOnce)} dégât(s) de base à toute l'équipe au début de la partie." : $"{{de}} donne {F(BaseTeam(h) - baseOnce)} dégât(s) de base par tour en moyenne à toute l'équipe."); x.BaseAmt[i] += BaseTeam(h); x.Edges.Add((j, i, "base", BaseTeam(h))); }
                 baseUse = Math.Max(baseUse, Math.Min(1, Sat(hitters.Sum(i => sh[i].HitsPerTurn), 1.5) * 1.6));
             }
             if (precUse >= 0) x.Gifts.Add((j, "précision", precUse, true));
@@ -376,13 +403,36 @@ public static class CookPriorities
         var sh = a.Sh;
         string N(int i) => kb.CardName(kb.Card(deck[i].CardId));
         string E(IEnumerable<string> els) => string.Join(", ", els.Distinct().Select(e => ElementName(kb, e)));
+        string? richOut = null;
         string Text(IGrouping<(int From, int To), (int From, int To, string Kind, double Amount)> g)
         {
             var parts = new List<string>();
+            var rich = new List<string>();
             var c = sh[g.Key.To]; var h = sh[g.Key.From];
             foreach (var k in g.GroupBy(e => e.Kind))
             {
                 var amt = k.Sum(e => e.Amount);
+                if (k.Key is "crit" or "prec" or "base" && a.Shown.TryGetValue((g.Key.From, g.Key.To, k.Key), out var notes))
+                {
+                    // Bonus affichés PAR TOUR. Dégâts de base : le bonus s'ajoute à chaque dégât infligé, donc il est multiplié par
+                    // le nombre de dégâts que la carte qui reçoit inflige par tour.
+                    var hits = k.Key == "base" ? c.DamageLinesPerTurn : 0;
+                    var times = hits > 0 ? hits : 1;
+                    var rate = notes.Sum(n => n.Rate); var once = notes.Sum(n => n.Once);
+                    var sign = k.Key == "prec" ? "−" : "+";
+                    var (pct, what) = k.Key switch { "crit" => (" %", " de critique"), "prec" => (" %", " de ratés"), _ => ("", " dégâts de base") };
+                    var perTurn = rate > 0 || hits > 0;
+                    var total = k.Key == "base" ? (rate + once) * times : rate > 0 ? rate : once;
+                    var number = $"{sign}{F(total)}{pct}";
+                    var rest = what + (perTurn ? " par tour" : "");
+                    var why = string.Join("¶", notes.Select(n => n.Why).Distinct());
+                    if (hits > 0) why += $"¶{{vers}} inflige {F(hits)} dégât(s) par tour, et le bonus s'ajoute à chacun : {F(rate + once)} × {F(hits)} = {F(total)}." + (rate > 0 ? "¶Le bonus s'additionne d'un tour à l'autre." : "");
+                    why = why.Replace("{de}", N(g.Key.From)).Replace("{vers}", N(g.Key.To)).Replace("|", "/").Replace("⟧", ")");
+                    parts.Add(number + rest);
+                    rich.Add($"⟦{why}|{number}⟧{rest}");
+                    continue;
+                }
+                rich.Add("");
                 parts.Add(k.Key switch
                 {
                     "prec" => $"−{F(amt)} % de ratés",
@@ -397,6 +447,7 @@ public static class CookPriorities
                     _ => k.Key,
                 });
             }
+            richOut = string.Join(", ", rich.Select((r, ix) => r.Length > 0 ? r : parts[ix]));
             return string.Join(", ", parts);
         }
         var byPair = a.Edges.GroupBy(e => (e.From, e.To)).ToList();
@@ -414,8 +465,8 @@ public static class CookPriorities
             if (Produced(c).Any()) needs.Add("produit " + E(Produced(c)) + (c.HeartLevels.Count > 0 ? " (Cœur)" : "") + (c.BagLevels > 0 ? " (Sac de frappe)" : ""));
             if (a.Destroys[i]) needs.Add("détruit une carte d'un coup");
             if (a.OnDeath[i]) needs.Add("réagit à une mort");
-            var receives = byPair.Where(g => g.Key.To == i).Select(g => new CardGift(g.Key.From, i, Text(g))).ToList();
-            var gives = byPair.Where(g => g.Key.From == i).Select(g => new CardGift(i, g.Key.To, Text(g))).ToList();
+            var receives = byPair.Where(g => g.Key.To == i).Select(g => new CardGift(g.Key.From, i, Text(g), richOut)).ToList();
+            var gives = byPair.Where(g => g.Key.From == i).Select(g => new CardGift(i, g.Key.To, Text(g), richOut)).ToList();
             var unused = a.Gifts.Where(g => g.Card == i && g.Usage == 0).Select(g => GiftName(kb, g.Kind)).ToList();
             var combo = (a.Destroys[i] && a.OnDeath.Where((_, j) => j != i).Any(v => v)) || (a.OnDeath[i] && a.Destroys.Where((_, j) => j != i).Any(v => v));
             if (combo) receives.Add(new CardGift(i, i, "combo de mort avec une carte du deck"));

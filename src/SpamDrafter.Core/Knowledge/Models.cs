@@ -26,7 +26,8 @@ public sealed record Card(
 public sealed record CardSkin(string Id, string? Image, string? Thumbnail, string? Artist = null, bool Animated = false);
 
 /// <summary>Talent (extrait de talents.json). L'identifiant est le nom interne du jeu.</summary>
-public sealed record Talent(string Id, bool Reachable, string Element);
+/// <summary><c>GameId</c> : identifiant du talent dans l'historique des parties du jeu (absent des bases plus anciennes).</summary>
+public sealed record Talent(string Id, bool Reachable, string Element, string? GameId = null);
 
 /// <summary>
 /// Élément ou rareté. <c>Icon</c> : icône du jeu (chemin relatif dans la base) ; <c>Color</c> / <c>TextColor</c> (raretés) : les couleurs
@@ -41,6 +42,13 @@ public sealed record ToxEntry(string Uuid, string AssetName, string Title, strin
     /// <summary>Vendu en boutique : le jeu le range dans une liste de la boutique (🃏 <c>shopPool</c>) ; sinon le prix n'a pas de sens.</summary>
     public bool InShop => ShopPool is not null && Cost > 0;
 }
+
+/// <summary>
+/// Un filtre de la collection du jeu (effectfilters.json). <c>Group</c> : « effect » ou « passive ». <c>Cards</c> : cartes retenues
+/// d'office ; <c>Talents</c> : pour les effets, carte → talents qui la font retenir quand le joueur les a.
+/// </summary>
+public sealed record EffectFilter(string Id, string Group, string NameKey, string? Icon,
+    IReadOnlyList<string> Cards, IReadOnlyDictionary<string, IReadOnlyList<string>> Talents);
 
 /// <summary>Un artiste du jeu (artists.json) : nom et lien public (réseau social, site).</summary>
 public sealed record ArtistEntry(string Id, string Name, string? Link);

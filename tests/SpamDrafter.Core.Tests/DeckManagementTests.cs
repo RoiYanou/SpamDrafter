@@ -166,6 +166,31 @@ public class DeckManagementTests : IDisposable
     }
 
     [Fact]
+    public void Annuler_revient_avant_un_enregistrement_meme_apres_reouverture()
+    {
+        if (Kb() is not { } kb) return;
+        var vm = Make(kb);
+        Add(vm, 0); Add(vm, 1); Add(vm, 2); Add(vm, 3);
+        vm.SaveCommand.Execute(null);
+        var before = vm.Slots[0].Talent.Id;
+        vm.Slots[0].Talent = vm.Slots[0].TalentOptions[2];
+        var after = vm.Slots[0].Talent.Id;
+        vm.SaveCommand.Execute(null);
+
+        vm.UndoCommand.Execute(null);   // juste après l'enregistrement
+        Assert.Equal(before, vm.Slots[0].Talent.Id);
+        Assert.True(vm.IsDirty);
+        vm.RedoCommand.Execute(null);
+        Assert.Equal(after, vm.Slots[0].Talent.Id);
+
+        var saved = vm.SavedDecks.Single();
+        vm.NewCommand.Execute(null);
+        vm.OpenDeck(saved);             // les versions viennent alors du disque
+        vm.UndoCommand.Execute(null);
+        Assert.Equal(before, vm.Slots[0].Talent.Id);
+    }
+
+    [Fact]
     public void Le_bouton_annuler_n_est_actif_que_s_il_y_a_quelque_chose_a_annuler()
     {
         if (Kb() is not { } kb) return;

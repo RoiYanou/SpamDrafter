@@ -11,11 +11,7 @@
             Padding="30,24" Width="440" HorizontalAlignment="Center" VerticalAlignment="Center" BoxShadow="0 12 40 0 #AA000000">
       <StackPanel Spacing="14">
         <v:CookScene x:Name="Scene" Width="92" Height="92" HorizontalAlignment="Center" />
-        <TextBlock Text="Le Cuisinier prépare tes decks" Classes="title glow" FontSize="20" HorizontalAlignment="Center" Foreground="{StaticResource BrushYellow}" />
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-          <TextBlock Text="{Binding CookStage}" FontSize="14" />
-          <TextBlock Text="{Binding CookDots}" FontSize="14" Width="20" />
-        </StackPanel>
+        <TextBlock Text="Le Cuisinier prépare tes decks" Classes="title glow" FontSize="20" HorizontalAlignment="Center" Foreground="{StaticResource BrushTitleText}" />
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
           <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" Height="10" VerticalAlignment="Center" />
           <TextBlock Grid.Column="1" Text="{Binding CookPercent}" FontSize="14" FontWeight="SemiBold" MinWidth="44" TextAlignment="Right" />

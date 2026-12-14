@@ -117,6 +117,7 @@ public sealed class AutoScroll
 
     private void Stop()
     {
+        if (_sv is null) return;   // rien en cours : ne pas écraser le curseur de la fenêtre (elle appelle Stop à chaque fois qu’on la quitte)
         _timer?.Stop(); _timer = null;
         if (_marker is not null && OverlayLayer.GetOverlayLayer(_top) is { } layer) layer.Children.Remove(_marker);
         _marker = null; _sv = null; _holding = false;

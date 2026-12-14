@@ -12,6 +12,10 @@ namespace SpamDrafter.Engines.Analysis;
 /// </summary>
 public static class SheetWriter
 {
+    /// <summary>Version du contenu des fiches : à augmenter quand une fiche calculée aujourd'hui diffère d'avant (texte ou calcul).
+    /// Une fiche gardée en mémoire avec une version plus ancienne est affichée avec une proposition de mise à jour.</summary>
+    public const int Version = 1;
+
     private static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
 
     public static string ToText(SimKnowledge kb, AnalysisReport r)
@@ -68,8 +72,8 @@ public static class SheetWriter
             sb.AppendLine($"• [jaune]**{l.Name}**[/]{talent}" + (l.Needs.Count > 0 ? " — [gris]" + string.Join(", ", l.Needs) + "[/]" : ""));
             if (l.Receives.Count == 0) sb.AppendLine("   [gris]//← ne reçoit l'aide d'aucune carte//[/]");
             foreach (var g in l.Receives)
-                sb.AppendLine(g.From == g.To ? $"   [vert]← {g.Text}[/]" : $"   [vert]← reçoit de[/] **{links[g.From].Name}** : {g.Text}");
-            foreach (var g in l.Gives) sb.AppendLine($"   [cyan]→ donne à[/] **{links[g.To].Name}** : {g.Text}");
+                sb.AppendLine(g.From == g.To ? $"   [vert]← {g.Text}[/]" : $"   [vert]← reçoit de[/] **{links[g.From].Name}** : {g.Rich ?? g.Text}");
+            foreach (var g in l.Gives) sb.AppendLine($"   [cyan]→ donne à[/] **{links[g.To].Name}** : {g.Rich ?? g.Text}");
             if (l.Unused.Count > 0) sb.AppendLine($"   [rouge]✗ ne sert à personne :[/] //{string.Join(", ", l.Unused)}//");
         }
         sb.AppendLine();
@@ -94,7 +98,7 @@ public static class SheetWriter
         }
 
         sb.AppendLine($"Duels de {r.AverageRounds.ToString("0", Fr)} rounds en moyenne. Mesures : {r.Duels.ToString("N0", Fr)} duels simulés" +
-                      (r.Errors > 0 ? $", {r.Errors} erreur(s)" : "") + ". Le détail explique chaque chiffre.");
+                      (r.Errors > 0 ? $", {r.Errors} erreur(s)" : "") + ".");
         return sb.ToString();
     }
 

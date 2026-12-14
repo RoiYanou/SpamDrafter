@@ -85,6 +85,14 @@ public sealed class ChallengeContext
         MinIncome = _views.Values.Min(v => v.Income);
         MaxIncome = _views.Values.Max(v => v.Income);
     }
+
+    /// <summary>Les cartes déjà vues comme les règles les voient (le serveur, qui n'a pas la base de connaissances complète).</summary>
+    public ChallengeContext(IEnumerable<CardView> views)
+    {
+        _views = views.ToDictionary(v => v.Card.Id);
+        MinIncome = _views.Values.Min(v => v.Income);
+        MaxIncome = _views.Values.Max(v => v.Income);
+    }
     public int MinIncome { get; }
     public int MaxIncome { get; }
     public IEnumerable<CardView> All => _views.Values;

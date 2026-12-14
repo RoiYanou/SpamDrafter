@@ -21,11 +21,6 @@
       <TabItem Header="Tox" FontSize="18" />
       <TabItem Header="Artistes" FontSize="18" />
     </TabControl>
-    <!-- Remet les colonnes de l'onglet Decks à leur largeur d'origine. -->
-    <!-- Même bouton que dans les autres onglets (Builder, Drafter, Génération, Tester) : visible seulement si les colonnes ne sont pas à leur largeur d'origine. -->
-    <Border HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,22,0" IsVisible="{Binding IsDecksTab}">
-      <Button x:Name="ResetDecks" Content="Réinitialiser les dimensions" IsVisible="False" Padding="10,4" FontSize="12" Classes="info" ToolTip.Tip="Remet les colonnes à leur largeur d'origine" />
-    </Border>
     </Grid>
     <Grid>
       <v:LibraryView v:PageFx.Enter="True" DataContext="{Binding Cards}" IsVisible="{Binding $parent[v:LibraryTabsView].((vm:LibraryTabsViewModel)DataContext).IsCardsTab}" />

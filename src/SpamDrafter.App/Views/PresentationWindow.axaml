@@ -1,24 +1,64 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="SpamDrafter.App.Views.PresentationWindow"
-        Title="Présentation du deck" Width="1000" Height="720" MinWidth="700" MinHeight="520" WindowStartupLocation="CenterOwner">
-  <Grid RowDefinitions="*,Auto" Margin="16">
-    <!-- Zone enregistrée en image : le fond, le titre et l'éventail de cartes (sans rognage : une version rognée et inclinée s'exportait mal). -->
-    <Border x:Name="Stage" Background="{StaticResource BrushNight}" CornerRadius="16">
-      <Grid RowDefinitions="Auto,*" Margin="24">
-        <StackPanel Spacing="4" HorizontalAlignment="Center">
-          <TextBlock x:Name="TitleText" Classes="title glow" FontSize="40" Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" />
-          <TextBlock Text="SpamDrafter" Foreground="{StaticResource BrushTextSecondary}" HorizontalAlignment="Center" FontSize="13" />
+        Title="Présentation du deck" Width="1300" Height="800" MinWidth="900" MinHeight="560" WindowStartupLocation="CenterOwner">
+  <Grid ColumnDefinitions="*,300" Margin="14" ColumnSpacing="14">
+    <!-- Aperçu : la scène a une taille fixe selon le format choisi, simplement réduite ou agrandie pour tenir dans la fenêtre.
+         L'image enregistrée est donc la même quelle que soit la taille de la fenêtre. -->
+    <Viewbox Stretch="Uniform">
+      <Grid x:Name="Stage" Width="1280" Height="720" ClipToBounds="True">
+        <Grid x:Name="Backdrop" />
+        <Canvas x:Name="Fan" />
+        <StackPanel Spacing="2" Margin="30,22,30,0" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False">
+          <TextBlock x:Name="TitleText" Classes="title glow" FontSize="46" Foreground="{StaticResource BrushTitleText}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
+          <TextBlock x:Name="MottoText" FontSize="19" FontStyle="Italic" Foreground="White" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
         </StackPanel>
-        <Canvas x:Name="Fan" Grid.Row="1" />
+        <Border x:Name="StatsBar" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,20" Background="#B0120A24" CornerRadius="999" Padding="22,7" IsHitTestVisible="False">
+          <StackPanel x:Name="StatsRow" Orientation="Horizontal" Spacing="22" />
+        </Border>
+        <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,6" Background="#90120A24" CornerRadius="6" Padding="9,2" IsHitTestVisible="False">
+          <TextBlock Text="spamdrafter.com" Foreground="White" FontSize="15" FontWeight="Bold" />
+        </Border>
       </Grid>
-    </Border>
+    </Viewbox>
     <!-- Atelier : les cartes sont dessinées ici (hors de l'écran) puis transformées en images avant d'être inclinées. -->
-    <Canvas x:Name="Bake" Grid.RowSpan="2" Width="0" Height="0" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" />
-    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" Margin="0,12,0,0">
-      <Button Classes="primary" Content="Enregistrer en image (PNG)" Click="Save_Click" Padding="14,6" />
-      <Button Content="Fermer" Click="Close_Click" Padding="14,6" />
-      <TextBlock x:Name="Message" VerticalAlignment="Center" />
-    </StackPanel>
+    <Canvas x:Name="Bake" Width="0" Height="0" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" />
+    <Grid Grid.Column="1" RowDefinitions="*,Auto" RowSpacing="10">
+      <ScrollViewer>
+        <StackPanel Spacing="10" Margin="0,0,12,0">
+          <TextBlock Text="🖼 Fond" Classes="title" FontSize="16" />
+          <ComboBox x:Name="BackgroundBox" HorizontalAlignment="Stretch" />
+          <Button x:Name="ImageButton" Content="Choisir mon image…" Click="PickImage_Click" HorizontalAlignment="Stretch" />
+          <CheckBox x:Name="BlurBox" Content="Flouter l'image" />
+          <TextBlock Text="Décor" FontSize="12" />
+          <ComboBox x:Name="DecorBox" HorizontalAlignment="Stretch" />
+
+          <TextBlock Text="🃏 Cartes" Classes="title" FontSize="16" Margin="0,8,0,0" />
+          <TextBlock Text="Disposition" FontSize="12" />
+          <ComboBox x:Name="LayoutBox" HorizontalAlignment="Stretch" />
+          <TextBlock Text="Affichage" FontSize="12" />
+          <ComboBox x:Name="StyleBox" HorizontalAlignment="Stretch" />
+          <TextBlock Text="Taille" FontSize="12" />
+          <Slider x:Name="ScaleSlider" Minimum="0.6" Maximum="1" />
+          <CheckBox x:Name="TalentsBox" Content="Montrer les talents" />
+          <CheckBox x:Name="GlowBox" Content="Halo autour des cartes" />
+          <TextBlock Text="Clique une carte pour la mettre en vedette." FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource BrushTextSecondary}" />
+
+          <TextBlock Text="✏ Texte" Classes="title" FontSize="16" Margin="0,8,0,0" />
+          <TextBox x:Name="TitleBox" PlaceholderText="Titre" MaxLength="40" />
+          <TextBox x:Name="MottoBox" PlaceholderText="Devise (facultatif)" MaxLength="70" />
+          <CheckBox x:Name="StatsBox" Content="Résumé du deck en bas" />
+
+          <TextBlock Text="📐 Format de l'image" Classes="title" FontSize="16" Margin="0,8,0,0" />
+          <ComboBox x:Name="FormatBox" HorizontalAlignment="Stretch" />
+        </StackPanel>
+      </ScrollViewer>
+      <StackPanel Grid.Row="1" Spacing="8">
+        <Button Content="🎲 Surprends-moi" Click="Random_Click" HorizontalAlignment="Stretch" />
+        <Button Classes="primary" Content="Enregistrer en image (PNG)" Click="Save_Click" HorizontalAlignment="Stretch" />
+        <Button Content="Fermer" Click="Close_Click" HorizontalAlignment="Stretch" />
+        <TextBlock x:Name="Message" TextWrapping="Wrap" FontSize="12" />
+      </StackPanel>
+    </Grid>
   </Grid>
 </Window>

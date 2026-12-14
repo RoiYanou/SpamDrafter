@@ -27,6 +27,12 @@ public static class DragScroll
     public static void SetToggleSelection(Control c, bool value) => c.SetValue(ToggleSelectionProperty, value);
     public static bool GetToggleSelection(Control c) => c.GetValue(ToggleSelectionProperty);
 
+    /// <summary>Vrai sur un bouton qui occupe toute une ligne de liste : on peut faire défiler en partant de lui. Un clic sans glisser agit
+    /// comme avant ; dès que le défilement démarre, le bouton perd la souris et ne se déclenche pas.</summary>
+    public static readonly AttachedProperty<bool> ThroughProperty = AvaloniaProperty.RegisterAttached<Control, Control, bool>("DragScrollThrough", false);
+    public static void SetThrough(Control c, bool value) => c.SetValue(ThroughProperty, value);
+    public static bool GetThrough(Control c) => c.GetValue(ThroughProperty);
+
     static DragScroll()
     {
         // Avant que la liste ne s'en occupe (descente de l'événement) : le choix de l'élément est repoussé au relâchement.
@@ -72,7 +78,7 @@ public static class DragScroll
         {
             if (v is RepeatButton && v.FindAncestorOfType<Slider>() is not null) continue;   // la barre d'un curseur : on peut en partir pour faire défiler
             if (v is Slider) continue;                                                                                  // (la poignée, elle, s'arrête plus haut : IsInteractive)
-            if (IsInteractive(v)) return;
+            if (IsInteractive(v) && !(v is Control through && GetThrough(through))) return;
             if (target is null && v is ScrollViewer sv && sv.VerticalScrollBarVisibility != ScrollBarVisibility.Disabled && sv.Extent.Height > sv.Viewport.Height + 1)
                 target = sv;
         }

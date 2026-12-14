@@ -96,7 +96,7 @@ public class IdentiteVisuelleTests : IDisposable
     }
 
     [Fact]
-    public void La_carte_du_jour_est_la_meme_toute_la_journee_et_les_succes_suivent_les_decks()
+    public void La_carte_du_jour_est_la_meme_toute_la_journee()
     {
         if (Make() is not { } w) return;
         DeckChipsConverter.Register(w.Kb, w.Items);
@@ -106,15 +106,6 @@ public class IdentiteVisuelleTests : IDisposable
         var again = new HomeViewModel(w.Kb, w.Items, lib, _ => { }, _ => { }, () => day);
         Assert.Same(home.CardOfDay, again.CardOfDay);
         Assert.True(home.HasNoDeck);
-        Assert.DoesNotContain(home.Achievements, a => a.Done);
-        Assert.Equal("???", home.Achievements[0].Text);
-        w.Items[0].SelectedSkinId = null;
-        var skinCard = w.Items.FirstOrDefault(i => i.Skins.Count > 0);
-        if (skinCard is not null)
-        {
-            skinCard.SelectedSkinId = skinCard.Skins[0].Id;
-            Assert.Contains(home.Achievements, a => a.Label == "Chasseur de skins" && a.Done);
-        }
     }
 
     [Fact]

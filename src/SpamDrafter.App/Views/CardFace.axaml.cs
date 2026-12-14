@@ -13,8 +13,16 @@ namespace SpamDrafter.App.Views;
 /// Reflet holographique : seulement sur la fiche détaillée (<see cref="Holo"/>). Au survol, un exemplaire plus grand flotte au-dessus
 /// de tout (une fenêtre flottante, donc jamais rognée par la liste qui contient la carte) ; « Désactiver les animations » le coupe.
 /// </summary>
-public partial class CardFace : UserControl
+public partial class CardFace : UserControl, Avalonia.Rendering.ICustomHitTest
 {
+    /// <summary>
+    /// Le survol se lit sur la place fixe de la carte, pas sur son dessin incliné : sinon, au bord, la carte s'écarte de la souris,
+    /// se remet à plat, revient sous elle… et clignote.
+    /// </summary>
+    public bool HitTest(Point point) => new Rect(Bounds.Size).Contains(point);
+    /// <summary>Ce qu'une inclinaison extérieure (<see cref="Tilt"/>) doit tourner, pour que la zone de survol reste fixe.</summary>
+    public Control TiltSurface => Root.Child as Control ?? Root;
+
     public static readonly StyledProperty<CardItem?> ItemProperty = AvaloniaProperty.Register<CardFace, CardItem?>(nameof(Item));
     /// <summary>Image à montrer à la place de la miniature de la carte (skin, illustration complète).</summary>
     public static readonly StyledProperty<IImage?> ImageOverrideProperty = AvaloniaProperty.Register<CardFace, IImage?>(nameof(ImageOverride));
@@ -417,26 +425,26 @@ public partial class CardFace : UserControl
         Root.DataContext = this;
         CreditBox.PointerPressed += (_, e) => { if (CreditCommand is { } c && c.CanExecute(null)) { c.Execute(null); e.Handled = true; } };
         HoloLayer.Background = _holo;
-        Root.PointerEntered += (_, _) =>
+        PointerEntered += (_, _) =>
         {
             if (Holo && !Motion.Reduce) HoloLayer.Opacity = 1;
             StartShine();
             HoverEnter();
         };
-        Root.PointerExited += (_, _) => { HoloLayer.Opacity = 0; HoverExit(); if (!Holo) StopShine(); };
-        Root.PointerMoved += (_, e) =>
+        PointerExited += (_, _) => { HoloLayer.Opacity = 0; HoverExit(); if (!Holo) StopShine(); };
+        PointerMoved += (_, e) =>
         {
             // La carte s'incline doucement selon la position de la souris sur elle (±9°).
             if (_hovering && HoverZoom && !Motion.Reduce && !SuppressZoom && Root.Bounds.Width > 1 && Root.Bounds.Height > 1)
             {
                 EnsureTransform();
-                var q = e.GetPosition(Root);
+                var q = e.GetPosition(this);
                 _tilt!.AngleY = Math.Clamp(q.X / Root.Bounds.Width - 0.5, -0.5, 0.5) * 18;
                 _tilt.AngleX = -Math.Clamp(q.Y / Root.Bounds.Height - 0.5, -0.5, 0.5) * 18;
                 if (_anim is not { IsEnabled: true } && Math.Abs(_scaleNow - HoverRest) > 0.001) SetScale(HoverRest);
             }
             if (!Holo || Motion.Reduce || Root.Bounds.Width < 1 || Root.Bounds.Height < 1) return;
-            var p = e.GetPosition(Root);
+            var p = e.GetPosition(this);
             double rx = p.X / Root.Bounds.Width, ry = p.Y / Root.Bounds.Height;
             _holo.StartPoint = new RelativePoint(rx - 0.4, ry - 0.4, RelativeUnit.Relative);
             _holo.EndPoint = new RelativePoint(rx + 0.4, ry + 0.4, RelativeUnit.Relative);
@@ -457,7 +465,7 @@ public partial class CardFace : UserControl
             StopShine();
             ResetZoom();
         };
-        SizeChanged += (_, _) => Adapt();
+        SizeChanged += (_, _) => { Adapt(); UpdateTags(); };
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -479,9 +487,16 @@ public partial class CardFace : UserControl
         if (change.Property == ShowNameProperty || change.Property == ShowRarityProperty || change.Property == ShowAbilitiesProperty || change.Property == CompactAbilitiesProperty || change.Property == CreditBelowAbilitiesProperty) Adapt();
         else if (change.Property == TalentTagProperty || change.Property == TalentAtBottomProperty)
         {
-            TopTag = TalentAtBottom ? null : TalentTag;
-            BottomTag = TalentAtBottom ? TalentTag : null;
+            UpdateTags();
         }
+    }
+
+    /// <summary>Sur une miniature, l'étiquette du talent n'est plus qu'un gros point jaune : elle n'est pas montrée (le talent reste dans l'infobulle).</summary>
+    private void UpdateTags()
+    {
+        var tiny = Bounds.Width > 0 && Bounds.Width < 50;
+        TopTag = TalentAtBottom || tiny ? null : TalentTag;
+        BottomTag = TalentAtBottom && !tiny ? TalentTag : null;
     }
 
     private void OnItemChanged(object? sender, PropertyChangedEventArgs e)

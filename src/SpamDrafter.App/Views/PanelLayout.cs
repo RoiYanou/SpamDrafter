@@ -27,10 +27,19 @@ public static class PanelLayout
     }
     public static Action? Save { get; set; }
 
+    // Le bouton « Réinitialiser les dimensions » est unique, dans le bandeau du haut : il agit sur la disposition de la page affichée.
+    private static readonly Dictionary<string, (Func<bool> Modified, Action Reset)> Layouts = new();
+    private static string? _activeKey;
+    /// <summary>Nom de la disposition de la page affichée (null : cette page n'a pas de colonnes réglables).</summary>
+    public static string? ActiveKey { get => _activeKey; set { _activeKey = value; ActiveChanged?.Invoke(); } }
+    /// <summary>Signal : la page affichée ou l'état « modifiée » de sa disposition a changé.</summary>
+    public static event Action? ActiveChanged;
+    public static bool ActiveModified => _activeKey is not null && Layouts.TryGetValue(_activeKey, out var l) && l.Modified();
+    public static void ResetActive() { if (_activeKey is not null && Layouts.TryGetValue(_activeKey, out var l)) l.Reset(); }
+
     /// <param name="grid">La grille : colonnes de contenu aux rangs pairs, barres aux rangs impairs.</param>
     /// <param name="key">Nom de la disposition dans les réglages.</param>
-    /// <param name="reset">Le bouton « Réinitialiser les dimensions » (caché tant que rien n'a changé).</param>
-    public static void Attach(Grid grid, string key, Button reset)
+        public static void Attach(Grid grid, string key)
     {
         var content = Enumerable.Range(0, grid.ColumnDefinitions.Count).Where(i => i % 2 == 0).ToList();
         var defaults = content.Select(i => grid.ColumnDefinitions[i].Width).ToList();
@@ -47,7 +56,7 @@ public static class PanelLayout
             double ds = d.Sum(), ss = saved.Sum();
             return ss > 0 && Enumerable.Range(0, d.Length).Any(i => Math.Abs(d[i] / ds - saved[i] / ss) > 0.01);
         }
-        void Refresh() => reset.IsVisible = IsModified();
+        void Refresh() => ActiveChanged?.Invoke();
 
         void ApplySaved()
         {
@@ -68,12 +77,12 @@ public static class PanelLayout
                 Save?.Invoke();
                 Refresh();
             };
-        reset.Click += (_, _) =>
+        Layouts[key] = (IsModified, () =>
         {
             Settings?.PanelLayouts.Remove(key);
             Apply(DefaultRatios());
             Save?.Invoke();
             Refresh();
-        };
+        });
     }
 }

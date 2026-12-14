@@ -9,13 +9,16 @@ using SpamDrafter.Core.Text;
 namespace SpamDrafter.App.ViewModels;
 
 /// <summary>Une carte dans une liste d'un sous-onglet (talent, Tox, artiste) : la carte et une précision (« Talent 2 », « épique »…).</summary>
-public sealed record CardLink(CardItem Card, string Note, System.Windows.Input.ICommand? Open = null, CardSkin? Skin = null, Bitmap? SkinThumbnail = null)
+public sealed record CardLink(CardItem Card, string Note, System.Windows.Input.ICommand? Open = null, CardSkin? Skin = null, Bitmap? SkinThumbnail = null, string Missing = "")
 {
+    /// <summary>En mode « possédés », ce qui manque au joueur est grisé et dit pourquoi.</summary>
+    public double Dim => Missing.Length == 0 ? 1 : 0.42;
+    public string Detail => Note.Length == 0 ? Missing : Missing.Length == 0 ? Note : $"{Note} · {Missing}";
     /// <summary>Vrai pour un skin alternatif : sa miniature remplace celle de la carte de base.</summary>
     public bool IsSkin => Skin is not null;
 
     /// <summary>Faux quand il n'y a rien à préciser (artistes) : le « · » du gabarit n'est alors pas affiché.</summary>
-    public bool HasNote => Note.Length > 0;
+    public bool HasNote => Detail.Length > 0;
 }
 
 /// <summary>
@@ -106,8 +109,9 @@ public sealed class LibraryTabsViewModel : ViewModelBase
     }
 }
 
-public sealed record TalentRow(string Id, string Name, int CardCount)
+public sealed record TalentRow(string Id, string Name, int CardCount, bool Owned = true)
 {
+    public double Dim => Owned ? 1 : 0.42;
     public string Count => CardCount == 1 ? "1 carte" : $"{CardCount} cartes";
 }
 
@@ -131,17 +135,20 @@ public sealed class TalentsViewModel : ViewModelBase
         OpenCardCommand = new RelayCommand(p => { if (p is CardLink l) OpenCardRequested?.Invoke(l.Card); });
     }
 
-    /// <summary>Les talents de chaque carte (le n-ième talent d'une carte n'est montré que si le joueur le possède, en mode « possédés »).</summary>
-    private IEnumerable<(CardItem Card, string Talent)> Pairs() =>
-        _items.Where(i => _collection?.Shows(i) ?? true)
-              .SelectMany(i => (_collection?.AllowedTalents(i) ?? i.Card.Talents).Select(t => (i, t)));
+    /// <summary>Tous les talents de toutes les cartes, possédés ou non.</summary>
+    private IEnumerable<(CardItem Card, string Talent)> Pairs() => _items.SelectMany(i => i.Card.Talents.Select(t => (i, t)));
+
+    /// <summary>Ce qui manque pour avoir ce talent sur cette carte ; vide si on l'a, ou hors du mode « possédés ».</summary>
+    private string Missing(CardItem card, string talent) =>
+        _collection is null ? "" : !_collection.Shows(card) ? "carte non possédée"
+        : !_collection.AllowedTalents(card).Contains(talent) ? "talent non possédé" : "";
 
     private List<TalentRow> BuildAll() => Pairs().GroupBy(p => p.Talent)
-        .Select(g => new TalentRow(g.Key, _kb.TalentName(g.Key), g.Count()))
+        .Select(g => new TalentRow(g.Key, _kb.TalentName(g.Key), g.Count(), g.Any(p => Missing(p.Card, p.Talent).Length == 0)))
         .OrderBy(t => TextSearch.Normalize(t.Name), StringComparer.Ordinal).ThenBy(t => t.Id, StringComparer.Ordinal).ToList();
 
     private CollectionViewModel? _collection;
-    /// <summary>Collection du joueur (phase 15) : en mode « possédés », seuls les talents possédés sont listés.</summary>
+    /// <summary>Collection du joueur (phase 15) : en mode « possédés », les talents non possédés sont grisés.</summary>
     public CollectionViewModel? Collection
     {
         get => _collection;
@@ -204,7 +211,7 @@ public sealed class TalentsViewModel : ViewModelBase
         Description = d.Length > 0 ? d : "(pas de description dans les données du jeu)";
         Cards = Pairs().Where(p => p.Talent == _selected.Id).Select(p => p.Card)
             .OrderBy(i => TextSearch.Normalize(i.Name), StringComparer.Ordinal)
-            .Select(i => new CardLink(i, $"Talent {i.Card.Talents.ToList().IndexOf(_selected.Id) + 1}", OpenCardCommand)).ToList();
+            .Select(i => new CardLink(i, $"Talent {i.Card.Talents.ToList().IndexOf(_selected.Id) + 1}", OpenCardCommand, Missing: Missing(i, _selected.Id))).ToList();
         CardsTitle = Cards.Count == 1 ? "Carte qui possède ce talent" : $"Cartes qui possèdent ce talent ({Cards.Count})";
         foreach (var n in new[] { nameof(HasSelection), nameof(Title), nameof(Description), nameof(CardsTitle), nameof(Cards) }) Raise(n);
     }
@@ -330,11 +337,24 @@ public sealed class ToxViewModel : ViewModelBase
         var uuids = family.ToDictionary(t => t.Uuid);
         InnateCards = _items.Where(i => (i.Card.InnatePassives ?? Array.Empty<string>()).Any(uuids.ContainsKey))
             .OrderBy(i => TextSearch.Normalize(i.Name), StringComparer.Ordinal)
-            .Select(i => new CardLink(i, string.Join(", ", i.Card.InnatePassives!.Where(uuids.ContainsKey).Select(u => RarityLabel(uuids[u]))), OpenCardCommand))
+            .Select(i => new CardLink(i, string.Join(", ", i.Card.InnatePassives!.Where(uuids.ContainsKey).Select(u => RarityLabel(uuids[u]))), OpenCardCommand,
+                Missing: _collection?.Shows(i) ?? true ? "" : "carte non possédée"))
             .ToList();
         CardsTitle = InnateCards.Count == 0 ? "Aucune carte ne le possède de base"
             : InnateCards.Count == 1 ? "Carte qui le possède de base" : $"Cartes qui le possèdent de base ({InnateCards.Count})";
         foreach (var n in new[] { nameof(HasSelection), nameof(Title), nameof(Image), nameof(Frame), nameof(Variants), nameof(CardsTitle), nameof(InnateCards) }) Raise(n);
+    }
+
+    private CollectionViewModel? _collection;
+    /// <summary>En mode « possédés », les cartes non possédées sont grisées.</summary>
+    public CollectionViewModel? Collection
+    {
+        set
+        {
+            _collection = value;
+            if (value is not null) value.Changed += UpdateDetail;
+            UpdateDetail();
+        }
     }
 
     private string RarityLabel(ToxEntry t) => t.Rarity is { } r ? _kb.RarityName(r) : "sans rareté";
@@ -354,8 +374,9 @@ public sealed class ToxViewModel : ViewModelBase
 
 // ================= Artistes =================
 
-public sealed record ArtistRow(string Id, string Name, int CardCount, int SkinCount = 0)
+public sealed record ArtistRow(string Id, string Name, int CardCount, int SkinCount = 0, bool Owned = true)
 {
+    public double Dim => Owned ? 1 : 0.42;
     /// <summary>« 3 cartes », « 2 cartes + 1 skin », « 2 skins » (les skins alternatifs sont comptés à part).</summary>
     public string Count
     {
@@ -428,8 +449,10 @@ public sealed class ArtistsViewModel : ViewModelBase
         var sorted = _sortIndex == 1
             ? found.OrderByDescending(a => a.CardCount).ThenByDescending(a => a.SkinCount).ThenBy(a => TextSearch.Normalize(a.Name), StringComparer.Ordinal).ThenBy(a => a.Id, StringComparer.Ordinal)
             : byName;
+        // Un artiste est « à toi » dès qu'une de ses cartes (ou la carte d'un de ses skins) l'est.
+        var marked = sorted.Select(a => a with { Owned = _items.Any(i => (i.Card.Artist == a.Id || i.Skins.Any(s => s.Artist == a.Id)) && (_collection?.Shows(i) ?? true)) }).ToList();
         Rows.Clear();
-        foreach (var a in sorted) Rows.Add(a);
+        foreach (var a in marked) Rows.Add(a);
         Raise(nameof(CountText));
     }
 
@@ -460,8 +483,8 @@ public sealed class ArtistsViewModel : ViewModelBase
         Message = "";
         var links = _items.Where(i => i.Card.Artist == _selected.Id)
             // L'illustration de l'artiste, jamais le skin choisi par défaut pour la carte.
-            .Select(i => new CardLink(i, "", OpenCardCommand, null, BaseThumb(i)))
-            .Concat(_items.SelectMany(i => i.Skins.Where(s => s.Artist == _selected.Id).Select(s => new CardLink(i, "Skin alternatif", OpenCardCommand, s, SkinThumb(s)))));
+            .Select(i => new CardLink(i, "", OpenCardCommand, null, BaseThumb(i), Missing(i)))
+            .Concat(_items.SelectMany(i => i.Skins.Where(s => s.Artist == _selected.Id).Select(s => new CardLink(i, "Skin alternatif", OpenCardCommand, s, SkinThumb(s), Missing(i)))));
         // Par ordre alphabétique ; une carte de base avant ses skins.
         Cards = links.OrderBy(l => TextSearch.Normalize(l.Card.Name), StringComparer.Ordinal).ThenBy(l => l.IsSkin).ThenBy(l => l.Skin?.Id, StringComparer.Ordinal).ToList();
         CardsTitle = Cards.Count == 1 ? (Cards[0].IsSkin ? "Skin illustré" : "Carte illustrée")
@@ -469,6 +492,29 @@ public sealed class ArtistsViewModel : ViewModelBase
         OpenLinkCommand.RaiseCanExecuteChanged();
         foreach (var n in new[] { nameof(HasSelection), nameof(Title), nameof(Link), nameof(HasLink), nameof(Message), nameof(CardsTitle), nameof(Cards) }) Raise(n);
     }
+
+    private CollectionViewModel? _collection;
+    /// <summary>En mode « possédés », les artistes et les cartes non possédés sont grisés.</summary>
+    public CollectionViewModel? Collection
+    {
+        set
+        {
+            _collection = value;
+            if (value is not null) value.Changed += MarkOwned;
+            MarkOwned();
+        }
+    }
+
+    private void MarkOwned()
+    {
+        var keep = _selected?.Id;
+        Refresh();
+        _selected = keep is null ? null : Rows.FirstOrDefault(r => r.Id == keep);
+        Raise(nameof(Selected)); Raise(nameof(HasSelection));
+        UpdateDetail();
+    }
+
+    private string Missing(CardItem card) => _collection?.Shows(card) ?? true ? "" : "carte non possédée";
 
     private Bitmap? BaseThumb(CardItem item)
     {

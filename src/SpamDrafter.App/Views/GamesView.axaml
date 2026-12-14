@@ -22,7 +22,7 @@
   </UserControl.Styles>
   <Border Classes="panel" Margin="12" Padding="14" MaxWidth="1000" HorizontalAlignment="Stretch">
     <DockPanel>
-      <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Jeux" FontSize="22" Foreground="{StaticResource BrushYellow}" Margin="-24,-12,-24,-2" />
+      <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Jeux" FontSize="22" Foreground="{StaticResource BrushTitleText}" Margin="-24,-12,-24,-2" />
       <TabControl DockPanel.Dock="Top" SelectedIndex="{Binding SubTab}" IsEnabled="{Binding NotLocked}">
         <TabControl.Styles>
           <Style Selector="TabItem">
@@ -52,18 +52,24 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:DailyGameEntry">
-                  <Border Classes="aura" Classes.pending="{Binding Pending}" Margin="20" CornerRadius="9">
-                  <Button HorizontalAlignment="Stretch" Height="150" Padding="16" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
+                  <Border Classes="aura" Classes.pending="{Binding Pending}" Margin="16" CornerRadius="16">
+                  <Button Classes="tile" HorizontalAlignment="Stretch" Height="160" Padding="20,18" FontWeight="Medium" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" ClipToBounds="True"
                           Command="{Binding $parent[UserControl].((vm:GamesViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}"
                           IsEnabled="{Binding Ready}">
-                    <StackPanel Spacing="8">
-                      <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock Text="{Binding Emoji}" FontFamily="Segoe UI Emoji" FontSize="26" VerticalAlignment="Center" LineHeight="40" Padding="0,5,0,0" />
-                        <TextBlock Text="{Binding Title}" Classes="title" FontSize="20" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" />
+                    <Grid>
+                    <!-- Grand emoji en filigrane, à droite de la tuile. -->
+                    <TextBlock Text="{Binding Emoji}" FontFamily="Segoe UI Emoji" FontSize="96" Opacity="0.13" HorizontalAlignment="Right" VerticalAlignment="Center" LineHeight="150" Padding="0,30,0,0" Margin="0,-60,-14,-60" IsHitTestVisible="False" />
+                    <StackPanel Spacing="8" Margin="0,0,70,0">
+                      <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Border Width="46" Height="46" CornerRadius="23" Background="#33FFFFFF" BorderBrush="#40FFFFFF" BorderThickness="1">
+                          <TextBlock Text="{Binding Emoji}" FontFamily="Segoe UI Emoji" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" LineHeight="34" Padding="0,4,0,0" />
+                        </Border>
+                        <TextBlock Text="{Binding Title}" Classes="title" FontSize="20" Foreground="{StaticResource BrushTitleText}" VerticalAlignment="Center" />
                       </StackPanel>
                       <TextBlock Text="{Binding Description}" TextWrapping="Wrap" FontSize="13" />
                       <TextBlock Text="{Binding Status}" FontWeight="Bold" Opacity="0.8" />
                     </StackPanel>
+                    </Grid>
                   </Button>
                   </Border>
                 </DataTemplate>
@@ -80,7 +86,7 @@
                       Command="{Binding $parent[UserControl].((vm:GamesViewModel)DataContext).BackCommand}" />
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                 <TextBlock Text="💬" FontFamily="Segoe UI Emoji" FontSize="24" VerticalAlignment="Center" LineHeight="38" Padding="0,5,0,0" />
-                <TextBlock Text="Énigme du jour" Classes="title" FontSize="22" VerticalAlignment="Center" Foreground="{StaticResource BrushYellow}" />
+                <TextBlock Text="Énigme du jour" Classes="title" FontSize="22" VerticalAlignment="Center" Foreground="{StaticResource BrushTitleText}" />
               </StackPanel>
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
                 <TextBlock Text="{Binding NextGameText}" IsVisible="{Binding IsFinished}" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" />
@@ -113,7 +119,7 @@
                       Command="{Binding $parent[UserControl].((vm:GamesViewModel)DataContext).BackCommand}" />
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                 <TextBlock Text="🔍" FontFamily="Segoe UI Emoji" FontSize="24" VerticalAlignment="Center" LineHeight="38" Padding="0,5,0,0" />
-                <TextBlock Text="Détail du jour" Classes="title" FontSize="22" VerticalAlignment="Center" Foreground="{StaticResource BrushYellow}" />
+                <TextBlock Text="Détail du jour" Classes="title" FontSize="22" VerticalAlignment="Center" Foreground="{StaticResource BrushTitleText}" />
               </StackPanel>
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
                 <TextBlock Text="{Binding NextGameText}" IsVisible="{Binding IsFinished}" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" />
@@ -146,7 +152,7 @@
                       Command="{Binding $parent[UserControl].((vm:GamesViewModel)DataContext).BackCommand}" />
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                 <TextBlock Text="🎲" FontFamily="Segoe UI Emoji" FontSize="24" VerticalAlignment="Center" LineHeight="38" Padding="0,5,0,0" />
-                <TextBlock Text="Tirage du jour" Classes="title" FontSize="22" VerticalAlignment="Center" Foreground="{StaticResource BrushYellow}" />
+                <TextBlock Text="Tirage du jour" Classes="title" FontSize="22" VerticalAlignment="Center" Foreground="{StaticResource BrushTitleText}" />
               </StackPanel>
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
                 <TextBlock Text="{Binding NextDrawText}" IsVisible="{Binding Started}" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" />
@@ -268,7 +274,7 @@
               </Panel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                 <TextBlock Text="❓" FontFamily="Segoe UI Emoji" FontSize="24" VerticalAlignment="Center" LineHeight="38" Padding="0,5,0,0" />
-                <TextBlock Text="Quizz du jour" Classes="title" FontSize="22" VerticalAlignment="Center" Foreground="{StaticResource BrushYellow}" />
+                <TextBlock Text="Quizz du jour" Classes="title" FontSize="22" VerticalAlignment="Center" Foreground="{StaticResource BrushTitleText}" />
               </StackPanel>
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
                 <TextBlock Text="{Binding NextGameText}" IsVisible="{Binding IsFinished}" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" />
@@ -283,7 +289,7 @@
                   <!-- Avertissement avant de commencer -->
                   <Border IsVisible="{Binding ShowIntro}" Background="#22000000" BorderBrush="{StaticResource BrushYellow}" BorderThickness="1.5" CornerRadius="10" Padding="18">
                     <StackPanel Spacing="12">
-                      <TextBlock Text="Avant de commencer" Classes="title" FontSize="22" Foreground="{StaticResource BrushYellow}" />
+                      <TextBlock Text="Avant de commencer" Classes="title" FontSize="22" Foreground="{StaticResource BrushTitleText}" />
                       <TextBlock TextWrapping="Wrap" FontSize="16" LineHeight="24"
                                  Text="Le quizz comporte 5 questions. Une fois lancé, tu ne pourras plus changer d'onglet jusqu'à la fin, pour éviter de chercher les réponses dans l'application." />
                       <TextBlock TextWrapping="Wrap" FontSize="16" LineHeight="24" Foreground="#FF9F5A"
@@ -330,7 +336,7 @@
                     <StackPanel Spacing="10">
                       <StackPanel Orientation="Horizontal" Spacing="16">
                         <TextBlock Text="{Binding ScoreText}" FontSize="30" FontWeight="Bold" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding ResultTitle}" Classes="title" FontSize="22" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding ResultTitle}" Classes="title" FontSize="22" Foreground="{StaticResource BrushTitleText}" VerticalAlignment="Center" />
                       </StackPanel>
                       <ItemsControl ItemsSource="{Binding Recap}">
                         <ItemsControl.ItemTemplate>

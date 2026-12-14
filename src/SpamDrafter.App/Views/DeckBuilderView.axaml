@@ -28,7 +28,7 @@
     <!-- 1. Sélection des cartes -->
     <Border Classes="panel" Padding="14">
       <DockPanel>
-        <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Cartes" FontSize="22" Foreground="{StaticResource BrushYellow}" Margin="-24,-12,-24,-2" />
+        <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Cartes" FontSize="22" Foreground="{StaticResource BrushTitleText}" Margin="-24,-12,-24,-2" />
         <v:CardGridPanel SizeKey="deckbuilder" x:Name="Picker" ClickToAdd="True" DataContext="{Binding Browser}" TileWidth="187" TileHeight="266" />
       </DockPanel>
     </Border>
@@ -45,7 +45,7 @@
         <RowDefinition Height="*" MinHeight="170" />
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
-      <TextBlock Grid.Row="0" Classes="title glow" Text="Deck en cours" FontSize="22" Foreground="{StaticResource BrushYellow}" Margin="-24,-12,-24,-4" />
+      <TextBlock Grid.Row="0" Classes="title glow" Text="Deck en cours" FontSize="22" Foreground="{StaticResource BrushTitleText}" Margin="-24,-12,-24,-4" />
       <StackPanel Grid.Row="1" Spacing="6">
         <Border IsVisible="{Binding ConfirmVisible}" Background="#33E0A050" BorderBrush="#E0A050" BorderThickness="1"
                 CornerRadius="8" Padding="12">
@@ -74,7 +74,7 @@
         </Border>
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
           <Button Content="Nouveau" Command="{Binding NewCommand}" Classes="soft" Padding="9,6" FontSize="13" ToolTip.Tip="Commence un nouveau deck" />
-          <TextBox Grid.Column="1" x:Name="NameBox" Text="{Binding Name}" PlaceholderText="Nom du deck" FontSize="16" MinWidth="90" RenderTransformOrigin="50%,50%" Padding="22,5,6,5" />
+          <TextBox Grid.Column="1" x:Name="NameBox" Text="{Binding Name}" PlaceholderText="Nom du deck" FontSize="16" MinWidth="90" RenderTransformOrigin="50%,50%" Padding="{Binding NamePadding}" />
           <!-- Barre de la couleur de repère choisie pour ce deck (la même que dans « Mes decks »). -->
           <Border Grid.Column="1" Width="5" Margin="9,8" CornerRadius="3" HorizontalAlignment="Left" IsHitTestVisible="False" Background="{Binding DeckColorBrush}" />
           <Button Grid.Column="2" Content="{Binding SaveButtonText}" Command="{Binding SaveCommand}" Classes="primary" Padding="9,6" FontSize="13" ToolTip.Tip="Ctrl+S" />
@@ -83,9 +83,17 @@
       <!-- Boutons du deck au-dessus des cartes (gain de place en bas) ; le compteur « 4 / 4 cartes » et la liste d'erreurs n'existent plus ici. -->
       <StackPanel Grid.Row="2" Spacing="6" Margin="0,8,0,0">
         <WrapPanel ItemSpacing="6" LineSpacing="6">
+          <Button Content="🎲 Générer un nom" Classes="soft" Command="{Binding GenerateNameCommand}" IsVisible="{Binding IsNewDeck}" FontSize="12" Padding="9,4"
+                  ToolTip.Tip="Invente un nom à partir des 4 cartes ; reclique pour en avoir un autre" />
           <Button Content="↶" Command="{Binding UndoCommand}" Padding="9,3" ToolTip.Tip="Annuler (Ctrl+Z)" />
           <Button Content="↷" Command="{Binding RedoCommand}" Padding="9,3" ToolTip.Tip="Rétablir (Ctrl+Y)" />
-          <Button Content="{Binding FavoriteLabel}" Command="{Binding ToggleFavoriteCommand}" FontSize="12" Padding="9,4" />
+          <Button Classes="toggle" Classes.on="{Binding Favorite}" Command="{Binding ToggleFavoriteCommand}" FontSize="12" Padding="9,4"
+                  ToolTip.Tip="Ajoute ou retire ce deck des favoris">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <TextBlock Text="⭐" FontFamily="Segoe UI Emoji" FontSize="12" LineHeight="17" Padding="0,2,0,0" VerticalAlignment="Center" />
+              <TextBlock Text="Favori" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
           <Button Content="Présenter" Classes="showcase" Click="Present_Click" FontSize="12" Padding="9,4" ToolTip.Tip="Met le deck en scène et l'enregistre en image" />
           <Button Content="Copier" Classes="info" Command="{Binding CopyTextCommand}" FontSize="12" Padding="9,4"
                   ToolTip.Tip="Place le deck en texte dans le presse-papiers" />
@@ -132,7 +140,7 @@
                 Background="#F0301C5E" BorderBrush="{StaticResource BrushYellow}" BorderThickness="1.5" BoxShadow="0 8 24 0 #AA000000">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <StackPanel Spacing="4">
-              <StackPanel Orientation="Horizontal" Spacing="8"><Viewbox Width="20" Height="20" VerticalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M6.5 13 C3.5 12.5 3 8 6 7 C6.5 4 10.5 3 12 5.5 C13.5 3 17.5 4 18 7 C21 8 20.5 12.5 17.5 13 V19.5 H6.5 Z" Fill="#F4F0FF" Stroke="#B9AEE0" StrokeThickness="1.2" StrokeJoin="Round" /><Path Data="M6.5 16.2 H17.5" Stroke="#B9AEE0" StrokeThickness="1.2" /></Canvas></Viewbox><TextBlock Text="Deck du chef" Classes="title" FontSize="16" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" /></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8"><Viewbox Width="20" Height="20" VerticalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M6.5 13 C3.5 12.5 3 8 6 7 C6.5 4 10.5 3 12 5.5 C13.5 3 17.5 4 18 7 C21 8 20.5 12.5 17.5 13 V19.5 H6.5 Z" Fill="#F4F0FF" Stroke="#B9AEE0" StrokeThickness="1.2" StrokeJoin="Round" /><Path Data="M6.5 16.2 H17.5" Stroke="#B9AEE0" StrokeThickness="1.2" /></Canvas></Viewbox><TextBlock Text="Deck du chef" Classes="title" FontSize="16" Foreground="{StaticResource BrushTitleText}" VerticalAlignment="Center" /></StackPanel>
               <TextBlock Text="{Binding LockedNotice}" TextWrapping="Wrap" FontSize="13" />
             </StackPanel>
             <Button Grid.Column="1" Classes="neutral" VerticalAlignment="Top" Padding="8,2" FontSize="12" ToolTip.Tip="Fermer cette information"
@@ -150,7 +158,7 @@
           <TextBlock Grid.Column="1" Text="{Binding ErrorSummary}" Foreground="#FF9A9A" FontWeight="Bold" IsVisible="{Binding HasErrorSummary}" VerticalAlignment="Center" />
         </Grid>
         </v:Collapse.Header>
-        <ScrollViewer MaxHeight="560" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" x:DataType="vm:DeckBuilderViewModel">
+        <ScrollViewer Classes="fade" MaxHeight="560" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" x:DataType="vm:DeckBuilderViewModel">
         <StackPanel Spacing="8" Margin="10,8,10,10">
           <Border IsVisible="{Binding HasErrorSummary}" Background="#33E85A6A" BorderBrush="#E07070" BorderThickness="1" CornerRadius="8" Padding="10,8">
             <StackPanel Spacing="4">
@@ -275,7 +283,7 @@
     <!-- 3. Collection de decks -->
     <Border Grid.Column="4" Classes="panel" Padding="14">
     <DockPanel>
-      <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Mes decks" FontSize="22" Foreground="{StaticResource BrushYellow}" Margin="-24,-12,-24,-2" />
+      <TextBlock DockPanel.Dock="Top" Classes="title glow" Text="Mes decks" FontSize="22" Foreground="{StaticResource BrushTitleText}" Margin="-24,-12,-24,-2" />
       <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
         <TextBox v:SearchHelp.Kind="deck" x:Name="DeckSearchBox" Text="{Binding DeckFilter}" PlaceholderText="Rechercher un deck…" />
         <v:Collapse HorizontalAlignment="Stretch" FontSize="12" Padding="0">
@@ -291,7 +299,7 @@
             <ComboBox ItemsSource="{Binding TagOptions}" SelectedItem="{Binding TagFilter}" HorizontalAlignment="Stretch" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
               <StackPanel>
-                <CheckBox Content="★ Favoris seulement" IsChecked="{Binding FavoritesOnly}" />
+                <CheckBox Content="⭐ Favoris seulement" IsChecked="{Binding FavoritesOnly}" />
                 <CheckBox IsChecked="{Binding ImpactedOnly}" IsVisible="{Binding HasImpactedDecks}">
                   <TextBlock Text="⚠ Modifiés par une mise à jour de SPAM" TextWrapping="Wrap" />
                 </CheckBox>
@@ -336,7 +344,7 @@
                     <v:MarqueeText.Effect><DropShadowEffect OffsetX="0" OffsetY="1" BlurRadius="6" Color="#000000" Opacity="0.95" /></v:MarqueeText.Effect>
                   </v:MarqueeText>
                   <!-- Le ✕ est dessiné (deux traits) et non écrit : une lettre se centre selon la police, un dessin se centre exactement. -->
-                  <Button Grid.Column="5" Classes="danger" Width="34" Height="30" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" VerticalAlignment="Center"
+                  <Button Grid.Column="5" Classes="danger faded" Width="34" Height="30" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" VerticalAlignment="Center"
                           Command="{Binding $parent[UserControl].((vm:DeckBuilderViewModel)DataContext).DeleteDeckCommand}" CommandParameter="{Binding}"
                           ToolTip.Tip="Supprimer ce deck (une confirmation est demandée)">
                     <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="2" StrokeLineCap="Round" Width="10" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -371,7 +379,7 @@
       <Border Classes="panel" Background="{StaticResource BrushPanelSolid}" BorderBrush="#E07070" BorderThickness="2" Padding="26" MaxWidth="460"
               HorizontalAlignment="Center" VerticalAlignment="Center" BoxShadow="0 12 40 0 #AA000000">
         <StackPanel Spacing="12">
-          <TextBlock Text="Supprimer ce deck ?" Classes="title glow" FontSize="22" Foreground="{StaticResource BrushYellow}" />
+          <TextBlock Text="Supprimer ce deck ?" Classes="title glow" FontSize="22" Foreground="{StaticResource BrushTitleText}" />
           <TextBlock Text="{Binding DeleteConfirmText}" Classes="hot" FontSize="17" TextWrapping="Wrap" />
           <ItemsControl ClipToBounds="False" ItemsSource="{Binding DeleteConfirmChips}" ItemTemplate="{StaticResource DeckChipLarge}" HorizontalAlignment="Center">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="10" LineSpacing="10" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -384,7 +392,5 @@
         </StackPanel>
       </Border>
     </Border>
-    <Button x:Name="ResetLayout" Grid.ColumnSpan="5" Content="Réinitialiser les dimensions" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top"
-            Margin="0,16,22,0" Padding="10,4" FontSize="12" Classes="info" ZIndex="20" ToolTip.Tip="Remet les colonnes à leur largeur d'origine" />
   </Grid>
 </UserControl>

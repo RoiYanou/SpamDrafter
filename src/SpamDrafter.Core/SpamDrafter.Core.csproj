@@ -6,5 +6,9 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Challenges\card_tags.json" LogicalName="card_tags.json" />
+    <EmbeddedResource Include="Decks\card_motifs.json" LogicalName="card_motifs.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
   </ItemGroup>
 </Project>

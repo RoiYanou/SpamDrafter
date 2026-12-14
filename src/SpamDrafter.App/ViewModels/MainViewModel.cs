@@ -5,13 +5,17 @@ using SpamDrafter.Core.Settings;
 
 namespace SpamDrafter.App.ViewModels;
 
-public sealed class MainViewModel : ViewModelBase
+public sealed partial class MainViewModel : ViewModelBase
 {
     public MainViewModel()
     {
         // SPAMDRAFTER_SETTINGS : autre fichier de réglages (essais, sans toucher à ceux du joueur).
         SettingsPath = Environment.GetEnvironmentVariable("SPAMDRAFTER_SETTINGS") is { Length: > 0 } sp ? sp : AppSettings.DefaultPath;
         var firstRun = !File.Exists(SettingsPath);
+        // Données reçues de la sauvegarde en ligne : appliquées ici, avant de rien lire.
+        var dataRoot = Path.GetDirectoryName(SettingsPath)!;
+        var cloudDecks = Environment.GetEnvironmentVariable("SPAMDRAFTER_DECKS") is { Length: > 0 } other ? other : Path.Combine(dataRoot, "decks");
+        SpamDrafter.Core.Account.CloudSync.ApplyPending(dataRoot, cloudDecks);
         Settings = AppSettings.Load(SettingsPath);
         SpamDrafter.App.Views.PanelLayout.Settings = Settings;
         SpamDrafter.App.Views.PanelLayout.Save = () => Settings.TrySave(SettingsPath);
@@ -20,7 +24,8 @@ public sealed class MainViewModel : ViewModelBase
         Settings.OwnedOnly = true;   // phase 15 : on démarre TOUJOURS en mode « possédés » (le choix n'est pas retenu)
         Sounds.Enabled = Settings.SoundsEnabled; Sounds.Volume = Settings.SoundVolume;
         SpamDrafter.App.Views.Motion.Reduce = Settings.ReduceAnimations;
-        SpamDrafter.App.Views.CardFrameStyle.Set(Settings.CardFrame);
+        SpamDrafter.App.Views.MonthEffect.Enabled = Settings.MonthEffect;
+        SpamDrafter.App.Views.CardFrameStyle.Set(FrameUnlocked(Settings.CardFrame) ? Settings.CardFrame : "rarity");
         SpamDrafter.App.Views.StarSettings.Set(Settings.StarCount, Settings.StarSize, Settings.StarSpeed, Settings.StarColor);
         ApplyTheme();
         // Données du jeu installées (paquet séparé, lot B) : on retire d'abord les anciennes révisions.
@@ -28,6 +33,16 @@ public sealed class MainViewModel : ViewModelBase
         store.CleanUp();
         Updater = new UpdaterViewModel(store);
         _ = Updater.CheckAsync();   // en arrière-plan ; ne bloque pas l'ouverture
+        // Compte SpamDrafter (facultatif) : aucun appel au serveur sans session gardée.
+        var accountClient = new SpamDrafter.Core.Account.AccountClient(SpamDrafter.Core.Account.AccountClient.ResolveServer(SettingsPath));
+        _accounts = accountClient;
+        Account = new AccountViewModel(accountClient, SpamDrafter.Core.Account.AccountSession.DefaultPath(SettingsPath),
+            new SpamDrafter.Core.Account.CloudSync(accountClient, dataRoot, cloudDecks));
+        _ = Account.CheckSessionAsync();
+        Usage = new UsageLog(accountClient, () => Account.UsageToken);
+        Usage.Add("lancement", $"windows={Environment.OSVersion.Version}; langue={System.Globalization.CultureInfo.CurrentUICulture.Name}");
+        // Déconnecté depuis Statistiques ou Succès : retour à l'accueil, ces onglets demandent un compte connecté.
+        Account.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Account.IsConnected) && !Account.IsConnected && _selectedTab is >= 8 and <= 10) SelectedTab = 4; };
         try
         {
             var installed = store.FindActive();
@@ -38,10 +53,30 @@ public sealed class MainViewModel : ViewModelBase
                     "Sans connexion : clique sur « Importer des données… » et choisis un fichier « SpamDrafter-donnees-<version>-r<N>.zip », " +
                     "puis sur « Redémarrer pour mettre à jour ».");
             var kb = KnowledgeBase.Load(dir);
+            SpamDrafter.Core.Account.Cosmetics.UseCardTitles(kb.SharedFile("titres.json") is { } titles ? File.ReadAllText(titles) : null);
             MusicTracks = MusicCatalog.Load(dir);
             ApplyMusic();
             var items = kb.Cards.Select(c => new CardItem(c, kb)).ToList();
             DeckChipsConverter.Register(kb, items);
+            var names = items.ToDictionary(i => i.Card.Id, i => i.Name);
+            var talentIds = kb.Talents.Where(t => t.GameId is not null).GroupBy(t => t.GameId!).ToDictionary(g => g.Key, g => g.First().Id);
+            Account.Profile.CardName = id => names.GetValueOrDefault(id);
+            var cardImages = kb.Cards.ToDictionary(c => c.Id, c => c.Image);
+            CardPictures.Provider = id => cardImages.TryGetValue(id, out var path) ? Icons.Load(kb, path, 160) : null;
+            Account.Profile.TalentName = id => talentIds.TryGetValue(id, out var talent) ? kb.TalentName(talent) : null;
+            Account.Profile.ElementName = id => kb.ElementName(id);
+            // Image de profil SPAM du joueur connecté, dans le bouton « Mon compte » (images du paquet de données, absentes : on garde l'icône).
+            Account.Profile.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(Account.Profile.Mine)) return;
+                var id = Account.Profile.Mine?.Avatar;
+                Account.AvatarImage = id is null ? null : Icons.Load(kb, "images/avatars/" + id + ".png", 64);
+            };
+            Account.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(Account.IsConnected) && Account.IsConnected && Account.CanShowStats) _ = Account.Profile.LoadAsync();
+                if (e.PropertyName == nameof(Account.IsConnected) && !Account.IsConnected) Account.AvatarImage = null;
+            };
             // Affichage par défaut choisi pour chaque carte (carte de base ou skin alternatif), retenu d'une fois sur l'autre.
             foreach (var item in items)
             {
@@ -52,11 +87,13 @@ public sealed class MainViewModel : ViewModelBase
                     Settings.TrySave(SettingsPath);
                 };
             }
-            // SPAMDRAFTER_DECKS : autre dossier de decks (essais, sans toucher aux decks du joueur).
-            var decksDir = Environment.GetEnvironmentVariable("SPAMDRAFTER_DECKS") is { Length: > 0 } custom ? custom
-                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SpamDrafter", "decks");
+            // Dossier des decks : à côté des réglages ; SPAMDRAFTER_DECKS en choisit un autre (essais).
+            var decksDir = cloudDecks;
 
             var decks = new DeckLibrary(new DeckStore(decksDir));
+            // Succès : les thèmes de couleur débloqués (les challenges sont vérifiés par le serveur, depuis la sauvegarde des decks).
+            Account.Profile.ThemesUnlocked = UnlockThemes;
+            decks.Changed += (_, _) => Account.SyncSoon();   // un deck enregistré part tout de suite
             // Phase 15 : la collection du joueur (cartes et talents possédés dans le jeu officiel) et l'interrupteur qui filtre les listes.
             Collection = new CollectionViewModel(kb, items, PlayerCollectionPath, Settings, () => Settings.TrySave(SettingsPath));
             Collection.Start();
@@ -69,7 +106,7 @@ public sealed class MainViewModel : ViewModelBase
             var talentsTab = new TalentsViewModel(kb, items) { Collection = Collection };
             DeckDecor.Settings = Settings;   // couleurs et emojis des decks, lus par l'onglet « Decks » dès sa construction
             DecksTab = new DecksTabViewModel(decks, kb, items, Settings, () => Settings.TrySave(SettingsPath), NoteOf);
-            LibraryTabs = new LibraryTabsViewModel(Library, talentsTab, new ToxViewModel(kb, items), new ArtistsViewModel(kb, items), DecksTab);
+            LibraryTabs = new LibraryTabsViewModel(Library, talentsTab, new ToxViewModel(kb, items) { Collection = Collection }, new ArtistsViewModel(kb, items) { Collection = Collection }, DecksTab);
             LibraryTabs.SelectRandomRows();
             foreach (var item in items) item.PreloadThumbnail();   // miniatures décodées en arrière-plan dès le démarrage
             QuickDetail = new LibraryViewModel(new CardBrowser(items, kb), kb, decks, items) { Collection = Collection };
@@ -93,6 +130,21 @@ public sealed class MainViewModel : ViewModelBase
                 new QuizViewModel(dir, items, dailyBook, dailyPath, HistoryOf(SpamDrafter.Core.Games.QuizGame.GameId)),
                 new RngViewModel(kb, items, dir, dailyBook, dailyPath, SpamDrafter.Core.Games.RngHistory.Load(SpamDrafter.Core.Games.RngHistory.DefaultPath(SettingsPath)), SpamDrafter.Core.Games.RngHistory.DefaultPath(SettingsPath), deferLoad: true) { Animate = !Settings.ReduceAnimations });
             Games.Quiz.LockChanged += () => Raise(nameof(NavLocked));
+            Pins = new PinsViewModel(kb, items, accountClient, () => Account.Token);
+            Account.Pins = Pins;
+            Account.Profile.DustShown = Pins.ShowDust;
+            Account.Profile.PinShowcase = Pins.ShowcaseOf;
+            Account.Profile.AllCards = kb.Cards.Select(c => (c.Id, kb.CardName(c))).ToList();
+            Account.Profile.TalentTotal = kb.Cards.Sum(c => c.Talents.Count);
+            Account.Profile.RankOf = stars => kb.RankFor(stars) is { } rank ? new SpamDrafter.Core.Account.RankShown(kb.Text(rank.NameKey), rank.Icon) : null;
+            RankPictures.Provider = path => Icons.Load(kb, path, 72);
+            // Collection de pin's : relue à la connexion, vidée à la déconnexion.
+            Account.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Account.IsConnected)) _ = Pins.ReloadAsync(); };
+            _ = Pins.ReloadAsync();
+            Account.Profile.Owns = id => Collection.Data.Owns(id);
+            StartRewards();
+            // Bandeau du haut : contour, niveau et succès à récolter dès l'ouverture.
+            if (Account.CanShowStats) { _ = Account.Profile.LoadAsync(); _ = Account.Profile.LoadAchievementsAsync(); }
             Drafter = new DrafterViewModel(_browsers["drafter"], items, kb, decks, DeckBuilder) { Collection = Collection };
             // « Quoi de neuf » (lot E) : bandeau quand les données passent à une autre version de SPAM.
             WhatsNew = new WhatsNewViewModel(kb, Settings, () => Settings.TrySave(SettingsPath), () => DeckBuilder.ImpactedDeckCount);
@@ -161,6 +213,8 @@ public sealed class MainViewModel : ViewModelBase
             // Nom de l'illustrateur cliqué dans une fiche : l'artiste s'ouvre dans la Bibliothèque (la fiche rapide d'un autre onglet est fermée).
             Library.OpenArtistRequested += id => { LibraryTabs.ShowArtist(id); SelectedTab = 0; };
             Home.OpenArtistRequested += id => { LibraryTabs.ShowArtist(id); SelectedTab = 0; };
+            Library.OpenTalentRequested += id => { LibraryTabs.ShowTalent(id); SelectedTab = 0; };
+            QuickDetail.OpenTalentRequested += id => { QuickDetail.CloseOverlayCommand.Execute(null); LibraryTabs.ShowTalent(id); SelectedTab = 0; };
             QuickDetail.OpenArtistRequested += id => { QuickDetail.CloseOverlayCommand.Execute(null); LibraryTabs.ShowArtist(id); SelectedTab = 0; };
             // Noms colorés de l'astuce : carte, talent et Tox ouvrent leur fiche ; une compétence ouvre la première carte qui l'a (c'est là qu'elle est décrite).
             Home.OpenTipTarget = seg =>
@@ -206,11 +260,38 @@ public sealed class MainViewModel : ViewModelBase
     }
 
     // ----- Thème par élément, étoiles et accessibilité (réglages) -----
-    public IReadOnlyList<string> ThemeOptions { get; } = SpamDrafter.App.Views.ThemeManager.Options.Select(o => o.Label).ToList();
+    /// <summary>Un thème de couleur d'élément se débloque avec son succès (onglet Succès) ; le thème par défaut et le thème déjà choisi restent disponibles.</summary>
+    private bool IsThemeUnlocked(string id) => id == "default" || id == Settings.ElementTheme || Settings.UnlockedThemes.Contains(id);
+    public IReadOnlyList<string> ThemeOptions => SpamDrafter.App.Views.ThemeManager.Options.Select(o => IsThemeUnlocked(o.Id) ? o.Label : "🔒 " + o.Label).ToList();
+    private string _themeHint = "";
+    public string ThemeHint { get => _themeHint; private set { if (Set(ref _themeHint, value)) Raise(nameof(HasThemeHint)); } }
+    public bool HasThemeHint => _themeHint.Length > 0;
     public int ThemeIndex
     {
         get => Math.Max(0, SpamDrafter.App.Views.ThemeManager.Options.ToList().FindIndex(o => o.Id == Settings.ElementTheme));
-        set { Settings.ElementTheme = SpamDrafter.App.Views.ThemeManager.Options[Math.Clamp(value, 0, SpamDrafter.App.Views.ThemeManager.Options.Count - 1)].Id; Raise(nameof(ThemeIndex)); ApplyTheme(); Settings.TrySave(SettingsPath); }
+        set
+        {
+            if (value < 0) return;   // la liste se vide un instant quand elle est rechargée
+            var option = SpamDrafter.App.Views.ThemeManager.Options[Math.Clamp(value, 0, SpamDrafter.App.Views.ThemeManager.Options.Count - 1)];
+            if (!IsThemeUnlocked(option.Id))
+            {
+                ThemeHint = $"Le thème « {option.Label} » se débloque dans l'onglet Succès (thèmes de couleur).";
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => Raise(nameof(ThemeIndex)));   // la liste revient sur le thème en cours
+                return;
+            }
+            ThemeHint = "";
+            Settings.ElementTheme = option.Id; Raise(nameof(ThemeIndex)); Raise(nameof(ThemeOptions)); ApplyTheme(); Settings.TrySave(SettingsPath);
+        }
+    }
+    /// <summary>Les succès « Thème » obtenus débloquent les thèmes de couleur correspondants (gardés dans les réglages).</summary>
+    private void UnlockThemes(IReadOnlyCollection<string> ids)
+    {
+        var added = ids.Where(i => !Settings.UnlockedThemes.Contains(i)).ToList();
+        if (added.Count == 0) return;
+        Settings.UnlockedThemes.AddRange(added);
+        Settings.TrySave(SettingsPath);
+        Raise(nameof(ThemeOptions));
+        Raise(nameof(ThemeIndex));
     }
     public bool HighContrast
     {
@@ -279,18 +360,6 @@ public sealed class MainViewModel : ViewModelBase
         set { Settings.SoundVolume = Math.Round(value, 2); Sounds.Volume = Settings.SoundVolume; Raise(nameof(SoundVolume)); Settings.TrySave(SettingsPath); }
     }
     // ----- Contour des cartes -----
-    public IReadOnlyList<string> CardFrameOptions { get; } = SpamDrafter.App.Views.CardFrameStyle.Options.Select(o => o.Label).ToList();
-    public int CardFrameIndex
-    {
-        get => Math.Max(0, SpamDrafter.App.Views.CardFrameStyle.Options.ToList().FindIndex(o => o.Id == Settings.CardFrame));
-        set
-        {
-            var options = SpamDrafter.App.Views.CardFrameStyle.Options;
-            Settings.CardFrame = options[Math.Clamp(value, 0, options.Count - 1)].Id;
-            SpamDrafter.App.Views.CardFrameStyle.Set(Settings.CardFrame);
-            Raise(nameof(CardFrameIndex)); Settings.TrySave(SettingsPath);
-        }
-    }
 
     // ----- Musique du jeu (désactivée par défaut) -----
     /// <summary>Musiques du paquet de données ; vide sans paquet ou sans musique dedans.</summary>
@@ -325,10 +394,45 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
+    public bool MonthEffectEnabled
+    {
+        get => Settings.MonthEffect;
+        set { Settings.MonthEffect = value; SpamDrafter.App.Views.MonthEffect.Enabled = value; Raise(nameof(MonthEffectEnabled)); Settings.TrySave(SettingsPath); }
+    }
     public bool ReduceAnimations
     {
         get => Settings.ReduceAnimations;
         set { Settings.ReduceAnimations = value; SpamDrafter.App.Views.Motion.Reduce = value; Raise(nameof(ReduceAnimations)); Settings.TrySave(SettingsPath); }
+    }
+
+    public bool OverlayEnabled
+    {
+        get => Settings.OverlayEnabled;
+        set { Settings.OverlayEnabled = value; Raise(nameof(OverlayEnabled)); Settings.TrySave(SettingsPath); }
+    }
+    public bool DuelFrameEnabled
+    {
+        get => Settings.DuelFrameEnabled;
+        set { Settings.DuelFrameEnabled = value; Raise(nameof(DuelFrameEnabled)); Settings.TrySave(SettingsPath); }
+    }
+    public string OverlayHotKey
+    {
+        get => Settings.OverlayHotKey;
+        set { Settings.OverlayHotKey = value; Raise(nameof(OverlayHotKey)); Raise(nameof(HotKeyButtonText)); Settings.TrySave(SettingsPath); }
+    }
+    private bool _capturingHotKey;
+    /// <summary>Vrai pendant que le joueur choisit un nouveau raccourci dans les paramètres.</summary>
+    public bool CapturingHotKey
+    {
+        get => _capturingHotKey;
+        set { _capturingHotKey = value; Raise(nameof(CapturingHotKey)); Raise(nameof(HotKeyButtonText)); }
+    }
+    public string HotKeyButtonText => CapturingHotKey ? "Appuie sur la combinaison (Échap : annuler)" : OverlayHotKey;
+    /// <summary>Place et taille du logo ; place nulle = celle par défaut.</summary>
+    public void SaveOverlayPlace(double? x, double? y, double scale)
+    {
+        Settings.OverlayPlaceX = x; Settings.OverlayPlaceY = y; Settings.OverlayZoom = scale;
+        Settings.TrySave(SettingsPath);
     }
 
     /// <summary>Ce que l'application retient d'une fois sur l'autre (phase 12, lot A).</summary>
@@ -348,6 +452,7 @@ public sealed class MainViewModel : ViewModelBase
 
     public string Header { get; }
     public UpdaterViewModel Updater { get; }
+    public AccountViewModel Account { get; }
     public WhatsNewViewModel? WhatsNew { get; }
     public string? LoadError { get; }
     public bool HasError => LoadError is not null;
@@ -383,6 +488,8 @@ public sealed class MainViewModel : ViewModelBase
     public ChallengesViewModel? Challenges { get; private set; }
     /// <summary>Onglet Jeux (numéro 7, phase 16).</summary>
     public GamesViewModel? Games { get; private set; }
+    /// <summary>Onglet Collection (numéro 10) : les pin's en 3D.</summary>
+    public PinsViewModel? Pins { get; private set; }
 
     /// <summary>Quizz en cours : les onglets sont grisés et ne répondent plus (anti-triche).</summary>
     public bool NavLocked => Games?.Quiz.IsLocked == true;
@@ -404,18 +511,35 @@ public sealed class MainViewModel : ViewModelBase
         _lockTimer.Start();
     }
 
+    public UsageLog? Usage { get; }
+    private long _tabSince = Environment.TickCount64;
+    private static readonly string[] TabNames = { "Bibliothèque", "Deck builder", "Drafter", "Génération de deck", "Accueil", "Tester", "Challenges", "Jeux", "Statistiques", "Succès", "Pin's" };
+    /// <summary>Note l'onglet quitté et le temps qu'on y est resté.</summary>
+    public void NoteTab(int tab)
+    {
+        var now = Environment.TickCount64;
+        if (tab >= 0 && tab < TabNames.Length) Usage?.Add("onglet", $"{TabNames[tab]}; secondes={(now - _tabSince) / 1000}");
+        _tabSince = now;
+    }
+
     private int _selectedTab;
-    /// <summary>0 = Bibliothèque, 1 = Deck builder, 2 = Drafter, 3 = Génération de deck, 4 = Accueil, 5 = Tester, 6 = Challenges, 7 = Jeux.</summary>
+    /// <summary>0 = Bibliothèque, 1 = Deck builder, 2 = Drafter, 3 = Génération de deck, 4 = Accueil, 5 = Tester, 6 = Challenges, 7 = Jeux, 8 = Statistiques, 9 = Succès.</summary>
     public int SelectedTab
     {
         get => _selectedTab;
         set
         {
             if (value != 7 && Games?.Quiz.IsLocked == true) return;   // quizz en cours : pas de changement d'onglet (anti-triche)
+            if (value is >= 8 and <= 10 && !Account.IsConnected) return;   // statistiques, succès et pin's : il faut être connecté
+            var previous = _selectedTab;
             if (!Set(ref _selectedTab, value)) return;
-            if (value != 4) _lastWorkTab = value;
-            foreach (var n in new[] { nameof(IsTab0), nameof(IsTab1), nameof(IsTab2), nameof(IsTab3), nameof(IsTab4), nameof(IsTab5), nameof(IsTab6), nameof(IsTab7) }) Raise(n);
+            NoteTab(previous);
+            if (value != 4 && (value < 8 || value == 10)) _lastWorkTab = value;
+            foreach (var n in new[] { nameof(IsTab0), nameof(IsTab1), nameof(IsTab2), nameof(IsTab3), nameof(IsTab4), nameof(IsTab5), nameof(IsTab6), nameof(IsTab7), nameof(IsTab8), nameof(IsTab9), nameof(IsTab10) }) Raise(n);
             if (value == 7) Games?.Refresh();
+            if (value == 8) Account.EnterStats();
+            if (value == 10 && Pins is not null) _ = Pins.ReloadAsync();
+            if (value == 9) Account.EnterAchievements();
             if (_ready) Sounds.Play(SoundKind.Tab);
         }
     }
@@ -433,6 +557,24 @@ public sealed class MainViewModel : ViewModelBase
     public bool IsTab6 => _selectedTab == 6;
     /// <summary>Jeux (numéro 7, phase 16).</summary>
     public bool IsTab7 => _selectedTab == 7;
+    /// <summary>Statistiques (numéro 8) : demandent un compte SpamDrafter connecté.</summary>
+    public bool IsTab8 => _selectedTab == 8;
+    /// <summary>Succès (numéro 9) : demandent un compte SpamDrafter connecté.</summary>
+    public bool IsTab9 => _selectedTab == 9;
+    /// <summary>Collection : les pin's des cartes (numéro 10).</summary>
+    public bool IsTab10 => _selectedTab == 10;
+    private bool _loginMessageVisible;
+    /// <summary>Message « Connecte-toi pour accéder… » (quelques secondes après un clic sur Statistiques ou Succès sans être connecté).</summary>
+    public bool LoginMessageVisible { get => _loginMessageVisible; private set => Set(ref _loginMessageVisible, value); }
+    private Avalonia.Threading.DispatcherTimer? _loginTimer;
+    private void ShowLoginMessage()
+    {
+        LoginMessageVisible = true;
+        _loginTimer?.Stop();
+        _loginTimer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3.5) };
+        _loginTimer.Tick += (_, _) => { _loginTimer!.Stop(); LoginMessageVisible = false; };
+        _loginTimer.Start();
+    }
     /// <summary>Choisit un onglet depuis la colonne d'icônes (le paramètre est son numéro, 0 à 3).</summary>
     /// <summary>Ouvre la fiche détaillée d'une carte (clic droit sur une carte) dans la Bibliothèque.</summary>
     public void OpenCardDetail(CardItem card)
@@ -445,16 +587,27 @@ public sealed class MainViewModel : ViewModelBase
     /// <summary>Échap : ferme « Ma collection » si elle est ouverte, sinon la fiche d'une carte.</summary>
     public RelayCommand EscapeCommand => _escape ??= new RelayCommand(_ =>
     {
-        if (Collection is { IsOpen: true }) Collection.CloseCommand.Execute(null);
+        if (Account.IsOpen) Account.Close();
+        else if (Collection is { IsOpen: true }) Collection.CloseCommand.Execute(null);
         else QuickDetail?.CloseOverlayCommand.Execute(null);
     });
     private RelayCommand? _escape;
 
+    /// <summary>Bouton « Mon compte » du bandeau : connecté, il mène à l'onglet Statistiques ; sinon il ouvre la fenêtre de connexion.</summary>
+    public RelayCommand AccountButtonCommand => _accountButton ??= new RelayCommand(_ =>
+    {
+        if (Account.IsConnected) SelectTabCommand.Execute("8");
+        else Account.OpenCommand.Execute(null);
+    });
+    private RelayCommand? _accountButton;
+
     public RelayCommand SelectTabCommand => _selectTab ??= new RelayCommand(p =>
     {
-        if (p is string s && int.TryParse(s, out var i) && (i != 3 || HasGenerator) && (i != 5 || HasTester) && i is >= 0 and <= 7)
+        if (p is string s && int.TryParse(s, out var i) && (i != 3 || HasGenerator) && (i != 5 || HasTester) && i is >= 0 and <= 10)
         {
             if (i != 7 && NavLocked) { ShowLockMessage(); return; }   // quizz en cours
+            if (i is >= 8 and <= 10 && !Account.IsConnected) { ShowLoginMessage(); return; }   // grisé : il faut se connecter
+            if (i == 7 && SelectedTab == 7) Games?.ShowDefault();   // un second clic sur « Jeux » ramène au choix des jeux
             SelectedTab = i;
             if (i == 0 && LibraryTabs is not null) LibraryTabs.SelectedTab = 0;   // un clic sur « Biblio » ramène toujours au sous-onglet « Cartes »
         }

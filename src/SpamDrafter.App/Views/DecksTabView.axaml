@@ -160,7 +160,7 @@
         <!-- Titre, annuler / rétablir -->
         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
           <StackPanel VerticalAlignment="Center">
-            <TextBlock Text="{Binding CurrentTitle}" Classes="title glow" FontSize="22" Foreground="{StaticResource BrushYellow}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding CurrentTitle}" Classes="title glow" FontSize="22" Foreground="{StaticResource BrushTitleText}" TextTrimming="CharacterEllipsis" />
             <TextBlock Text="{Binding CountText}" Classes="hint" TextTrimming="CharacterEllipsis" />
           </StackPanel>
           <TextBlock Grid.Column="1" Text="{Binding Status}" Classes="hint" VerticalAlignment="Center" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" MaxWidth="460" Margin="10,0,10,0" />
@@ -252,7 +252,7 @@
               <TextBlock Classes="hint" FontSize="12" TextWrapping="Wrap"
                          Text="Entrée valide un nouveau nom (un nom déjà pris fusionne les deux tags). La pastille colorée change la couleur." />
               <TextBlock Text="Aucun tag pour l'instant." Classes="hint" IsVisible="{Binding !HasTagRows}" />
-              <ScrollViewer MaxHeight="300">
+              <ScrollViewer Classes="fade" MaxHeight="300">
                 <ItemsControl ItemsSource="{Binding TagRows}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:TagRow">
@@ -286,7 +286,7 @@
                   <Button Content="Decks sélectionnés" Command="{Binding ExportCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Click="CloseFlyout_Click" />
                   <TextBlock Text="Une collection :" Classes="hint" Margin="2,6,0,0" />
                   <TextBlock Text="Aucune collection pour l'instant." Classes="hint" IsVisible="{Binding !HasExportChoices}" />
-                  <ScrollViewer MaxHeight="240">
+                  <ScrollViewer Classes="fade" MaxHeight="240">
                     <ItemsControl ItemsSource="{Binding ExportChoices}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:CollectionChoice">
@@ -624,7 +624,7 @@
     <Border Grid.Column="4" Classes="panel" Padding="12">
       <DockPanel>
         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
-          <TextBlock Text="Aperçu du deck" Classes="title" FontSize="18" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" />
+          <TextBlock Text="Aperçu du deck" Classes="title" FontSize="18" Foreground="{StaticResource BrushTitleText}" VerticalAlignment="Center" />
           <Button Grid.Column="1" Content="✕" Command="{Binding ClosePreviewCommand}" IsVisible="{Binding HasPreview}" Padding="8,3" ToolTip.Tip="Vider l'aperçu (Échap)" />
         </Grid>
         <TextBlock Text="Clic droit sur un deck pour voir son aperçu ici, sans le sélectionner. Un clic gauche le coche."
@@ -651,7 +651,9 @@
             </WrapPanel>
             <WrapPanel ItemSpacing="6" LineSpacing="6">
               <Button Content="Ouvrir dans le Deck builder" Command="{Binding OpenCommand}" Classes="primary" Padding="10,5" />
-              <Button Content="Mesurer la note" Command="{Binding RateCommand}" Padding="10,5" ToolTip.Tip="Ouvre l'onglet Tester sur ce deck ; la note s'affichera ici ensuite" />
+              <Button Content="Tester ce deck" Command="{Binding RateCommand}" Padding="10,5" ToolTip.Tip="Ouvre l'onglet Tester sur ce deck ; la note s'affichera ici ensuite" />
+              <Button Content="✔ Marquer comme vérifié" Command="{Binding CheckPreviewCommand}" IsVisible="{Binding Preview.CanMarkChecked, FallbackValue=False}" Padding="10,5"
+                      ToolTip.Tip="Le deck passe à la version actuelle de SPAM (ses cartes ne changent pas)" />
             </WrapPanel>
 
             <TextBlock Text="Version de SPAM de création" FontWeight="SemiBold" />
