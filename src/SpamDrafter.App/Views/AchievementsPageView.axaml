@@ -18,7 +18,7 @@
             <Border Background="#22000000" CornerRadius="14" Padding="18,10">
               <StackPanel Spacing="3">
                 <TextBlock Text="{Binding EarnedText}" FontSize="30" FontWeight="Bold" Foreground="#FFD84D" />
-                <TextBlock Text="poussière d'étoile obtenue avec les succès" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" />
+                <TextBlock Text="poussière d'étoile totale des succès" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" />
                 <TextBlock Text="{Binding AchievementsStatus}" IsVisible="{Binding HasAchievementsStatus}" TextWrapping="Wrap" FontSize="11" Opacity="0.8" />
               </StackPanel>
             </Border>
@@ -28,13 +28,12 @@
       </StackPanel>
       <ScrollViewer Classes="fade" Margin="0,4,0,0">
         <StackPanel Spacing="14" HorizontalAlignment="Stretch" IsVisible="{Binding CanShowStats}">
-          <!-- Sans cet accord, le serveur ne lit pas les decks : aucun challenge ne peut être validé. -->
-          <Border IsVisible="{Binding NeedsDeckConsent}" Background="#33FFD84D" BorderBrush="#FFD84D" BorderThickness="1.5" CornerRadius="12" Padding="14,10">
+          <!-- Un nouvel accord (lecture des decks, bandeau visible) : accepté une fois, ici ou dans « Statistiques ». -->
+          <Border IsVisible="{Binding NeedsNewConsent}" Background="#33FFD84D" BorderBrush="#FFD84D" BorderThickness="1.5" CornerRadius="12" Padding="14,10">
             <StackPanel Spacing="8">
-              <TextBlock Text="Active les challenges" FontWeight="Bold" FontSize="14" />
-              <TextBlock Text="Pour valider un challenge, le serveur doit lire les decks qui en portent un. Ton compte date d'avant : accepte une fois pour l'activer." TextWrapping="Wrap" FontSize="12" />
-              <TextBlock Text="{Binding DeckConsentText}" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" />
-              <Button Classes="primary" HorizontalAlignment="Left" Content="J'accepte et j'active les challenges" Command="{Binding AcceptDecksCommand}" />
+              <TextBlock Text="{Binding NewConsentTitle}" FontWeight="Bold" FontSize="14" />
+              <TextBlock Text="{Binding NewConsentText}" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" />
+              <Button Classes="primary" HorizontalAlignment="Left" Content="J'accepte" Command="{Binding AcceptNewCommand}" />
             </StackPanel>
           </Border>
           <v:AchievementsBoard DataContext="{Binding Profile}" />

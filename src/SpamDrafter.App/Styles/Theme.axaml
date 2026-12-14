@@ -516,7 +516,9 @@
     <Setter Property="Background" Value="#F22B1B52" />
     <Setter Property="CornerRadius" Value="14" />
   </Style>
+  <!-- La souris passe au travers : une bulle ne coupe pas l'effet de survol de ce qu'elle décrit. -->
   <Style Selector="ToolTip">
+    <Setter Property="IsHitTestVisible" Value="False" />
     <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Padding" Value="11,7" />
   </Style>

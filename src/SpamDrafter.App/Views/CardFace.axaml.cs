@@ -40,6 +40,8 @@ public partial class CardFace : UserControl, Avalonia.Rendering.ICustomHitTest
     public bool RarityLogoVisible { get => GetValue(RarityLogoVisibleProperty); private set => SetValue(RarityLogoVisibleProperty, value); }
     public static readonly StyledProperty<bool> ShowIncomeProperty = AvaloniaProperty.Register<CardFace, bool>(nameof(ShowIncome));
     /// <summary>Étiquette du talent choisi (« T2 »), en haut à droite ; vide = pas d'étiquette.</summary>
+    public static readonly StyledProperty<Thickness> TopTagMarginProperty = AvaloniaProperty.Register<CardFace, Thickness>(nameof(TopTagMargin));
+    public Thickness TopTagMargin { get => GetValue(TopTagMarginProperty); private set => SetValue(TopTagMarginProperty, value); }
     public static readonly StyledProperty<string?> TalentTagProperty = AvaloniaProperty.Register<CardFace, string?>(nameof(TalentTag));
     /// <summary>Nom du talent, écrit sous l'étiquette (présentation d'un deck).</summary>
     public static readonly StyledProperty<string?> TalentNameProperty = AvaloniaProperty.Register<CardFace, string?>(nameof(TalentName));
@@ -413,6 +415,15 @@ public partial class CardFace : UserControl, Avalonia.Rendering.ICustomHitTest
         else HoverEnter();
     }
 
+    /// <summary>La souris est partie. Appelé aussi par la vignette : une carte vivante arrivée sous une souris rapide ne reçoit pas
+    /// toujours l'évènement, et resterait agrandie jusqu'à être remplacée d'un coup par l'image, sans rebond.</summary>
+    public void SimulateExit()
+    {
+        HoloLayer.Opacity = 0;
+        if (_hovering) HoverExit();   // une seule fois : un second appel relancerait le rebond
+        if (!Holo) StopShine();
+    }
+
     /// <summary>La miniature (et la version nette, si la taille l'exige) est chargée : la carte peut être photographiée.</summary>
     public bool ImagesReady => HasThumbnail && (ImageOverride is not null || !WantsLarge || LargeImage is not null);
     public bool HasThumbnail => ImageOverride is not null || Item?.Thumbnail is not null;
@@ -431,7 +442,7 @@ public partial class CardFace : UserControl, Avalonia.Rendering.ICustomHitTest
             StartShine();
             HoverEnter();
         };
-        PointerExited += (_, _) => { HoloLayer.Opacity = 0; HoverExit(); if (!Holo) StopShine(); };
+        PointerExited += (_, _) => SimulateExit();
         PointerMoved += (_, e) =>
         {
             // La carte s'incline doucement selon la position de la souris sur elle (±9°).
@@ -524,6 +535,8 @@ public partial class CardFace : UserControl, Avalonia.Rendering.ICustomHitTest
         Glyph = Math.Clamp(w / 6.2, 14, 40);
         RarityBadge = Math.Clamp(w / 4.2, 20, 60);   // le symbole chevauche le cadre : sa moitié est sur la bordure, devant
         TagSize = Math.Clamp(Glyph * 0.52, 9, 18);
+        // Le talent passe sous le nom (avec l'icône de Spamton au-dessus, il y est déjà).
+        TopTagMargin = new Thickness(0, ShowName && !ShowIncome ? NameSize * 1.5 : 0, 0, 0);
         IncomeFont = Math.Max(7, Glyph * 0.42);
         TalentMaxWidth = Math.Max(40, w * 0.62);
         var inset = Math.Clamp(w / 28, 3, 9);

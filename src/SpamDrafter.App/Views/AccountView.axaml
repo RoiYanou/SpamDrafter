@@ -153,7 +153,11 @@
               <Border IsVisible="{Binding IsSpamUnlinked}" Background="#22000000" BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Padding="12,10">
                 <StackPanel Spacing="8">
                   <TextBlock Text="Relier ton compte SPAM" FontSize="15" FontWeight="Bold" />
-                  <TextBlock Text="{Binding LinkSteps}" TextWrapping="Wrap" FontSize="13" Opacity="0.9" LineHeight="20" />
+                  <WrapPanel>
+                    <TextBlock Text="{Binding LinkStepAdd}" TextWrapping="Wrap" FontSize="13" Opacity="0.9" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <Button Content="{Binding FriendCopyText}" Click="CopyFriendCode_Click" IsVisible="{Binding HasFriendCode}" Padding="10,2" FontSize="12" VerticalAlignment="Center" />
+                  </WrapPanel>
+                  <TextBlock Text="2. Envoie-lui en message privé le code ci-dessous." TextWrapping="Wrap" FontSize="13" Opacity="0.9" />
                   <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
                     <Border Background="#33000000" BorderBrush="{StaticResource BrushYellow}" BorderThickness="1.5" CornerRadius="8" Padding="12,6"
                             IsVisible="{Binding HasLinkCode}">

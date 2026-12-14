@@ -64,7 +64,14 @@ public sealed record PublicProfile(
     [property: JsonPropertyName("succes")] IReadOnlyList<Achievement>? Achievements = null,
     [property: JsonPropertyName("pins")] PinSummary? Pins = null,
     [property: JsonPropertyName("apparence")] Look? Look = null,
-    [property: JsonPropertyName("maitrise")] IReadOnlyList<CardXp>? Mastery = null);
+    [property: JsonPropertyName("maitrise")] IReadOnlyList<CardXp>? Mastery = null,
+    [property: JsonPropertyName("prive")] bool Private = false,
+    [property: JsonPropertyName("cartes")] IReadOnlyList<CardXp>? Cards = null,
+    [property: JsonPropertyName("pinsPoints")] long? PinPoints = null,
+    [property: JsonPropertyName("poussiere")] long? Earned = null);
+
+/// <summary>Pendant un duel : l'adversaire a-t-il un compte SpamDrafter ?</summary>
+public sealed record DuelOpponent([property: JsonPropertyName("inscrit")] bool Registered);
 
 public sealed record AchievementTier(
     [property: JsonPropertyName("palier")] long Tier,
@@ -93,4 +100,5 @@ public sealed record Achievement(
 
 public sealed record FoundPlayer(
     [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("pseudo")] string Name);
+    [property: JsonPropertyName("pseudo")] string Name,
+    [property: JsonPropertyName("prive")] bool Private = false);

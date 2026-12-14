@@ -66,7 +66,7 @@
             <TextBlock Text="{Binding Item.IncomeText}" FontSize="{Binding IncomeFont}" FontFamily="{StaticResource FontTitle}" FontWeight="Bold" Foreground="#6E3B14"
                        HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Grid>
-          <Border IsVisible="{Binding TopTag, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" HorizontalAlignment="Right"
+          <Border IsVisible="{Binding TopTag, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" HorizontalAlignment="Right" Margin="{Binding TopTagMargin}"
                   Background="{StaticResource BrushYellow}" CornerRadius="999" Padding="6,0">
             <TextBlock Text="{Binding TopTag}" FontSize="{Binding TagSize}" FontWeight="Bold" Foreground="{StaticResource BrushOnYellow}" />
           </Border>

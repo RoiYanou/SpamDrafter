@@ -22,7 +22,11 @@ internal sealed class SpamLink
     private readonly TextBlock _label, _message;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private OverlayWindow? _overlay;
-    private DuelFrameWindow? _duelFrame;
+    private DuelFrameWindow? _duelFrame, _opponentFrame;
+    // L'adversaire du duel en cours a-t-il un compte SpamDrafter ? Demandé une fois au serveur par duel.
+    private string? _askedMatch;
+    private bool _opponentKnown;
+    private DateTime _askedAt;
     private bool _probing, _summarySeen;
     private ScreenRect? _content;
     private ScreenRect _contentClient;
@@ -101,6 +105,8 @@ internal sealed class SpamLink
         _overlay = null;
         _duelFrame?.Close();
         _duelFrame = null;
+        _opponentFrame?.Close();
+        _opponentFrame = null;
         _colors.Dispose();
     }
 
@@ -225,9 +231,8 @@ internal sealed class SpamLink
     }
 
     /// <summary>
-    /// Contour autour de l'image de l'adversaire, sur l'écran de chargement du duel puis sur le plateau.
-    /// 🟡 Essai : il s'affiche pour TOUS les adversaires (et en entraînement), pour régler sa place ; ensuite il ne sera montré
-    /// que pour les utilisateurs de SpamDrafter.
+    /// Contour autour des deux images de profil, sur l'écran de chargement du duel puis sur le plateau : la sienne toujours, celle de
+    /// l'adversaire seulement s'il a un compte SpamDrafter relié à SPAM (même avec un profil privé).
     /// </summary>
     private void UpdateDuelFrame(ScreenRect? area)
     {
@@ -235,10 +240,19 @@ internal sealed class SpamLink
         _duels.Poll();
         var phase = _duels.Phase;
         if (phase != _lastPhase) { _lastPhase = phase; _phaseSince = DateTime.UtcNow; _cyanSince = default; _summarySeen = false; }
-        if (_duels.Current is null) { _duelFrame?.Dismiss(forget: true); return; }   // plus de duel : fondu, puis on oublie tout
+        if (_duels.Current is not { } duel)   // plus de duel : fondu, puis on oublie tout
+        {
+            _duelFrame?.Dismiss(forget: true);
+            _opponentFrame?.Dismiss(forget: true);
+            _askedMatch = null;
+            _opponentKnown = false;
+            return;
+        }
+        AskOpponent(duel);
         if (area is not { } game || _gameMoving || Model is not { OverlayEnabled: true, DuelFrameEnabled: true })
         {
             _duelFrame?.HideNow();
+            _opponentFrame?.HideNow();
             return;
         }
         var drawn = Content(game);   // la zone où le jeu dessine vraiment (sans ses bandes noires)
@@ -247,7 +261,7 @@ internal sealed class SpamLink
         {
             case DuelPhase.Loading:
                 // Les images de profil glissent chacune de leur côté au début du chargement : on attend 1 seconde.
-                if (DateTime.UtcNow - _phaseSince < TimeSpan.FromSeconds(1)) { _duelFrame?.Dismiss(forget: false); return; }
+                if (DateTime.UtcNow - _phaseSince < TimeSpan.FromSeconds(1)) { _duelFrame?.Dismiss(forget: false); _opponentFrame?.Dismiss(forget: false); return; }
                 shown = DuelPhase.Loading;
                 break;
             case DuelPhase.Summary:
@@ -258,21 +272,43 @@ internal sealed class SpamLink
                 // La couleur n'est lue que si SPAM est devant (sinon on lirait celle d'une autre fenêtre).
                 if (!_summarySeen && SpamGame.IsForeground(_game.Window) && SummaryVisible(drawn)) _summarySeen = true;
                 shown = _summarySeen ? DuelPhase.Summary : DuelPhase.Board;
-                if (!_summarySeen) { _duelFrame?.Dismiss(forget: false, quick: true); return; }
+                if (!_summarySeen) { _duelFrame?.Dismiss(forget: false, quick: true); _opponentFrame?.Dismiss(forget: false, quick: true); return; }
                 break;
             default:
                 shown = DuelPhase.Board;
                 break;
         }
-        var place = DuelSpot.Of(drawn, shown, mine: true);
+        Frame(ref _duelFrame, drawn, shown, mine: true);
+        if (_opponentKnown) Frame(ref _opponentFrame, drawn, shown, mine: false);
+    }
+
+    /// <summary>Pose un cadre autour d'une des deux images, sauf si une autre fenêtre la recouvre.</summary>
+    private void Frame(ref DuelFrameWindow? frame, ScreenRect drawn, DuelPhase shown, bool mine)
+    {
+        var place = DuelSpot.Of(drawn, shown, mine);
         if (!SpamGame.IsForeground(_game.Window) && (SpamGame.ForegroundCovers(_game.ProcessId, place.Rect) != false || SpamGame.IsCovered(_game.Window, _game.ProcessId, place.Rect)))
         {
-            _duelFrame?.HideNow();
+            frame?.HideNow();
             return;
         }
-        _duelFrame ??= new DuelFrameWindow();
-        _duelFrame.Game = drawn;
-        _duelFrame.Present(place, shown);
+        frame ??= new DuelFrameWindow();
+        frame.Game = drawn;
+        frame.Present(place, shown);
+    }
+
+    /// <summary>Le serveur répond seulement oui ou non ; sans réponse, on redemande après quelques secondes.</summary>
+    private async void AskOpponent(DuelInfo duel)
+    {
+        var match = duel.MatchId ?? duel.Opponent;
+        if (duel.Opponent is not { Length: > 0 } pseudo || match is null) return;
+        if (match == _askedMatch || DateTime.UtcNow - _askedAt < TimeSpan.FromSeconds(10) && _askedMatch is null) return;
+        if (match != _askedMatch) _opponentKnown = false;
+        _askedMatch = match;
+        _askedAt = DateTime.UtcNow;
+        var answer = Model is { } model ? await model.Account.HasSpamDrafterAsync(pseudo) : null;
+        if (_askedMatch != match) return;   // un autre duel a commencé entre-temps
+        if (answer is { } known) _opponentKnown = known;
+        else _askedMatch = null;
     }
 
     /// <summary>

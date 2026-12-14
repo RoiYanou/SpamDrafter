@@ -249,7 +249,10 @@ public sealed class ShowcaseSlot(int index) : ViewModelBase
     public PinItem? Pin => _pin;
     public bool Empty => _thumb is null;
     public Bitmap? Image => _thumb?.Image;
-    public string Hint => _pin is null ? "Choisir un pin's à montrer" : _pin.Title;
+    /// <summary>Vitrine d'un autre joueur : un emplacement vide n'invite pas à choisir.</summary>
+    public bool ReadOnly { get; init; }
+    // Vitrine d'un autre joueur : son pin's garde son nom même si on ne l'a pas soi-même (sauf un secret, gardé caché).
+    public string? Hint => _pin is not null ? (ReadOnly && !_pin.IsSecret ? "Pin's " + _pin.Name : _pin.Title) : ReadOnly ? null : "Choisir un pin's à montrer";
 
     public void Show(PinItem? pin, PinTier tier)
     {
@@ -654,7 +657,7 @@ public sealed class PinsViewModel : ViewModelBase
 
     public IReadOnlyList<ShowcaseSlot> ShowcaseOf(PinSummary s) => (s.Showcase ?? []).Select((p, i) =>
     {
-        var slot = new ShowcaseSlot(i);
+        var slot = new ShowcaseSlot(i) { ReadOnly = true };   // vitrine d'un autre joueur
         if (p is not null && _byRef.TryGetValue((p.Card, p.Slot), out var item))
             slot.Show(item, item.IsSecret ? PinTier.Secret : PinItem.TierOf(PinCollection.Level(p.Points)));
         return slot;

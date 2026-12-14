@@ -185,7 +185,9 @@ SpamDrafter lit alors tes parties après chaque partie, même quand l'applicatio
 
 ### Statistiques
 
-Ton bandeau de profil (image, niveau, titre, rang, cartes et pin's mis en vitrine, poussière d'étoile obtenue), puis tes parties, tes cartes, tes tournois officiels, tes pin's et tes succès réussis. Ton profil n'est visible des autres que si tu coches **Mon profil est visible**.
+Ton bandeau de profil (image, niveau, titre, rang, cartes et pin's mis en vitrine, poussière d'étoile totale), puis tes parties, tes cartes, tes tournois officiels, tes pin's et tes succès réussis. La poussière d'étoile totale montre ton avancement : elle compte dès qu'un succès est validé, même avant de la récupérer.
+
+Les autres joueurs peuvent te chercher par ton pseudo SPAM et voir ton bandeau. Pendant un duel contre un joueur de SpamDrafter, un cadre entoure votre photo. Le reste de ton profil n'est visible que si tu coches **Mon profil est visible**.
 
 ### Succès
 

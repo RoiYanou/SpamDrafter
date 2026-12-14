@@ -361,6 +361,11 @@ public partial class MainWindow : Window
             Which();
             // Message « Pas de triche pendant le quizz du jour ! » : il rebondit en apparaissant, puis disparaît en fondu.
             vm.Account.RestartRequested += Restart;
+            if (vm.Updater is { } updater)
+            {
+                updater.DataReady += Restart;
+                if (updater.RestartPending) Dispatcher.UIThread.Post(Restart);
+            }
             vm.LockMessageRequested += () =>
             {
                 PopIn.Play(LockToast, 0.55);

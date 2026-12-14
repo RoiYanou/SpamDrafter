@@ -49,7 +49,7 @@ public sealed class AccountViewModel : ViewModelBase
         AcceptBackupCommand = new RelayCommand(_ => _ = AcceptBackupAsync(), _ => !Busy);
         AcceptUsageCommand = new RelayCommand(_ => _ = AcceptBackupAsync(AccountConsent.UsageVersion), _ => !Busy);
         RestartCommand = new RelayCommand(_ => RestartRequested?.Invoke());
-        AcceptDecksCommand = new RelayCommand(_ => _ = AcceptBackupAsync(AccountConsent.Version), _ => !Busy);
+        AcceptNewCommand = new RelayCommand(_ => _ = AcceptBackupAsync(AccountConsent.Version), _ => !Busy);
         _timer.Tick += (_, _) => _ = RefreshNowAsync();
         _soon.Tick += (_, _) => { _soon.Stop(); _ = SyncAsync(); };
         _timer.Start();
@@ -74,7 +74,18 @@ public sealed class AccountViewModel : ViewModelBase
     }
 
     /// <summary>L'onglet « Statistiques » est affiché : charge le profil si le compte est relié.</summary>
+    /// <summary>La page des statistiques revient tout en haut (bouton du bandeau).</summary>
+    public event Action? TopRequested;
+    public void ScrollStatsToTop() => TopRequested?.Invoke();
     public void EnterStats() { Page = 1; if (CanShowStats) { _ = Profile.LoadAsync(); _ = Profile.Look.LoadAsync(); _ = Profile.LoadAchievementsAsync(); if (Pins is not null) _ = Pins.ReloadAsync(); } }
+    /// <summary>Ce joueur SPAM a-t-il un compte SpamDrafter ? null : pas de réponse (hors connexion, serveur injoignable).</summary>
+    public async Task<bool?> HasSpamDrafterAsync(string pseudo)
+    {
+        if (_session is not { } s) return false;
+        var r = await _client.DuelOpponentAsync(s.Token, pseudo);
+        return r.Ok && r.Value is { } a ? a.Registered : null;
+    }
+
     /// <summary>L'onglet « Succès » est affiché : charge les succès si le compte est relié.</summary>
     public void EnterAchievements() { Page = 3; if (CanShowStats) _ = Profile.LoadAchievementsAsync(); }
     private Avalonia.Media.Imaging.Bitmap? _avatarImage;
@@ -93,7 +104,25 @@ public sealed class AccountViewModel : ViewModelBase
     public bool NeedsUsageConsent => _session is not null && !NeedsBackupConsent && _session.Account.ConsentVersion < AccountConsent.UsageVersion;
     public string UsageText => AccountConsent.Sections[3].Text;
     /// <summary>Les pin's du joueur (compteurs et vitrine sur la page des statistiques).</summary>
-    public PinsViewModel? Pins { get => _pins; set => Set(ref _pins, value); }
+    public PinsViewModel? Pins
+    {
+        get => _pins;
+        set
+        {
+            if (!Set(ref _pins, value) || value is null) return;
+            // La page « Mes statistiques » montre la vitrine et les compteurs de l'onglet Pin's.
+            Profile.PinSlots = value.Showcase;
+            Profile.PickPinCommand = value.PickCommand;
+            Profile.PinDonutOf = points => new Donut("Pin's obtenus", points, (long)value.Total * SpamDrafter.Core.Pins.PinCollection.CrystalPoints, "#5BE37D");
+            value.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(PinsViewModel.Obtained)) Profile.PinDonut = value.Obtained;
+                if (e.PropertyName == nameof(PinsViewModel.Counts)) Profile.PinCounts = value.Counts;
+            };
+            Profile.PinDonut = value.Obtained;
+            Profile.PinCounts = value.Counts;
+        }
+    }
     private PinsViewModel? _pins;
 
     // ----- Statistiques et profils -----
@@ -135,12 +164,13 @@ public sealed class AccountViewModel : ViewModelBase
     public RelayCommand AcceptUsageCommand { get; }
     public RelayCommand RestartCommand { get; }
 
-    /// <summary>Compte créé avant la version de l'accord qui annonce la lecture des decks : sans elle, les challenges ne
-    /// peuvent pas être validés.</summary>
-    public bool NeedsDeckConsent => _session is not null && _session.Account.ConsentVersion < AccountConsent.Version;
-    /// <summary>Tout ce que l'accord ajoute pour ce compte : le joueur lit ce qu'il accepte.</summary>
-    public string DeckConsentText => string.Join("\n\n", new[] { 1, 3, 4 }.Select(i => AccountConsent.Sections[i].Text));
-    public RelayCommand AcceptDecksCommand { get; }
+    /// <summary>Un nouvel accord depuis la création du compte (lecture des decks, bandeau visible des autres).</summary>
+    public bool NeedsNewConsent => _session is not null && !NeedsStatsConsent && _session.Account.ConsentVersion < AccountConsent.Version;
+    private bool NeedsDecks => _session is not null && _session.Account.ConsentVersion < AccountConsent.DeckVersion;
+    public string NewConsentTitle => NeedsDecks ? "Active les challenges" : "Du nouveau sur ton profil";
+    /// <summary>Seulement les passages qui changent pour ce compte.</summary>
+    public string NewConsentText => string.Join("\n\n", (NeedsDecks ? new[] { 1, 2, 3, 4 } : new[] { 2 }).Select(i => AccountConsent.Sections[i].Text));
+    public RelayCommand AcceptNewCommand { get; }
     /// <summary>Le joueur veut redémarrer pour retrouver les données reçues (la fenêtre s'en charge).</summary>
     public event Action? RestartRequested;
 
@@ -206,11 +236,20 @@ public sealed class AccountViewModel : ViewModelBase
     /// <summary>Compte SPAM du bot, auquel le joueur envoie une demande d'ami (le serveur donne son code ami).</summary>
     private string BotName => _bot?.Name is { Length: > 0 } n ? n : "SpamDrafter";
     private BotInfo? _bot;
-    public string LinkSteps =>
-        (_bot?.FriendCode is { Length: > 0 } code
-            ? $"1. Dans SPAM, ajoute le joueur « {BotName} » en ami (code ami : {code}).\n"
-            : $"1. Dans SPAM, ajoute le joueur « {BotName} » en ami.\n") +
-        $"2. Envoie-lui en message privé le code ci-dessous.";
+    public string FriendCode => _bot?.FriendCode ?? "";
+    public bool HasFriendCode => FriendCode.Length > 0;
+    /// <summary>Le bouton dit « Copié ! » un instant.</summary>
+    public string FriendCopyText { get => _friendCopyText; private set => Set(ref _friendCopyText, value); }
+    private string _friendCopyText = "Copier";
+    public async void NotifyFriendCopied()
+    {
+        FriendCopyText = "Copié !";
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        FriendCopyText = "Copier";
+    }
+    public string LinkStepAdd => HasFriendCode
+        ? $"1. Dans SPAM, ajoute le joueur « {BotName} » en ami (code ami : {FriendCode})."
+        : $"1. Dans SPAM, ajoute le joueur « {BotName} » en ami.";
 
     public string ConsentTitle => AccountConsent.Title;
     public IReadOnlyList<ConsentSection> ConsentSections { get; } =
@@ -308,7 +347,7 @@ public sealed class AccountViewModel : ViewModelBase
     {
         if (_session is null || _bot is not null) return;
         var r = await _client.BotInfoAsync();
-        if (r.Ok && r.Value is { } b) Dispatcher.UIThread.Post(() => { _bot = b; Raise(nameof(LinkSteps)); });
+        if (r.Ok && r.Value is { } b) Dispatcher.UIThread.Post(() => { _bot = b; Raise(nameof(LinkStepAdd)); Raise(nameof(FriendCode)); Raise(nameof(HasFriendCode)); });
     }
 
     public void Close()
@@ -468,7 +507,7 @@ public sealed class AccountViewModel : ViewModelBase
     {
         foreach (var p in new[] { nameof(IsConnected), nameof(IsDisconnected), nameof(NavLabel), nameof(SteamId), nameof(CreatedText),
                      nameof(IsSpamLinked), nameof(IsSpamUnlinked), nameof(SpamPseudo), nameof(SpamLinkedText),
-                     nameof(NeedsBackupConsent), nameof(NeedsDeckConsent), nameof(IsBackupOn), nameof(NeedsUsageConsent) }) Raise(p);
+                     nameof(NeedsBackupConsent), nameof(NeedsNewConsent), nameof(NewConsentTitle), nameof(NewConsentText), nameof(IsBackupOn), nameof(NeedsUsageConsent) }) Raise(p);
         RaisePage();
     }
 

@@ -6,11 +6,13 @@ namespace SpamDrafter.Core.Account;
 /// </summary>
 public static class AccountConsent
 {
-    public const int Version = 5;
+    public const int Version = 6;
     /// <summary>Premières versions de l'accord qui décrivent la sauvegarde, puis les statistiques.</summary>
     public const int BackupVersion = 2, StatsVersion = 3;
     /// <summary>Première version qui décrit le suivi de l'utilisation de l'application.</summary>
     public const int UsageVersion = 4;
+    /// <summary>Première version qui décrit la lecture des decks (challenges).</summary>
+    public const int DeckVersion = 5;
 
     public const string Title = "Avant de créer ton compte";
 
@@ -25,8 +27,11 @@ public static class AccountConsent
          "serveur lit les decks qui portent un challenge pour vérifier leurs conditions et attribuer le succès."),
         ("Statistiques, historique et profil",
          "Si tu relies ton compte SPAM, SpamDrafter lit dans le jeu tes statistiques, tes tournois et tes parties, avec le pseudo " +
-         "de tes adversaires : après chaque partie, même quand SpamDrafter est fermé. Il en garde l'historique. Ton profil n'est " +
-         "visible des autres utilisateurs que si tu l'actives ; il montre alors aussi le pseudo de tes adversaires."),
+         "de tes adversaires : après chaque partie, même quand SpamDrafter est fermé. Il en garde l'historique. Les autres " +
+         "utilisateurs peuvent te trouver par ton pseudo SPAM et voir le bandeau de ton profil (image, titre, niveau, rang, vitrines " +
+         "de cartes et de pin's, poussière d'étoile totale) ; pendant un duel contre toi, leur application voit que tu utilises " +
+         "SpamDrafter et entoure ta photo. Le reste (statistiques, parties avec le pseudo de tes adversaires, cartes, tournois, " +
+         "succès) n'est visible que si tu actives ton profil."),
         ("Comment tu utilises SpamDrafter",
          "Une fois connecté, SpamDrafter envoie au serveur son numéro de version, la version de Windows, la langue, la taille de " +
          "l'écran, les onglets ouverts avec le temps passé dans chacun et les boutons utilisés (jamais ce que tu écris). Le serveur " +

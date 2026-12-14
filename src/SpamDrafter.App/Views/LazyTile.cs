@@ -66,7 +66,12 @@ public sealed class LazyTile : Decorator, Avalonia.Rendering.ICustomHitTest
         // Pendant un défilement, une carte survolée reste une image mais s'anime quand même (agrandissement, inclinaison) : reconstruire
         // chaque carte croisée par la souris freinait tout le défilement. La carte vivante (reflets du cadre) revient dès que la liste s'arrête.
         PointerEntered += (_, _) => { _hover = true; _exitPending = false; if (Quiet) Update(); else ImageHover(true); };
-        PointerExited += (_, _) => { _exitPending = true; _exitAt = Environment.TickCount64; ImageHover(false); };
+        PointerExited += (_, _) =>
+        {
+            _exitPending = true; _exitAt = Environment.TickCount64;
+            ImageHover(false);
+            if (_live is not null && ReferenceEquals(Child, _live)) (_live as CardFace ?? _live.FindDescendantOfType<CardFace>())?.SimulateExit();
+        };
         PointerMoved += (_, e) => TiltImage(e);
         lock (All) All.Add(new WeakReference<LazyTile>(this));
     }
@@ -153,10 +158,10 @@ public sealed class LazyTile : Decorator, Avalonia.Rendering.ICustomHitTest
         if (want is not null && want == _image) { ImageHover(_hover && !_exitPending); return; }
         // La souris est déjà sur la carte : elle réagit tout de suite (sinon il faudrait attendre qu'elle bouge), en reprenant
         // l'agrandissement et l'inclinaison de l'image là où ils en étaient (pas de saut).
-        if (_hover && want is not null && want == _live)
+        if (_hover && !_exitPending && want is not null && want == _live)
         {
             if (_live is CardFace face) face.SimulateEnter(wasImage ? scale : 1, ax, ay);
-            else Dispatcher.UIThread.Post(() => { if (_hover && _live?.FindDescendantOfType<CardFace>() is { } f) f.SimulateEnter(); }, DispatcherPriority.Loaded);
+            else Dispatcher.UIThread.Post(() => { if (_hover && !_exitPending && _live?.FindDescendantOfType<CardFace>() is { } f) f.SimulateEnter(); }, DispatcherPriority.Loaded);
         }
     }
 

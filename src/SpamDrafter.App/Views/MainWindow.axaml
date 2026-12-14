@@ -68,7 +68,7 @@
         </Button>
         <!-- Image de profil avec son contour, niveau et poussière d'étoile (compte relié à SPAM). -->
         <Button DataContext="{Binding $parent[Window].((vm:MainViewModel)DataContext).Account}" x:DataType="vm:AccountViewModel" IsVisible="{Binding CanShowStats}"
-                Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).SelectTabCommand}" CommandParameter="8"
+                Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).MyStatsCommand}"
                 ToolTip.Tip="Ton profil : voir tes statistiques" Padding="4,1,10,1" CornerRadius="18" VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Panel Width="32" Height="32">
@@ -607,6 +607,30 @@
   </Border>
   <!-- Progression d'une cuisine : sur toute la fenêtre (barre du haut et barre latérale comprises), rien n'est cliquable derrière pendant le calcul. -->
   <v:CookOverlay x:Name="Cook" ZIndex="100" DataContext="{Binding Generator}" />
+  <!-- Téléchargement des données du jeu : sur toute la fenêtre ; l'application redémarre ensuite toute seule. -->
+  <Border ZIndex="700" Background="#E6120A24" DataContext="{Binding Updater}" x:DataType="vm:UpdaterViewModel" IsVisible="{Binding IsDownloading, FallbackValue=False}">
+    <Border Classes="panel" Width="460" Padding="28,24" HorizontalAlignment="Center" VerticalAlignment="Center" BorderBrush="{StaticResource BrushYellow}" BorderThickness="1.5">
+      <StackPanel Spacing="14">
+        <TextBlock Classes="downloading" Text="✦" FontSize="46" Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" RenderTransformOrigin="50%,50%">
+          <TextBlock.Styles>
+            <Style Selector="TextBlock.downloading">
+              <Style.Animations>
+                <Animation Duration="0:0:2.4" IterationCount="Infinite">
+                  <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /></KeyFrame>
+                  <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="360" /></KeyFrame>
+                </Animation>
+              </Style.Animations>
+            </Style>
+          </TextBlock.Styles>
+        </TextBlock>
+        <TextBlock Text="Téléchargement des données du jeu" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" />
+        <TextBlock Text="{Binding DownloadStep}" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" />
+        <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" Height="10" CornerRadius="5" Foreground="{StaticResource BrushYellow}" Background="#33FFFFFF" />
+        <TextBlock Text="{Binding Progress, StringFormat={}{0} %}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" />
+        <TextBlock Text="SpamDrafter redémarrera tout seul à la fin." FontSize="11" Opacity="0.75" HorizontalAlignment="Center" />
+      </StackPanel>
+    </Border>
+  </Border>
   </Grid>
   </LayoutTransformControl>
 </Window>

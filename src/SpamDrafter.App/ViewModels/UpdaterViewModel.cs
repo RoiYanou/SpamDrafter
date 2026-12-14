@@ -11,7 +11,8 @@ namespace SpamDrafter.App.ViewModels;
 /// <summary>
 /// Mises à jour automatiques (D-013, D-058), depuis la source configurée :
 /// 1. le programme (Velopack) ; 2. s'il est à jour, le paquet de données du jeu (lot B, D-016).
-/// Chaque mise à jour est téléchargée puis installée au redémarrage proposé.
+/// Le programme s'installe au redémarrage proposé ; des données téléchargées sont affichées en plein écran, puis
+/// l'application redémarre toute seule.
 /// Les decks (%APPDATA%\SpamDrafter) et les données (%LOCALAPPDATA%\SpamDrafter\data) sont hors du
 /// dossier du programme : une mise à jour du programme n'y touche pas.
 /// </summary>
@@ -69,6 +70,17 @@ public sealed class UpdaterViewModel : ViewModelBase
     private bool _updateReady;
     public bool UpdateReady { get => _updateReady; private set => Set(ref _updateReady, value); }
 
+    /// <summary>Un paquet de données se télécharge : un voile sur toute la fenêtre le montre.</summary>
+    public bool IsDownloading { get => _downloading; private set => Set(ref _downloading, value); }
+    private bool _downloading;
+    public int Progress { get => _progress; private set => Set(ref _progress, value); }
+    private int _progress;
+    public string DownloadStep { get => _downloadStep; private set => Set(ref _downloadStep, value); }
+    private string _downloadStep = "";
+    /// <summary>Les nouvelles données sont installées : la fenêtre redémarre l'application.</summary>
+    public event Action? DataReady;
+    public bool RestartPending { get; private set; }
+
     public async Task CheckAsync()
     {
         if (!CanCheck) return;
@@ -121,15 +133,39 @@ public sealed class UpdaterViewModel : ViewModelBase
     {
         var label = $"données SPAM {entry.GameVersion} (révision {entry.Revision}, {entry.Size / 1024 / 1024} Mo)";
         Status = $"Téléchargement des {label}…";
+        Progress = 0;
+        DownloadStep = $"Téléchargement des {label}…";
+        IsDownloading = true;
         var done = false;
-        await _data!.DownloadAndInstallAsync(entry, new Progress<int>(p =>
+        try
         {
-            if (!done) Status = p < 50 ? $"Téléchargement des {label}… {p * 2} %" : $"Vérification et installation des données… {(p - 50) * 2} %";
-        }));
-        done = true;
-        _dataInstalled = true;
-        UpdateReady = true;
-        Status = $"Données SPAM {entry.GameVersion} (révision {entry.Revision}) prêtes";
+            await _data!.DownloadAndInstallAsync(entry, new Progress<int>(p =>
+            {
+                if (done) return;
+                Progress = p;
+                DownloadStep = p < 50 ? $"Téléchargement des {label}…" : "Vérification et installation…";
+                Status = DownloadStep + $" {p} %";
+            }));
+            done = true;
+            _dataInstalled = true;
+            UpdateReady = true;
+            Status = $"Données SPAM {entry.GameVersion} (révision {entry.Revision}) prêtes";
+            // Seulement si ce sont bien elles qui seront lues au prochain démarrage (sinon on redémarrerait sans fin).
+            if (_store.FindActive()?.Manifest is { } now && now.GameVersion == entry.GameVersion && now.Revision == entry.Revision)
+            {
+                Progress = 100;
+                DownloadStep = "Données installées. SpamDrafter redémarre…";
+                await Task.Delay(TimeSpan.FromSeconds(1.5));
+                IsDownloading = false;   // une confirmation (deck non sauvegardé) doit rester visible
+                RestartPending = true;
+                DataReady?.Invoke();
+            }
+        }
+        finally
+        {
+            done = true;
+            IsDownloading = false;
+        }
     }
 
     /// <summary>

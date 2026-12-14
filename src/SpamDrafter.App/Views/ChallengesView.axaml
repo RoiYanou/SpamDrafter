@@ -74,7 +74,7 @@
                       <Button Content="▾" Classes="neutral" Padding="9,3" FontSize="12" ToolTip.Tip="Faire un deck avec ce challenge">
                         <Button.Flyout>
                           <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="tight">
-                            <Button Content="Faire un deck avec cette restriction" Classes="primary" Padding="14,8" FontSize="13" Margin="6"
+                            <Button Content="Faire un deck avec cette restriction" Classes="primary" Padding="14,8" FontSize="13" Margin="6" Click="CloseFlyout_Click"
                                     Command="{Binding $parent[UserControl].((vm:ChallengesViewModel)DataContext).OpenEditorCommand}" CommandParameter="{Binding}" x:DataType="vm:ChallengeEntry" />
                           </Flyout>
                         </Button.Flyout>

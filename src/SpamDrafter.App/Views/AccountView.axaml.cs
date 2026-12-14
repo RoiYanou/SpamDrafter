@@ -37,5 +37,16 @@ public partial class AccountView : UserControl
         }
     }
 
+    /// <summary>Copie le code ami du compte « SpamDrafter », pour l'ajouter dans SPAM.</summary>
+    private async void CopyFriendCode_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not AccountViewModel { HasFriendCode: true } vm) return;
+        if (TopLevel.GetTopLevel(this)?.Clipboard is { } presse)
+        {
+            await presse.SetTextAsync(vm.FriendCode);
+            vm.NotifyFriendCopied();
+        }
+    }
+
     private void Panel_PointerPressed(object? sender, PointerPressedEventArgs e) => e.Handled = true;
 }

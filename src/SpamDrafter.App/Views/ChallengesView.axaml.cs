@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia;
+using Avalonia.LogicalTree;
 using SpamDrafter.App.ViewModels;
 
 namespace SpamDrafter.App.Views;
@@ -17,6 +18,13 @@ public partial class ChallengesView : UserControl
             vm.SlicesChanged += () => { Wheel.Slices = vm.Slices; Wheel.InvalidateVisual(); };
             Wheel.Slices = vm.Slices;
         };
+    }
+
+    /// <summary>La bulle du bouton se ferme avant de partir au Deck builder (sinon elle reste affichée sur l'autre onglet).</summary>
+    private void CloseFlyout_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        var popup = (sender as Control)?.FindLogicalAncestorOfType<Avalonia.Controls.Primitives.Popup>();
+        if (popup is not null) Avalonia.Threading.Dispatcher.UIThread.Post(() => popup.IsOpen = false);
     }
 
     /// <summary>Le champ du pourcentage prend le focus dès qu'il apparaît (et sélectionne son texte).</summary>

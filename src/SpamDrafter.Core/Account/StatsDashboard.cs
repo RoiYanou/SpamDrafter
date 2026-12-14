@@ -150,7 +150,7 @@ public sealed record StatsDashboard(
     private static string N(long? v) => v is { } x ? x.ToString("N0") : "—";
     private static string Label(string? r) => r switch { "victoire" => "Victoire", "nul" => "Nul", _ => "Défaite" };
     private static string ColorOf(string? r) => r switch { "victoire" => Win, "nul" => Draw, _ => Loss };
-    private static string ModeName(string m) => m switch { "Ranked" => "Classée", "Tournament" => "Tournoi", "Normal" => "Normale", _ => m };
+    private static string ModeName(string m) => m switch { "Ranked" => "Classée", "Tournament" => "Tournoi", "Normal" => "Normale", "Friend" => "Amicale", _ => m };
 }
 
 internal static class DashboardColors

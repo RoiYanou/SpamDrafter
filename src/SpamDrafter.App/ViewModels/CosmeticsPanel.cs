@@ -96,6 +96,9 @@ public sealed class CosmeticsPanel(AccountClient client, Func<string?> token) : 
         await LoadAsync();
     }
 
+    /// <summary>L'apparence choisie par un autre joueur (son profil se montre comme le sien).</summary>
+    public void Show(Look? look) { _look = look ?? new(); Rebuild(); }
+
     public void Clear() { _owned = Cosmetics.Granted; _look = new(); Status = ""; Rebuild(); }
 
     private void Rebuild()

@@ -49,7 +49,7 @@ public sealed partial class MainViewModel : ViewModelBase
             var dir = FindKnowledgeDirectory() ?? installed?.Directory
                 ?? throw new DirectoryNotFoundException(
                     "Les données du jeu (textes, illustrations) ne sont pas encore installées. " +
-                    (Updater.IsInstalled ? "SpamDrafter les télécharge (progression en haut à droite) ; clique ensuite sur « Redémarrer pour mettre à jour ». " : "") +
+                    (Updater.IsInstalled ? "SpamDrafter les télécharge puis redémarre tout seul. " : "") +
                     "Sans connexion : clique sur « Importer des données… » et choisis un fichier « SpamDrafter-donnees-<version>-r<N>.zip », " +
                     "puis sur « Redémarrer pour mettre à jour ».");
             var kb = KnowledgeBase.Load(dir);
@@ -134,6 +134,7 @@ public sealed partial class MainViewModel : ViewModelBase
             Account.Pins = Pins;
             Account.Profile.DustShown = Pins.ShowDust;
             Account.Profile.PinShowcase = Pins.ShowcaseOf;
+            Account.Profile.AvatarOf = id => Icons.Load(kb, "images/avatars/" + id + ".png", 64);
             Account.Profile.AllCards = kb.Cards.Select(c => (c.Id, kb.CardName(c))).ToList();
             Account.Profile.TalentTotal = kb.Cards.Sum(c => c.Talents.Count);
             Account.Profile.RankOf = stars => kb.RankFor(stars) is { } rank ? new SpamDrafter.Core.Account.RankShown(kb.Text(rank.NameKey), rank.Icon) : null;
@@ -600,6 +601,16 @@ public sealed partial class MainViewModel : ViewModelBase
         else Account.OpenCommand.Execute(null);
     });
     private RelayCommand? _accountButton;
+
+    /// <summary>Le bouton du bandeau (image, niveau, poussière) : toujours « Mes statistiques », même depuis le profil d'un autre.</summary>
+    public RelayCommand MyStatsCommand => _myStats ??= new RelayCommand(_ =>
+    {
+        var there = SelectedTab == 8;
+        SelectTabCommand.Execute("8");
+        if (there && SelectedTab == 8) Account.EnterStats();
+        if (SelectedTab == 8) Account.ScrollStatsToTop();
+    });
+    private RelayCommand? _myStats;
 
     public RelayCommand SelectTabCommand => _selectTab ??= new RelayCommand(p =>
     {

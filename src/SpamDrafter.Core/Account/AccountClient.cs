@@ -148,13 +148,19 @@ public sealed class AccountClient
         CallAsync(HttpMethod.Post, "/moi/profil/actualiser", token, null, _ => Task.FromResult(true), ct);
 
     public Task<AccountResult<List<FoundPlayer>>> SearchPlayersAsync(string token, string name, CancellationToken ct = default) =>
-        GetAsync<List<FoundPlayer>>(token, "/joueurs?pseudo=" + Uri.EscapeDataString(name), ct);
+        GetAsync<List<FoundPlayer>>(token, "/joueurs?pseudo=" + Uri.EscapeDataString(name) + "&prives=1", ct);
 
     public Task<AccountResult<List<Achievement>>> MyAchievementsAsync(string token, CancellationToken ct = default) =>
         GetAsync<List<Achievement>>(token, "/moi/succes", ct);
 
     public Task<AccountResult<PublicProfile>> PlayerProfileAsync(string token, string id, CancellationToken ct = default) =>
-        GetAsync<PublicProfile>(token, "/joueurs/" + Uri.EscapeDataString(id), ct);
+        GetAsync<PublicProfile>(token, "/joueurs/" + Uri.EscapeDataString(id) + "?prives=1", ct);
+
+    public Task<AccountResult<List<MatchRecord>>> PlayerMatchesAsync(string token, string id, DateTimeOffset? before, CancellationToken ct = default) =>
+        GetAsync<List<MatchRecord>>(token, "/joueurs/" + Uri.EscapeDataString(id) + "/parties" + (before is { } d ? "?avant=" + Uri.EscapeDataString(d.UtcDateTime.ToString("O")) : ""), ct);
+
+    public Task<AccountResult<DuelOpponent>> DuelOpponentAsync(string token, string pseudo, CancellationToken ct = default) =>
+        GetAsync<DuelOpponent>(token, "/duel/adversaire?pseudo=" + Uri.EscapeDataString(pseudo), ct);
 
     /// <summary>Envoie le journal des usages (accord version 4).</summary>
     public Task<AccountResult<bool>> SendEventsAsync(string token, string version, IReadOnlyList<UsageEvent> events, CancellationToken ct = default) =>

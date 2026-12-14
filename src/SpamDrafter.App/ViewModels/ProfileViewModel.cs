@@ -4,33 +4,14 @@ using SpamDrafter.Core.Account;
 
 namespace SpamDrafter.App.ViewModels;
 
-public sealed record StatLine(string Label, string Value)
-{
-    /// <summary>Image de la base affichée devant la valeur (icône de rang).</summary>
-    public string? ImagePath { get; init; }
-}
-
 public sealed record MatchLine(string Result, string Header, string Mine, string Theirs)
 {
     public string ResultColor => Result switch { "Victoire" => StatsDashboard.Win, "Nul" => StatsDashboard.Draw, _ => StatsDashboard.Loss };
 }
 
-/// <summary>Une fiche affichée : la sienne ou celle d'un autre joueur.</summary>
-public sealed record ProfileSheet(
-    string Name, string ReadText,
-    IReadOnlyList<StatLine> Stats, IReadOnlyList<StatLine> Cards, IReadOnlyList<StatLine> Tournaments)
+/// <summary>Le joueur montré : son pseudo et son image de profil.</summary>
+public sealed record ProfileSheet(string Name)
 {
-    /// <summary>Succès obtenus (fiche d'un autre joueur).</summary>
-    public IReadOnlyList<AchievementLine> Achievements { get; init; } = [];
-    public bool HasAchievements => Achievements.Count > 0;
-    /// <summary>Pin's possédés par rareté et vitrine (fiche d'un autre joueur).</summary>
-    public IReadOnlyList<PinCount> PinCounts { get; init; } = [];
-    public IReadOnlyList<ShowcaseSlot> Showcase { get; init; } = [];
-    public bool HasPins => PinCounts.Count > 0;
-    public string TitleText { get; init; } = "";
-    public IReadOnlyList<MasteryCard> MasteryCards { get; init; } = [];
-    public bool HasMasteryCards => MasteryCards.Count > 0;
-    /// <summary>Identifiant de l'image de profil dans SPAM.</summary>
     public string? Avatar { get; init; }
 }
 
@@ -76,7 +57,9 @@ public sealed class AchievementGroup(string name, IReadOnlyList<AchievementLine>
 public sealed record MasteryCard(int Slot, string? CardId, string Name, int Level)
 {
     public bool Empty => CardId is null;
-    public string Hint => CardId is null ? "Choisir une carte à montrer" : $"{Name} · maîtrise niveau {Level}";
+    /// <summary>Vitrine d'un autre joueur : un emplacement vide n'invite pas à choisir.</summary>
+    public bool ReadOnly { get; init; }
+    public string? Hint => CardId is not null ? $"{Name} · maîtrise niveau {Level}" : ReadOnly ? null : "Choisir une carte à montrer";
     public string Caption => CardId is null ? "" : $"Niv. {Level}";
 }
 
@@ -131,9 +114,46 @@ public sealed class ProfileViewModel : ViewModelBase
         SearchCommand = new RelayCommand(_ => _ = SearchAsync());
         OpenPlayerCommand = new RelayCommand(p => { if (p is FoundPlayer f) _ = OpenPlayerAsync(f); });
         BackCommand = new RelayCommand(_ => Other = null);
+        RefreshOtherCommand = new RelayCommand(_ => _ = RefreshOtherAsync(), _ => !_otherRefreshing);
+        ReloadCommand = RefreshCommand;
     }
 
     public RelayCommand RefreshCommand { get; }
+    /// <summary>Relit le profil ouvert (ce que le serveur en sait : il est tenu à jour après chaque partie).</summary>
+    public RelayCommand RefreshOtherCommand { get; }
+    /// <summary>Le bouton « Actualiser » de la page : son propre profil, ou celui qu'on consulte.</summary>
+    public RelayCommand ReloadCommand { get; private set; }
+    private bool _otherRefreshing;
+    private FoundPlayer? _opened;
+
+    // ----- La même page pour soi et pour un joueur recherché -----
+    /// <summary>L'identifiant SPAM du joueur montré quand ce n'est pas le sien.</summary>
+    private string? _otherId;
+    public bool IsOwn => _otherId is null;
+    /// <summary>Profil privé d'un autre : seul le bandeau se montre.</summary>
+    public bool IsPrivate { get; private set; }
+    public bool ShowDetails => !IsPrivate;
+    public string PrivateText => "Profil trouvé : ce joueur a choisi de le garder privé. Seul son bandeau est visible.";
+    public string MonthsNote => IsOwn ? "Vert : victoires. Rouge : le reste. Depuis que ton compte est relié." : "Vert : victoires. Rouge : le reste.";
+    public string HeadName => Mine?.Name ?? "";
+
+    /// <summary>L'image de profil SPAM (donnée par l'application).</summary>
+    public Func<string?, Avalonia.Media.Imaging.Bitmap?> AvatarOf { get; set; } = _ => null;
+    public Avalonia.Media.Imaging.Bitmap? AvatarImage => Mine?.Avatar is { } id ? AvatarOf(id) : null;
+    public bool HasAvatar => AvatarImage is not null;
+    public bool NoAvatar => AvatarImage is null;
+
+    // Vitrine et compteurs de pin's : les siens viennent de l'onglet Pin's, ceux d'un autre de son profil.
+    public IReadOnlyList<ShowcaseSlot> PinSlots { get => _pinSlots; set => Set(ref _pinSlots, value); }
+    private IReadOnlyList<ShowcaseSlot> _pinSlots = [];
+    /// <summary>Sur le profil d'un autre, cliquer ne fait rien ; sans commande, le bouton serait désactivé et le pin's ne réagirait plus à la souris.</summary>
+    public RelayCommand PickPinCommand { get; set; } = new(_ => { });
+    public Donut? PinDonut { get => _pinDonut; set => Set(ref _pinDonut, value); }
+    private Donut? _pinDonut;
+    public IReadOnlyList<PinCount> PinCounts { get => _pinCounts; set => Set(ref _pinCounts, value); }
+    private IReadOnlyList<PinCount> _pinCounts = [];
+    /// <summary>Le cercle « Pin's obtenus » d'un autre joueur, depuis ses points (donné par l'application).</summary>
+    public Func<long, Donut?> PinDonutOf { get; set; } = _ => null;
 
     /// <summary>Titre, vitrine et autres cosmétiques du joueur.</summary>
     public CosmeticsPanel Look { get; }
@@ -388,7 +408,7 @@ public sealed class ProfileViewModel : ViewModelBase
     private RelayCommand? _pickCard, _chooseCard, _removeCard, _closeCards;
     public RelayCommand PickCardCommand => _pickCard ??= new RelayCommand(p =>
     {
-        if (p is not MasteryCard slot) return;
+        if (p is not MasteryCard slot || !IsOwn) return;
         CardChoices.Clear();
         var others = _cardShowcase.Where((_, i) => i != slot.Slot).ToHashSet();
         // Les cartes du joueur : sa collection, plus celles qu'il a jouées.
@@ -417,7 +437,15 @@ public sealed class ProfileViewModel : ViewModelBase
     }
 
     // ----- Les miennes -----
-    public ProfileSheet? Mine { get => _mine; private set { if (Set(ref _mine, value)) Raise(nameof(HasMine)); } }
+    public ProfileSheet? Mine
+    {
+        get => _mine;
+        private set
+        {
+            if (!Set(ref _mine, value)) return;
+            foreach (var n in new[] { nameof(HasMine), nameof(HeadName), nameof(AvatarImage), nameof(HasAvatar), nameof(NoAvatar) }) Raise(n);
+        }
+    }
     private ProfileSheet? _mine;
     public bool HasMine => Mine is not null;
     private ProfileSummary? _mineSummary;
@@ -433,8 +461,15 @@ public sealed class ProfileViewModel : ViewModelBase
         CardDonuts = _mineSummary is { } m
             ? [new("Cartes", m.CardCount ?? 0, AllCards.Count, "#FFD84D"), new("Talents", m.Talents ?? 0, TalentTotal, "#FF9AE0")]
             : [];
-        Table.Set(AllCards.Select(c => (played.TryGetValue(c.Id, out var p) ? new CardRow(c.Name, p.Games ?? 0, p.Wins ?? 0) : new CardRow(c.Name, 0, 0))
-            with { Id = c.Id, Xp = _mastery.GetValueOrDefault(c.Id) }).ToList());
+        // Le jeu ne compte que les cartes les plus jouées : les parties gardées complètent. Jamais jouée : pas affichée.
+        var kept = _mineMatches.SelectMany(m => (m.Cards ?? []).Select(c => (c.Card, Won: m.Result == "victoire"))).Where(x => x.Card is not null)
+            .GroupBy(x => x.Card!).ToDictionary(g => g.Key, g => (Games: (long)g.Count(), Wins: (long)g.Count(x => x.Won)));
+        Table.Set(AllCards.Select(c =>
+        {
+            var (games, wins) = kept.GetValueOrDefault(c.Id);
+            if (played.TryGetValue(c.Id, out var p) && (p.Games ?? 0) >= games) (games, wins) = (p.Games ?? 0, p.Wins ?? 0);
+            return new CardRow(c.Name, games, wins) with { Id = c.Id, Xp = _mastery.GetValueOrDefault(c.Id) };
+        }).Where(r => r.Games > 0 || r.Xp > 0).ToList());
     }
     /// <summary>Les parties affichées : cinq, puis dix de plus à chaque fois.</summary>
     public ObservableCollection<MatchLine> ShownMatches { get; } = new();
@@ -479,7 +514,7 @@ public sealed class ProfileViewModel : ViewModelBase
         _visible = r.Value.Visible;
         Raise(nameof(IsPublic));
         _mineSummary = r.Value.Summary;
-        Mine = r.Value.Summary is { } s ? Sheet(s, r.Value.ReadAt) : null;
+        Mine = r.Value.Summary is { } s ? Sheet(s) : null;
         MatchesTitle = r.Value.Matches > 0 ? $"Historique ({r.Value.Matches} partie{(r.Value.Matches > 1 ? "s" : "")} gardée{(r.Value.Matches > 1 ? "s" : "")})" : "";
         Status = Mine is null ? "Tes statistiques arrivent : le compte « SpamDrafter » les lit dans la minute. Clique sur « Actualiser » ensuite." : "";
         var m = await _client.MyMatchesAsync(token, null);
@@ -503,7 +538,7 @@ public sealed class ProfileViewModel : ViewModelBase
         var page = first;
         for (var i = 0; i < 100 && page is { Count: PageSize }; i++)
         {
-            page = (await _client.MyMatchesAsync(token, page[^1].Date)).Value;
+            page = (await MatchesAsync(token, page[^1].Date)).Value;
             if (page is not null) all.AddRange(page);
         }
         if (_token() != token) return;
@@ -511,6 +546,9 @@ public sealed class ProfileViewModel : ViewModelBase
         foreach (var bar in MonthBar.Build(all, DateTime.Today)) Months.Add(bar);
         Raise(nameof(HasMonths));
     }
+
+    private Task<AccountResult<List<MatchRecord>>> MatchesAsync(string token, DateTimeOffset? before) =>
+        _otherId is { } id ? _client.PlayerMatchesAsync(token, id, before) : _client.MyMatchesAsync(token, before);
 
     private async Task RefreshAsync()
     {
@@ -525,7 +563,7 @@ public sealed class ProfileViewModel : ViewModelBase
     private async Task MoreAsync()
     {
         _shownMatches += MoreMatches;
-        if (_shownMatches > Matches.Count && _serverHasMore && _token() is { } token && _oldest is { } d) Add((await _client.MyMatchesAsync(token, d)).Value);
+        if (_shownMatches > Matches.Count && _serverHasMore && _token() is { } token && _oldest is { } d) Add((await MatchesAsync(token, d)).Value);
         else ShowMatches();
     }
 
@@ -553,11 +591,11 @@ public sealed class ProfileViewModel : ViewModelBase
     public ObservableCollection<FoundPlayer> Found { get; } = new();
     public string SearchStatus { get => _searchStatus; private set => Set(ref _searchStatus, value); }
     private string _searchStatus = "";
-    public ProfileSheet? Other { get => _other; private set { if (Set(ref _other, value)) { Raise(nameof(HasOther)); Raise(nameof(IsSearching)); } } }
-    private ProfileSheet? _other;
+    /// <summary>Le profil ouvert depuis la recherche : la même page que la sienne.</summary>
+    public ProfileViewModel? Other { get => _other; private set { if (Set(ref _other, value)) { Raise(nameof(HasOther)); Raise(nameof(IsSearching)); } } }
+    private ProfileViewModel? _other;
     public bool HasOther => Other is not null;
     public bool IsSearching => Other is null;
-    public ObservableCollection<MatchLine> OtherMatches { get; } = new();
 
     private async Task SearchAsync()
     {
@@ -565,32 +603,71 @@ public sealed class ProfileViewModel : ViewModelBase
         var r = await _client.SearchPlayersAsync(token, Query.Trim());
         Found.Clear();
         foreach (var f in r.Value ?? []) Found.Add(f);
-        SearchStatus = !r.Ok ? "Recherche impossible pour le moment."
-            : Found.Count == 0 ? "Aucun joueur avec un profil visible ne porte ce pseudo." : "";
+        SearchStatus = r.Status == AccountCallStatus.TooManyAttempts ? "Trop de recherches d'affilée : patiente un peu."
+            : !r.Ok ? "Recherche impossible pour le moment."
+            : Found.Count == 0 ? "Aucun joueur de SpamDrafter ne porte ce pseudo." : "";
     }
 
-    private async Task OpenPlayerAsync(FoundPlayer player)
+    private async Task RefreshOtherAsync()
+    {
+        if (_opened is not { } player || Other is not { } shown || _otherRefreshing) return;
+        _otherRefreshing = true;
+        RefreshOtherCommand.RaiseCanExecuteChanged();
+        await OpenPlayerAsync(player, shown._tab);
+        await Task.Delay(TimeSpan.FromSeconds(5));   // pas de rafale de clics
+        _otherRefreshing = false;
+        RefreshOtherCommand.RaiseCanExecuteChanged();
+    }
+
+    private async Task OpenPlayerAsync(FoundPlayer player, string tab = "Games")
     {
         if (_token() is not { } token) return;
         var r = await _client.PlayerProfileAsync(token, player.Id);
-        if (!r.Ok || r.Value?.Summary is not { } s) { SearchStatus = "Ce profil n'est plus visible."; return; }
-        OtherMatches.Clear();
-        foreach (var m in r.Value.Matches ?? []) OtherMatches.Add(Line(m));
-        Other = Sheet(s, r.Value.ReadAt) with
+        if (r.Status == AccountCallStatus.TooManyAttempts) { SearchStatus = "Trop de profils ouverts d'affilée : patiente un peu."; return; }
+        if (!r.Ok || r.Value?.Summary is null) { SearchStatus = "Ce profil n'est plus visible."; Other = null; return; }
+        var other = new ProfileViewModel(_client, _token)
         {
-            Achievements = (r.Value.Achievements ?? []).Where(a => a.Obtained is { Count: > 0 }).Select(Line).ToList(),
-            PinCounts = r.Value.Pins is { } pins ? PinsViewModel.CountsOf(pins) : [],
-            Showcase = r.Value.Pins is { } shown ? PinShowcase(shown) : [],
-            TitleText = Cosmetics.TitleName(r.Value.Look),
-            MasteryCards = (r.Value.Mastery ?? []).Select((c, i) => Shown(c.Card, i, c.Xp)).ToList(),
+            _otherId = player.Id, CardName = CardName, TalentName = TalentName, ElementName = ElementName, RankOf = RankOf,
+            _tab = tab, ReloadCommand = RefreshOtherCommand, AllCards = AllCards, TalentTotal = TalentTotal, AvatarOf = AvatarOf, PinShowcase = PinShowcase, PinDonutOf = PinDonutOf,
         };
+        await other.ShowOtherAsync(token, r.Value);
+        _opened = player;
+        SearchStatus = "";
+        Other = other;
+    }
+
+    /// <summary>Remplit la page avec le profil d'un autre joueur, comme la sienne.</summary>
+    private async Task ShowOtherAsync(string token, PublicProfile p)
+    {
+        var s = p.Summary!;
+        IsPrivate = p.Private;
+        Look.Show(p.Look);
+        _mastery = (p.Cards ?? p.Mastery ?? []).GroupBy(c => c.Card).ToDictionary(g => g.Key, g => g.First().Xp);
+        CardShowcase.Clear();
+        var shown = p.Mastery ?? [];
+        for (var i = 0; i < Mastery.ShowcaseSize; i++)
+            CardShowcase.Add((i < shown.Count ? Shown(shown[i].Card, i, shown[i].Xp) : Shown(null, i, 0)) with { ReadOnly = true });
+        var filled = p.Pins is { } pins ? PinShowcase(pins) : [];
+        PinSlots = Enumerable.Range(0, Mastery.ShowcaseSize).Select(i => i < filled.Count ? filled[i] : new ShowcaseSlot(i) { ReadOnly = true }).ToList();
+        _earned = p.Earned;
+        _mineSummary = s;
+        Mine = Sheet(s);
+        RebuildDashboard();
+        if (p.Private) return;
+        PinCounts = p.Pins is { } counted ? PinsViewModel.CountsOf(counted) : [];
+        PinDonut = p.PinPoints is { } points ? PinDonutOf(points) : null;
+        foreach (var g in Group(p.Achievements ?? [])) Achievements.Add(g);
+        ShowDone();
+        MatchesTitle = "Historique";
+        Add(p.Matches?.ToList());
+        await LoadMonthsAsync(token, p.Matches?.ToList());
     }
 
     /// <summary>Déconnexion : rien ne reste affiché.</summary>
     public void Clear()
     {
         Mine = null; Dashboard = null; _mineSummary = null; _mineMatches.Clear(); Other = null; _oldest = null; _visible = false; HasMore = false;
-        Look.Clear(); ShownMatches.Clear(); CardDonuts = []; Table.Set([]); Matches.Clear(); OtherMatches.Clear(); Found.Clear(); Achievements.Clear(); DoneAchievements.Clear(); Months.Clear(); Raise(nameof(HasMonths)); Raise(nameof(HasPendingRewards)); _earned = null; Raise(nameof(EarnedText)); Raise(nameof(EarnedNumber)); SelectedGroup = null; AchievementsStatus = ""; Raise(nameof(HasAchievementCount));
+        Look.Clear(); ShownMatches.Clear(); CardDonuts = []; Table.Set([]); Matches.Clear(); Found.Clear(); Achievements.Clear(); DoneAchievements.Clear(); Months.Clear(); Raise(nameof(HasMonths)); Raise(nameof(HasPendingRewards)); _earned = null; Raise(nameof(EarnedText)); Raise(nameof(EarnedNumber)); SelectedGroup = null; AchievementsStatus = ""; Raise(nameof(HasAchievementCount));
         Query = ""; Status = ""; SearchStatus = ""; MatchesTitle = "";
         _mastery = new(); _pending = new(); _cardShowcase = new string?[Mastery.ShowcaseSize]; ShowCardShowcase(); ClosePicker();
         Raise(nameof(IsPublic));
@@ -599,28 +676,7 @@ public sealed class ProfileViewModel : ViewModelBase
     // ----- Mise en forme -----
     private static string N(long? v) => v?.ToString("N0") ?? "—";
 
-    private ProfileSheet Sheet(ProfileSummary s, DateTimeOffset? readAt)
-    {
-        var stats = new List<StatLine>
-        {
-            RankOf(s.Stars) is { } rank ? new("Rang", $"{rank.Name} ({N(s.Stars)} ★)") { ImagePath = rank.ImagePath } : new("Étoiles", N(s.Stars)),
-            new("Classement", s.Rank is > 0 ? "#" + s.Rank : "—"), new("Niveau", N(s.Level)),
-            new("Victoires", N(s.Victories)), new("Défaites", N(s.Defeats)), new("Parties jouées", N(s.GamesPlayed)),
-            new("Parties de la saison", N(s.SeasonGames)), new("Cartes", N(s.CardCount)), new("Talents débloqués", N(s.Talents)),
-        };
-        var cards = (s.MostPlayed ?? []).Select(c => new StatLine(Card(c.Card), $"{N(c.Games)} parties, {N(c.Wins)} victoires")).ToList();
-        var t = new List<StatLine>();
-        if (s.Tournaments is { } x)
-        {
-            var (second, third, _) = StatsDashboard.Places(x);
-            t.Add(new("Tournois joués", N(x.Played)));
-            t.Add(new("Meilleure place", x.BestPlacement is > 0 ? x.BestPlacement + "ᵉ" : "—"));
-            t.Add(new("3ᵉ / 2ᵉ / 1ʳᵉ place", $"{N(third)} / {N(second)} / {N(x.Won)}"));
-            foreach (var r in (x.Recent ?? []).Take(10))
-                t.Add(new(StatsDashboard.TournamentName(r), $"{N(r.Placement)}ᵉ sur {N(r.Players)}"));
-        }
-        return new(s.Name ?? "?", readAt is { } at ? $"Lu dans le jeu le {at.ToLocalTime():dd/MM à HH:mm}" : "", stats, cards, t) { Avatar = s.Avatar };
-    }
+    private static ProfileSheet Sheet(ProfileSummary s) => new(s.Name ?? "?") { Avatar = s.Avatar };
 
     private string Card(string? id) => (id is null ? null : CardName(id)) ?? "Carte inconnue";
 
@@ -629,6 +685,6 @@ public sealed class ProfileViewModel : ViewModelBase
 
     private MatchLine Line(MatchRecord m) => new(
         m.Result switch { "victoire" => "Victoire", "nul" => "Nul", _ => "Défaite" },
-        $"contre {m.Opponent ?? "?"} · {m.Mode switch { "Ranked" => "Classée", "Tournament" => "Tournoi", "Normal" => "Normale", _ => m.Mode }} · {m.Date.ToLocalTime():dd/MM/yyyy HH:mm}",
+        $"contre {m.Opponent ?? "?"} · {m.Mode switch { "Ranked" => "Classée", "Tournament" => "Tournoi", "Normal" => "Normale", "Friend" => "Amicale", _ => m.Mode }} · {m.Date.ToLocalTime():dd/MM/yyyy HH:mm}",
         Team(m.Cards), "En face : " + Team(m.OpponentCards));
 }

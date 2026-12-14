@@ -120,9 +120,9 @@ public sealed class CompteTests : IDisposable
     }
 
     [Fact]
-    public void Accord_version_5_et_textes_presents()
+    public void Accord_version_6_et_textes_presents()
     {
-        Assert.Equal(5, AccountConsent.Version);
+        Assert.Equal(6, AccountConsent.Version);
         Assert.All(AccountConsent.Sections, s => { Assert.NotEmpty(s.Heading); Assert.NotEmpty(s.Text); });
         Assert.Contains(AccountConsent.Sections, s => s.Text.Contains("supprimer", StringComparison.OrdinalIgnoreCase));
     }

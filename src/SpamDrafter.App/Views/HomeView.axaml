@@ -112,8 +112,9 @@
   </Grid>
     <!-- Carte du jour en grand : excellente qualité, reflet holographique ; un clic en dehors ferme la fenêtre. -->
     <Border x:Name="ZoomBackdrop" Background="#B0120A24" IsVisible="{Binding ZoomOpen}">
-      <Viewbox StretchDirection="DownOnly" Margin="12">
-      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <Viewbox StretchDirection="DownOnly" Margin="12" ClipToBounds="False">
+      <!-- De l'air sur les côtés : la carte inclinée et son contour dépassent de ses 400 pixels. -->
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Margin="48,8">
         <TextBlock Text="Carte du jour" Classes="title glow" FontSize="24" Foreground="{StaticResource BrushTitleText}" HorizontalAlignment="Center" />
         <Border x:Name="ZoomBox" Width="400" Height="590" Background="Transparent">
           <v:CardFace Item="{Binding CardOfDay}" ImageOverride="{Binding CardOfDayImage}" Credit="{Binding CardOfDayCredit}" CreditCommand="{Binding OpenArtistCommand}" ShowName="True" ShowElement="False"
