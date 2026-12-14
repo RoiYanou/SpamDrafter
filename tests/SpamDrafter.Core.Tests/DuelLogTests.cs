@@ -30,6 +30,15 @@ public class DuelLogTests
     }
 
     [Fact]
+    public void Duel_amical_l_adversaire_est_connu()
+    {
+        var l = new DuelLog();
+        l.Feed("""<color=#2962FF>[Matchmaker]</color> OnMatchFriendStarted : [{"matchId":"match-9","ticket":"SECRET","opponent":{"username":"Ami","stars":32,"rank":5033}}]""");
+        l.Feed("OnConnectedServer -> ConnectToGame(match-9) mode=Friends");
+        Assert.Equal("Ami", l.Current!.Opponent);
+    }
+
+    [Fact]
     public void Entrainement_sans_adversaire()
     {
         var l = new DuelLog();

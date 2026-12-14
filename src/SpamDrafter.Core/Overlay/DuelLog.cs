@@ -14,7 +14,7 @@ public enum DuelPhase { None, Loading, Board, Summary }
 /// <summary>
 /// Lit, ligne après ligne, le journal du jeu (<c>Player.log</c>) pour savoir si un duel est en cours. Début : « ConnectToGame » ;
 /// fin : « OnGameEnd » ou « OnGameEndTraining » (secours : « [Network] Disconnect »). Le pseudo, les étoiles et le rang de l'adversaire
-/// viennent de « OnMatchStarted », qui précède le début. Le ticket de connexion de cette ligne n'est jamais gardé.
+/// viennent de « OnMatchStarted » (« OnMatchFriendStarted » en amical), qui précède le début. Le ticket de connexion de cette ligne n'est jamais gardé.
 /// </summary>
 public sealed partial class DuelLog
 {
@@ -27,6 +27,10 @@ public sealed partial class DuelLog
     [GeneratedRegex(@"\[GameClient\](</color>)?\s+OnGameStart\b")]
     private static partial Regex Start();
 
+    // « OnMatchStarted » (duel trouvé), « OnMatchFriendStarted » (duel amical)…
+    [GeneratedRegex(@"\bOnMatch[A-Za-z]*Started\b")]
+    private static partial Regex Found();
+
     private DuelInfo? _pending;
 
     /// <summary>Chargement dès « ConnectToGame », plateau dès « OnGameStart », résumé dès « OnGameEnd », fin à « [Network] Disconnect ».</summary>
@@ -37,7 +41,7 @@ public sealed partial class DuelLog
 
     public DuelChange Feed(string line)
     {
-        if (line.Contains("OnMatchStarted", StringComparison.Ordinal)) { _pending = Opponent(line); return DuelChange.None; }
+        if (Found().IsMatch(line)) { _pending = Opponent(line); return DuelChange.None; }
         if (Connect().Match(line) is { Success: true } m)
         {
             var id = m.Groups["id"].Value;
