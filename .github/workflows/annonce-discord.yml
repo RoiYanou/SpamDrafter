@@ -1,0 +1,35 @@
+name: Annonce Discord
+
+# À chaque nouvelle version publiée, envoie ses notes dans le salon Discord.
+# Le nom et l'image affichés sont ceux du webhook réglé sur Discord.
+on:
+  release:
+    types: [published]
+  # Bouton « Run workflow » de l'onglet Actions : renvoie l'annonce d'une version.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Étiquette de la version (ex. v2.0.0)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  annonce:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Envoyer les nouveautés
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          VERSION: ${{ github.event.release.tag_name || inputs.version }}
+        run: |
+          # Discord refuse un message de plus de 2000 caractères : les notes trop longues sont coupées.
+          gh release view "$VERSION" -R "$GITHUB_REPOSITORY" --json body,url |
+            jq '{
+              content: ((if (.body | length) > 1800 then .body[0:1800] + "…" else .body end) + "\n\n[Télécharger](<" + .url + ">)"),
+              allowed_mentions: { parse: [] }
+            }' > message.json
+          curl -sSf -H "Content-Type: application/json" -d @message.json "$WEBHOOK"
