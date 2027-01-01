@@ -143,10 +143,16 @@ public sealed class CardSheet
         public bool Random { get; set; }
         /// <summary>Lancers par tour de la capacité (un bonus qui reste s'accumule à chaque lancer).</summary>
         public double PerTurn { get; set; }
+        /// <summary>Capacité à choix dont ce bonus est une option (null si la capacité n'a pas d'options). <see cref="PerTurn"/> est déjà
+        /// divisé par <see cref="Options"/> : pour une seule option utile, multiplier par <see cref="Options"/>.</summary>
+        public string? Group { get; set; }
+        public int Options { get; set; } = 1;
     }
+    private string? _choiceGroup;
+    private int _choiceOptions = 1;
     private readonly Dictionary<string, TargetedGift> _targeted = new();
     public IReadOnlyCollection<TargetedGift> TargetedGifts => _targeted.Values;
-    private TargetedGift Package() => _targeted.TryGetValue(_abilityId, out var g) ? g : _targeted[_abilityId] = new TargetedGift { Ability = _abilityId, Random = _randomAlly, PerTurn = _perTurn };
+    private TargetedGift Package() => _targeted.TryGetValue(_abilityId, out var g) ? g : _targeted[_abilityId] = new TargetedGift { Ability = _abilityId, Random = _randomAlly, PerTurn = _perTurn, Group = _choiceGroup, Options = _choiceOptions };
     private double _perTurn;
     /// <summary>Nombre de fois que la capacité en cours de lecture est jouée par lancer (écho répété dans une chaîne : Enroulement de
     /// liane frappe une fois puis trois échos). S'applique aux dégâts et aux soins.</summary>
@@ -633,7 +639,8 @@ public sealed class CardSheet
         if (a.FreezeOnlyOnCrit && (a.Passives.Any() || a.Actions.Any(x => kb.Effect(x.Effect)?.Class is "EffectAddCooldown"))) ControlOnCrit = true;
         // 🔒 Effet lors d'un coup critique : Tox posés seulement sur critique (freezeOnlyOnCrit), ou action à condition
         // « was_critick » / « was_critick_previous_hit ».
-        if ((a.FreezeOnlyOnCrit && (a.Passives.Any() || a.Actions.Count > 1))
+        var poisonOnCrit = a.PoisonOnlyOnCrit && a.Passives.Any(p => kb.Tox(p)?.StatusType == "Poisoned");   // 1.34
+        if ((a.FreezeOnlyOnCrit && (a.Passives.Any() || a.Actions.Count > 1)) || poisonOnCrit
             || a.Actions.Any(x => x.Condition is "was_critick" or "was_critick_previous_hit"))
         {
             EffectOnCrit = true;
@@ -648,7 +655,9 @@ public sealed class CardSheet
             // 🔒 Raté : tirage seulement pour les actions qui l'utilisent (useMissRoll), chance de la capacité.
             if (a.ChanceOfMiss > 0 && a.Actions.Any(x => x.UseMissRoll && !(kb.Rules132 && kb.Effect(x.Effect)?.Class == "EffectDamageAll"))) MissChance = Math.Max(MissChance, a.ChanceOfMiss);   // 1.32 : une attaque sur tout le plateau ne rate jamais
             // 🔒 Poison à chaque coup : Tox de départ + Tox porté par la capacité (% des PV max de la cible, 6 tours).
-            var pct = _innatePoison + a.Passives.Select(kb.Tox).Where(t => t?.StatusType == "Poisoned").Sum(t => t!.Value);
+            // 🔒 1.34 « poisonOnlyOnCrit » : compté selon la chance qu'au moins un coup de l'attaque soit critique.
+            var poisonChance = poisonOnCrit ? 1 - Math.Pow(1 - Math.Clamp(a.ChanceOfCrit, 0, 100) / 100, Math.Max(1, lines)) : 1;
+            var pct = _innatePoison + a.Passives.Select(kb.Tox).Where(t => t?.StatusType == "Poisoned").Sum(t => t!.Value) * poisonChance;
             if (pct > 0)
             {
                 var upkeep = Math.Min(1.0, 6.0 / Math.Max(1, a.Cooldown) * (perTurn > 0 ? 1 : 0));
@@ -663,7 +672,12 @@ public sealed class CardSheet
             if (!kb.HasAbility(chain.Key)) continue;
             var before = _repeat;
             if (a.Target != "ChoiceSelector") _repeat *= chain.Count();
+            // Les bonus donnés à une carte visée gardent le groupe de choix : c'est le joueur qui choisit l'option, le Cuisinier
+            // répartit les lancers entre les options qui servent (et non plus une part égale pour chacune).
+            var (group0, options0) = (_choiceGroup, _choiceOptions);
+            if (a.Target == "ChoiceSelector") { _choiceGroup = a.Id; _choiceOptions = options; }
             Walk(kb, kb.Ability(chain.Key), perTurn / options, seen, startOfGame);
+            (_choiceGroup, _choiceOptions) = (group0, options0);
             _repeat = before;
         }
         foreach (var id in a.ComboAbilities)

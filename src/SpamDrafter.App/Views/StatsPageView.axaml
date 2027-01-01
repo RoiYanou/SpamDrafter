@@ -55,7 +55,7 @@
                                 Command="{Binding $parent[ItemsControl].((vm:ProfileViewModel)DataContext).OpenPlayerCommand}" CommandParameter="{Binding}">
                           <StackPanel Orientation="Horizontal" Spacing="10">
                             <TextBlock Text="{Binding Name}" />
-                            <TextBlock Text="🔒 profil privé" IsVisible="{Binding Private}" FontSize="11" Opacity="0.7" VerticalAlignment="Center" />
+                            <v:IcoLabel  IsVisible="{Binding Private}" FontSize="11" Opacity="0.7" VerticalAlignment="Center" Label="🔒 profil privé" />
                           </StackPanel>
                         </Button>
                       </DataTemplate>
@@ -63,7 +63,7 @@
                   </ItemsControl>
                 </StackPanel>
                 <StackPanel Spacing="10" IsVisible="{Binding HasOther}">
-                  <Button Content="← Retour" Command="{Binding BackCommand}" Padding="12,4" HorizontalAlignment="Left" />
+                  <Button Command="{Binding BackCommand}" Padding="12,4" HorizontalAlignment="Left"><v:IcoLabel Label="← Retour" /></Button>
                   <v:ProfilePageView DataContext="{Binding Other}" />
                 </StackPanel>
               </StackPanel>
@@ -80,7 +80,7 @@
       <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,10">
         <TextBlock Text="Choisis une carte à montrer" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" />
         <Button Grid.Column="1" Content="Retirer" Command="{Binding RemoveCardCommand}" Padding="12,5" />
-        <Button Grid.Column="2" Content="✕  Fermer" Command="{Binding CloseCardsCommand}" Padding="12,5" />
+        <Button Grid.Column="2" Command="{Binding CloseCardsCommand}" Padding="12,5"><v:IcoLabel Label="✕  Fermer" /></Button>
       </Grid>
       <TextBlock DockPanel.Dock="Top" Text="{Binding PickerHint}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{StaticResource BrushTextSecondary}" />
       <ScrollViewer>
@@ -108,7 +108,7 @@
       <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,10">
         <TextBlock Text="Choisis un pin's à montrer" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" />
         <Button Grid.Column="1" Content="Retirer" Command="{Binding Pins.RemoveCommand}" Padding="12,5" />
-        <Button Grid.Column="2" Content="✕  Fermer" Command="{Binding Pins.ClosePickerCommand}" Padding="12,5" />
+        <Button Grid.Column="2" Command="{Binding Pins.ClosePickerCommand}" Padding="12,5"><v:IcoLabel Label="✕  Fermer" /></Button>
       </Grid>
       <TextBlock DockPanel.Dock="Top" Text="Tu n'as pas encore de pin's. Fais tomber une pluie d'étoiles dans l'onglet « Pin's »." IsVisible="{Binding Pins.NoChoice}" Opacity="0.8" />
       <ScrollViewer>

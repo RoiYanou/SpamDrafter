@@ -414,6 +414,48 @@ public sealed class NavIconAnimator
         }
     }
 
+    // ------------------------------------------------------------------ Pin's
+    /// <summary>
+    /// Le pin's se retourne sur lui-même (comme à l'ouverture d'une étoile dans la Pluie d'Étoile), puis une bande de brillance le traverse en diagonale (comme à l'ouverture d'une fiche de carte) ;
+    /// une courte pause, et il recommence tant que la souris reste sur l'onglet. Le retournement est un aplatissement horizontal signé :
+    /// passé le milieu, le dessin se retrouve inversé, comme la face arrière d'une pièce.
+    /// </summary>
+    public void AddPin(Button button, Canvas body, Shape spark)
+    {
+        var flip = new ScaleTransform(1, 1);
+        body.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+        body.RenderTransform = flip;
+        var slide = new TranslateTransform(-18, 0);
+        spark.RenderTransform = slide;
+        Add(button, new PinIcon(flip, slide, spark));
+    }
+
+    private sealed class PinIcon(ScaleTransform flip, TranslateTransform slide, Shape spark) : Icon
+    {
+        private const double Cycle = 2.3, FlipTime = 0.8, SparkStart = 0.85, SparkTime = 0.65;
+        private bool _active;
+        public override bool Step(double dt)
+        {
+            if (!Hover)
+            {
+                if (!_active) return false;
+                _active = false; Time = 0;
+                flip.ScaleX = 1; spark.Opacity = 0; slide.X = -18;
+                return false;
+            }
+            _active = true;
+            Time += dt;
+            var phase = Time % Cycle;
+            var u = Math.Clamp(phase / FlipTime, 0, 1);
+            u = u * u * (3 - 2 * u);                                   // départ et arrivée en douceur
+            flip.ScaleX = Math.Cos(u * Math.PI * 2);                   // un tour complet : face, tranche, dos, tranche, face
+            var s = Math.Clamp((phase - SparkStart) / SparkTime, 0, 1);
+            slide.X = -18 + 44 * s;                                    // la bande traverse le pin's du coin haut-gauche au coin bas-droit
+            spark.Opacity = s is > 0 and < 1 ? 1 : 0;
+            return true;
+        }
+    }
+
     // ------------------------------------------------------------------ Contact
     public void AddContact(Button button, Shape dot1, Shape dot2, Shape dot3)
     {

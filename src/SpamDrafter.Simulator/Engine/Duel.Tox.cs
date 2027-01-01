@@ -109,7 +109,9 @@ public sealed partial class Duel
             case "CoeurCorrompu":
             {
                 var hearts = _s.HeartPool.Select(_kb.Tox).OfType<ToxDef>()
-                    .Where(t => t.Rarity == "rarity-epic" && t.StatusType == "CoeurElement").ToList();
+                    .Where(t => _kb.Rules134
+                        ? t is { Rarity: "rarity-rare", StatusType: "CoeurVital" } or { Rarity: "rarity-common", StatusType: "CoeurResistance" }
+                        : t is { Rarity: "rarity-epic", StatusType: "CoeurElement" }).ToList();
                 if (hearts.Count > 0) AddTox(card, hearts[_rng.Next(0, hearts.Count)], isOriginal);
                 return;
             }
@@ -238,7 +240,9 @@ public sealed partial class Duel
         {
             if (attacker.HasTox("Disparition") || AbilityTox(ability, "Disparition") is not null) ForgetOneTox(target, attacker);
 
-            var poison = ToxSum(attacker, "Poisoned", ability);
+            // 🔒 1.34 : le Poison de la capacité ne compte que sur un critique si « poisonOnlyOnCrit » ; celui de la carte, toujours.
+            var poisonSource = ability is { PoisonOnlyOnCrit: true } && attacker.Runtime(ability.Id) is not { LastHitCrit: true } ? null : ability;
+            var poison = ToxSum(attacker, "Poisoned", poisonSource);
             if (poison.Count > 0)
                 ApplyStatus(target, attacker, StatusKind.Poisoned, (int)(target.HpMax * poison.Total / 100.0), 6);
 

@@ -45,7 +45,8 @@ public sealed record AbilityDef(
     bool ChoosesSlot = false,
     bool IsTalent = false,
     bool SmoothChance = true,
-    bool DecouverteEnable = false)
+    bool DecouverteEnable = false,
+    bool PoisonOnlyOnCrit = false)
 {
     public bool IsActive => Trigger == "Activate";
 }

@@ -49,7 +49,7 @@ public static class SearchHelp
             // Croix à gauche : vide la recherche d'un clic (toujours présente).
             var clear = new Button
             {
-                Content = new TextBlock { Text = "✕", FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center },
+                Content = new Ico { Glyph = "✕", Width = 12, Height = 12 },
                 Width = 22, Height = 22, Padding = new Thickness(0), Margin = new Thickness(5, 0, 0, 0), CornerRadius = new CornerRadius(11),
                 VerticalAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
                 Focusable = false, IsTabStop = false,

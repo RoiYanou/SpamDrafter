@@ -634,6 +634,9 @@ public sealed class PinsViewModel : ViewModelBase
     {
         // Les plus rares d'abord.
         Choices = _byRef.Values.Where(p => p.Owned).OrderByDescending(p => p.IsSecret).ThenByDescending(p => p.Points).ThenBy(p => p.Name).ToList();
+        // La file de dessin sert d'abord le dernier demandé : on demande donc les vignettes de la dernière à la première,
+        // pour que la grille se remplisse du haut vers le bas.
+        for (var i = Choices.Count - 1; i >= 0; i--) _ = Choices[i].Preview;
         Picking = slot;
     }
 

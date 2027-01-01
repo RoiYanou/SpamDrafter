@@ -129,7 +129,7 @@
                       <Image Source="{Binding Dashboard.RankImage, Converter={x:Static vm:RankPictures.Image}}" Height="36" VerticalAlignment="Center"
                              IsVisible="{Binding Dashboard.RankImage, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
                       <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Dashboard.RankText}" FontSize="15" FontWeight="Bold" />
+                        <v:IcoLabel Label="{Binding Dashboard.RankText}" FontSize="15" FontWeight="Bold" />
                         <TextBlock Text="{Binding Dashboard.RankingText}" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" />
                       </StackPanel>
                     </StackPanel>
@@ -185,7 +185,7 @@
                   </StackPanel>
                   <!-- Poussière d'étoile obtenue : au milieu de la place qui reste à droite du bandeau. -->
                   <StackPanel VerticalAlignment="Center" Spacing="2" Margin="14,0">
-                    <TextBlock Text="✦" FontSize="30" Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" />
+                    <v:IcoLabel Label="✦" FontSize="30" Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" />
                     <TextBlock Text="{Binding EarnedNumber}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" />
                     <TextBlock Text="poussière d'étoile totale" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" HorizontalAlignment="Center" />
                   </StackPanel>
@@ -261,7 +261,7 @@
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock Text="◀ ancienne · récente ▶" FontSize="10" Foreground="{StaticResource BrushTextSecondary}" VerticalAlignment="Center" />
+                        <v:IcoLabel Label="◀ ancienne · récente ▶" FontSize="10" Foreground="{StaticResource BrushTextSecondary}" VerticalAlignment="Center" />
                       </StackPanel>
                     </StackPanel>
                   </Border>
@@ -300,10 +300,10 @@
                   <StackPanel Spacing="6" DataContext="{Binding Table}" x:DataType="vm:CardTable">
                     <TextBox Text="{Binding Query}" PlaceholderText="Chercher une carte..." MaxLength="60" Width="320" HorizontalAlignment="Left" />
                     <Grid ColumnDefinitions="52,*,110,90,130" ColumnSpacing="8">
-                      <Button Grid.ColumnSpan="2" Classes="toggle" Content="{Binding NameHeader}" Command="{Binding SortCommand}" CommandParameter="name" HorizontalAlignment="Stretch" Padding="10,4" />
-                      <Button Grid.Column="3" Classes="toggle" Content="{Binding GamesHeader}" Command="{Binding SortCommand}" CommandParameter="games" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,4" />
-                      <Button Grid.Column="4" Classes="toggle" Content="{Binding RateHeader}" Command="{Binding SortCommand}" CommandParameter="rate" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,4" />
-                      <Button Grid.Column="2" Classes="toggle" Content="{Binding MasteryHeader}" Command="{Binding SortCommand}" CommandParameter="mastery" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,4" />
+                      <Button Grid.ColumnSpan="2" Classes="toggle"  Command="{Binding SortCommand}" CommandParameter="name" HorizontalAlignment="Stretch" Padding="10,4"><v:IcoLabel Label="{Binding NameHeader}" /></Button>
+                      <Button Grid.Column="3" Classes="toggle"  Command="{Binding SortCommand}" CommandParameter="games" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,4"><v:IcoLabel Label="{Binding GamesHeader}" /></Button>
+                      <Button Grid.Column="4" Classes="toggle"  Command="{Binding SortCommand}" CommandParameter="rate" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,4"><v:IcoLabel Label="{Binding RateHeader}" /></Button>
+                      <Button Grid.Column="2" Classes="toggle"  Command="{Binding SortCommand}" CommandParameter="mastery" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,4"><v:IcoLabel Label="{Binding MasteryHeader}" /></Button>
                     </Grid>
                     <ItemsControl ItemsSource="{Binding Rows}">
                       <ItemsControl.ItemTemplate>
@@ -338,7 +338,7 @@
                       <DataTemplate x:DataType="a:DashboardTile">
                         <Border Background="#33000000" BorderBrush="#66FFD84D" BorderThickness="1" CornerRadius="12" Padding="14,8" MinWidth="90" Margin="0,0,8,8">
                           <StackPanel HorizontalAlignment="Center" Spacing="0">
-                            <TextBlock Text="{Binding Icon}" FontFamily="Segoe UI Emoji" FontSize="20" LineHeight="28" Padding="0,3,0,0" HorizontalAlignment="Center" />
+                            <v:Ico Glyph="{Binding Icon}" Width="26" Height="26" HorizontalAlignment="Center" />
                             <TextBlock Text="{Binding Value}" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" />
                             <TextBlock Text="{Binding Label}" FontSize="10" Foreground="{StaticResource BrushTextSecondary}" HorizontalAlignment="Center" />
                           </StackPanel>
@@ -383,7 +383,7 @@
                                 <DataTemplate x:DataType="vm:AchievementLine">
                                   <Border Background="#26000000" BorderBrush="#88FFD84D" BorderThickness="1" CornerRadius="10" Padding="10,8" Margin="0,0,8,8">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                      <TextBlock Text="✓" FontSize="16" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" />
+                                      <v:IcoLabel Label="✓" FontSize="16" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" />
                                       <StackPanel Grid.Column="1" Spacing="3">
                                         <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
                                         <TextBlock Text="{Binding Description}" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource BrushTextSecondary}" />

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:SpamDrafter.App.Views"
              xmlns:vm="using:SpamDrafter.App.ViewModels"
              x:Class="SpamDrafter.App.Views.GuessPanel"
              x:DataType="vm:CardGuessViewModel">
@@ -50,7 +51,7 @@
         <DataTemplate x:DataType="vm:RiddleGuess">
           <Border Background="#22FFFFFF" CornerRadius="8" Padding="10,4" Margin="0,0,8,8">
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="{Binding Mark}" FontWeight="Bold" FontSize="16" Foreground="{Binding Color}" VerticalAlignment="Center" />
+              <v:IcoLabel Label="{Binding Mark}" FontWeight="Bold" FontSize="16" Foreground="{Binding Color}" VerticalAlignment="Center" />
               <TextBlock Text="{Binding Name}" FontSize="15" VerticalAlignment="Center" />
             </StackPanel>
           </Border>

@@ -49,6 +49,8 @@ public sealed class StarRain : Control
         public Point From, Control, To;
         public double Delay, Duration, Size, Landed = -1, Flipped = -1, Upgraded = -1, Fused = -1;
         public bool Burst, UpgradeBurst, FuseBurst;
+        /// <summary>Vitesse de son animation d'ouverture : 1 au clic, plus avec « Tout découvrir ».</summary>
+        public double Speed = 1;
     }
     private struct Spark { public double X, Y, Vx, Vy, Born, Life, Size; public Color Color; }
     private struct Ring { public Point At; public double Born, Radius; public Color Color; }
@@ -95,6 +97,9 @@ public sealed class StarRain : Control
     private bool _big;
 
     private const double FlipTime = 0.55, Believe = 1.3, Tremble = 1.5, BeforeFusion = 1.1, IgniteTime = 1.25;
+    /// <summary>« Tout découvrir » joue les mêmes animations, un peu plus vite (1 = au clic).</summary>
+    private const double RevealSpeed = 1.5;
+    private static double FlipOf(Star s) => FlipTime / s.Speed;
 
     public StarRain()
     {
@@ -135,7 +140,7 @@ public sealed class StarRain : Control
     private static PinTier Shown(Star s) => s.Fused >= 0 ? s.Pin.FinalTier : s.Pin.FakeOut && s.Upgraded < 0 ? PinTier.Argent : s.Pin.Tier;
     private static Color Fade(Color c, double a) => Color.FromArgb((byte)Math.Clamp(a * 255, 0, 255), c.R, c.G, c.B);
 
-    private bool Turned(Star s) => s.Flipped >= 0 && Now - s.Flipped > FlipTime;
+    private bool Turned(Star s) => s.Flipped >= 0 && Now - s.Flipped > FlipOf(s);
     private bool Opened(Star s) => Turned(s) && (!s.Pin.FakeOut || s.Upgraded >= 0) && (!s.Pin.Fuses || s.Fused >= 0);
     private bool OthersOpened => _stars.Count > 0 && _stars.Where(s => !s.Rare).All(Turned);
     private bool Locked(Star s) => s.Rare && !OthersOpened;
@@ -210,7 +215,7 @@ public sealed class StarRain : Control
                 _rings.Add(new Ring { At = s.To, Born = t, Radius = s.Size * 0.8, Color = Tint(Shown(s)) });
                 Play(SoundKind.Pop);
             }
-            if (s.Flipped >= 0 && !s.Burst && t - s.Flipped > FlipTime / 2)
+            if (s.Flipped >= 0 && !s.Burst && t - s.Flipped > FlipOf(s) / 2)
             {
                 s.Burst = true;
                 Explode(s.To, Tint(Shown(s)), _big ? (s.Rare ? 45 : 8) : (s.Rare ? 110 : 26), s.Rare ? 380 : 200);
@@ -218,10 +223,10 @@ public sealed class StarRain : Control
                 if (s.Rare) { _shake = _big ? 5 : 9; Sounds.Play(Shown(s) == PinTier.Or ? SoundKind.Win : SoundKind.Success); }
                 else Play(SoundKind.Pop);
             }
-            if (s.Pin.FakeOut && s.Upgraded < 0 && s.Flipped >= 0 && t - s.Flipped > FlipTime + Believe + Tremble && s.Pin.Image is not null) s.Upgraded = t;
+            if (s.Pin.FakeOut && s.Upgraded < 0 && s.Flipped >= 0 && t - s.Flipped > (FlipTime + Believe + Tremble) / s.Speed && s.Pin.Image is not null) s.Upgraded = t;
             // Fusion : après la révélation (et le fake-out), les deux pin's n'en font plus qu'un, d'un palier plus haut.
             if (s.Pin.Fuses && s.Fused < 0 && s.Flipped >= 0 && (!s.Pin.FakeOut || s.Upgraded >= 0)
-                && t - (s.Pin.FakeOut ? s.Upgraded : s.Flipped + FlipTime) > BeforeFusion) s.Fused = t;
+                && t - (s.Pin.FakeOut ? s.Upgraded : s.Flipped + FlipOf(s)) > BeforeFusion / s.Speed) s.Fused = t;
             if (s.Fused >= 0 && !s.FuseBurst)
             {
                 s.FuseBurst = true;
@@ -277,24 +282,41 @@ public sealed class StarRain : Control
         Emit(at, Colors.White, count / 4, speed * 0.6, 0.6);
     }
 
-    /// <summary>« Tout découvrir » : les étoiles sont posées et ouvertes d'un coup.</summary>
+    /// <summary>
+    /// « Tout découvrir » : les étoiles se posent, puis chacune joue sa propre animation d'ouverture (retournement, éclats, tremblement
+    /// et passage à l'or, fusion), un peu plus vite qu'au clic. Les bronze s'ouvrent en vague, puis les rares une à une, comme à la main.
+    /// </summary>
     public void RevealAll()
     {
         if (Session is null || Bounds.Width < 1) return;
         _drawing = false;
         if (_phase is Phase.Trace or Phase.Ignite) { _linked = _shape.Points.Length; Launch(); }
-        if (_stars.Count == 0 || _stars.All(Opened)) return;
+        var pending = _stars.Where(s => s.Flipped < 0).ToList();
+        if (_stars.Count == 0 || pending.Count == 0) return;   // tout est déjà ouvert, ou en train de s'ouvrir
         var t = Now;
         _phase = Phase.Open; _fallStart = t - 60; _sparks.Clear(); _rings.Clear();
         foreach (var s in _stars)
         {
             Place(s);
-            s.Landed = t - 10; s.Flipped = t - 5; s.Burst = true;
-            if (s.Pin.FakeOut) { s.Upgraded = t - 3; s.UpgradeBurst = true; }
-            if (s.Pin.Fuses) { s.Fused = t - 3; s.FuseBurst = true; }
-            if (s.Rare) Explode(s.To, Tint(Shown(s)), _big ? 24 : 90, 320);
+            if (s.Landed < 0) s.Landed = t - 10;
         }
-        Sounds.Play(_stars.Any(s => s.Rare && Shown(s) == PinTier.Or) ? SoundKind.Win : SoundKind.Success);
+        // Les bronze en vague (d'une pluie à l'autre quand il y en a dix).
+        var gap = Motion.Reduce ? 0 : 0.12;
+        var start = t + 0.15;
+        foreach (var s in pending.Where(s => !s.Rare))
+        {
+            s.Speed = RevealSpeed;
+            s.Flipped = start + (s.Rank + s.Rain) * gap;
+        }
+        // Puis les rares, une à une, quand tous les bronze sont retournés.
+        var othersEnd = _stars.Where(s => !s.Rare && s.Flipped >= 0).Select(s => s.Flipped + FlipOf(s)).DefaultIfEmpty(start).Max();
+        var next = othersEnd + (Motion.Reduce ? 0 : 0.3);
+        foreach (var s in pending.Where(s => s.Rare).OrderBy(s => s.Rain))
+        {
+            s.Speed = RevealSpeed;
+            s.Flipped = next;
+            next += Motion.Reduce ? 0 : _big ? 0.45 : 0.6;
+        }
         InvalidateVisual();
     }
 
@@ -468,6 +490,19 @@ public sealed class StarRain : Control
         ctx.DrawText(f, new Point(center.X - maxWidth / 2, center.Y));
     }
 
+    /// <summary>Une ligne centrée, en gras, encadrée de deux étoiles (dessinées, pas écrites : la police n'y change rien).</summary>
+    private static void WriteStarred(DrawingContext ctx, string text, Point center, double size, Color color)
+    {
+        const double maxWidth = 560;
+        var f = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+            new Typeface(FontFamily.Default, weight: FontWeight.Bold), size, new SolidColorBrush(color))
+        { MaxTextWidth = maxWidth, TextAlignment = TextAlignment.Center };
+        ctx.DrawText(f, new Point(center.X - maxWidth / 2, center.Y));
+        var half = Math.Min(f.Width, maxWidth) / 2 + 8;
+        Ico.Draw(ctx, "etoile4", new Rect(center.X - half - size, center.Y + 2, size, size), Brushes.White);
+        Ico.Draw(ctx, "etoile4", new Rect(center.X + half, center.Y + 2, size, size), Brushes.White);
+    }
+
     /// <summary>Un basculement en perspective autour d'un point (degrés).</summary>
     private static Matrix Tilted(Point c, double angleX, double angleY) =>
         Matrix.CreateTranslation(-c.X, -c.Y)
@@ -592,7 +627,7 @@ public sealed class StarRain : Control
         if (_stars.All(Opened))
         {
             if (Session!.Secrets.Count > 0)
-                Write(ctx, $"✦ PIN'S SECRET DÉBLOQUÉ : {string.Join(", ", Session.Secrets)} ✦", new Point(w / 2, y), 20, Color.Parse("#F4E3A1"), FontWeight.Bold);
+                WriteStarred(ctx, $"PIN'S SECRET DÉBLOQUÉ : {string.Join(", ", Session.Secrets)}", new Point(w / 2, y), 20, Color.Parse("#F4E3A1"));
             else if (_big)
             {
                 var news = _stars.Count(s => s.Pin.IsNew); var gold = _stars.Count(s => s.Rare && s.Pin.Tier == PinTier.Or);
@@ -649,9 +684,10 @@ public sealed class StarRain : Control
         var since = s.Flipped < 0 ? -1 : t - s.Flipped;
 
         // Fake-out : après un temps où l'on croit à l'argent, le pin's tremble de plus en plus et hésite entre les deux couleurs.
-        if (s.Pin.FakeOut && s.Upgraded < 0 && since > FlipTime + Believe)
+        var believe = FlipOf(s) + Believe / s.Speed;
+        if (s.Pin.FakeOut && s.Upgraded < 0 && since > believe)
         {
-            var k = Math.Clamp((since - FlipTime - Believe) / Tremble, 0, 1);
+            var k = Math.Clamp((since - believe) / (Tremble / s.Speed), 0, 1);
             var shake = Motion.Reduce ? 0 : Math.Sin(t * 63) * (2 + 11 * k);
             if (Math.Sin(t * (10 + 34 * k)) > 0.5) color = Tint(PinTier.Or);
             center = new Point(center.X + shake, center.Y + shake * 0.4);
@@ -668,7 +704,7 @@ public sealed class StarRain : Control
             new Point(center.X, center.Y + size * 0.52), size * 0.3 - lift, size * 0.06);
         var body = new Point(center.X, center.Y + lift);
 
-        var flip = since < 0 ? 0 : Math.Clamp(since / FlipTime, 0, 1);
+        var flip = since < 0 ? 0 : Math.Clamp(since / FlipOf(s), 0, 1);
         var image = s.Fused >= 0 ? s.Pin.FusedImage : s.Pin.FakeOut && s.Upgraded < 0 ? s.Pin.FakeImage : s.Pin.Image;
         var eased = flip * flip * (3 - 2 * flip);
 
@@ -689,7 +725,7 @@ public sealed class StarRain : Control
 
         var changed = Math.Max(s.Upgraded, s.Fused);
         var pop = changed >= 0 ? 1 + 0.35 * Math.Max(0, 1 - (t - changed) / 0.6) : 1;
-        var landing = flip >= 1 ? 1 + 0.14 * Math.Max(0, 1 - (since - FlipTime) / 0.3) : 1;
+        var landing = flip >= 1 ? 1 + 0.14 * Math.Max(0, 1 - (since - FlipOf(s)) / 0.3) : 1;
         var side = size * 1.18 * pop * landing;   // l'image du pin's a une marge autour de lui
         // Le retournement se finit en perspective ; ensuite le pin's balance et se tourne vers la souris.
         double ax = 0, ay = -(1 - eased) * 180;

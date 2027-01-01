@@ -34,7 +34,7 @@
         <Button DataContext="{Binding $parent[Window].DataContext}" x:DataType="vm:MainViewModel" Command="{Binding ReadNotificationsCommand}" ToolTip.Tip="Notifications"
                 FontSize="12" Padding="9,3" CornerRadius="14" VerticalAlignment="Center">
           <Panel>
-            <TextBlock Text="🔔" FontFamily="Segoe UI Emoji" FontSize="15" LineHeight="21" Padding="0,2,0,0" />
+            <v:Ico Glyph="🔔" Width="20" Height="20" />
             <v:CountBadge IsVisible="{Binding Notifications.HasUnread}" Text="{Binding Notifications.Badge}" Width="15" Height="15" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-7,0" />
           </Panel>
           <Button.Flyout>
@@ -48,10 +48,10 @@
                       <DataTemplate x:DataType="vm:Notice">
                         <Border Background="#26000000" BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Padding="10,8" Margin="0,0,0,6">
                           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                            <TextBlock Text="{Binding Icon}" FontFamily="Segoe UI Emoji" FontSize="18" LineHeight="26" Padding="0,3,0,0" />
+                            <v:Ico Glyph="{Binding Icon}" Width="23" Height="23" />
                             <StackPanel Grid.Column="1" Spacing="2">
-                              <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="Bold" TextWrapping="Wrap" />
-                              <TextBlock Text="{Binding Text}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource BrushTextSecondary}" />
+                              <v:IcoLabel Label="{Binding Title}" FontSize="13" FontWeight="Bold" TextWrapping="Wrap" />
+                              <v:IcoLabel Label="{Binding Text}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource BrushTextSecondary}" />
                               <TextBlock Text="{Binding When}" FontSize="10" Opacity="0.6" />
                             </StackPanel>
                             <Ellipse Grid.Column="2" Width="8" Height="8" Fill="{StaticResource BrushYellow}" IsVisible="{Binding Unread}" VerticalAlignment="Top" Margin="0,4,0,0" />
@@ -97,7 +97,7 @@
                     IsVisible="{Binding Profile.Dashboard.HasLevel, FallbackValue=False}">
               <TextBlock Text="{Binding Profile.Dashboard.Level, StringFormat='Niv. {0}'}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" />
             </Border>
-            <TextBlock x:Name="BannerDust" Text="{Binding Pins.DustText, StringFormat='{}{0} ✦'}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" />
+            <v:IcoLabel x:Name="BannerDust" Label="{Binding Pins.DustText, StringFormat='{}{0} ✦'}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
         <!-- Compte SpamDrafter : « Connexion », ou « Mon compte » une fois connecté (à gauche de « Toutes les cartes et talents »). -->
@@ -142,9 +142,9 @@
                 <TextBlock Classes="title" Text="Paramètres" FontSize="20" />
                 <Border BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Background="#18000000" Padding="12,8,12,12">
                   <StackPanel Spacing="8">
-                    <TextBlock Text="🎨 Affichage" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushYellow}" />
-                    <StackPanel Spacing="2"><TextBlock Text="Thème de couleur" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><ComboBox ItemsSource="{Binding ThemeOptions}" SelectedIndex="{Binding ThemeIndex}" HorizontalAlignment="Stretch" /><TextBlock Text="{Binding ThemeHint}" IsVisible="{Binding HasThemeHint}" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource BrushYellow}" /></StackPanel>
-                    <StackPanel Spacing="2"><TextBlock Text="Contour des cartes" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><ComboBox ItemsSource="{Binding CardFrameOptions}" SelectedIndex="{Binding CardFrameIndex}" HorizontalAlignment="Stretch" /><TextBlock Text="{Binding CardFrameHint}" IsVisible="{Binding HasCardFrameHint}" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource BrushYellow}" /></StackPanel>
+                    <v:IcoLabel  FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushYellow}" Label="🎨 Affichage" />
+                    <StackPanel Spacing="2"><TextBlock Text="Thème de couleur" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><ComboBox ItemsSource="{Binding ThemeOptions}" SelectedIndex="{Binding ThemeIndex}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate x:DataType="x:String"><v:IcoLabel Label="{Binding}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox><TextBlock Text="{Binding ThemeHint}" IsVisible="{Binding HasThemeHint}" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource BrushYellow}" /></StackPanel>
+                    <StackPanel Spacing="2"><TextBlock Text="Contour des cartes" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><ComboBox ItemsSource="{Binding CardFrameOptions}" SelectedIndex="{Binding CardFrameIndex}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate x:DataType="x:String"><v:IcoLabel Label="{Binding}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox><TextBlock Text="{Binding CardFrameHint}" IsVisible="{Binding HasCardFrameHint}" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource BrushYellow}" /></StackPanel>
                     <StackPanel Spacing="2"><TextBlock Text="Taille de l'interface" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><ComboBox ItemsSource="{Binding UiScaleOptions}" SelectedIndex="{Binding UiScaleIndex}" HorizontalAlignment="Stretch" /></StackPanel>
                     <CheckBox Content="Contraste élevé" IsChecked="{Binding HighContrast}" />
                     <StackPanel Spacing="2">
@@ -156,7 +156,7 @@
                 </Border>
                 <Border BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Background="#18000000" Padding="12,8,12,12">
                   <StackPanel Spacing="8">
-                    <TextBlock Text="🔊 Son" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushYellow}" />
+                    <v:IcoLabel  FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushYellow}" Label="🔊 Son" />
                     <CheckBox Content="Effets sonores" IsChecked="{Binding SoundsEnabled}" />
                     <StackPanel Spacing="2" IsVisible="{Binding SoundsEnabled}"><TextBlock Text="Volume des effets" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" /><Slider Minimum="0" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding SoundVolume}" /></StackPanel>
                     <CheckBox Content="Musique du jeu" IsChecked="{Binding MusicEnabled}" IsEnabled="{Binding HasMusic}" />
@@ -169,7 +169,7 @@
                 </Border>
                 <Border BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Background="#18000000" Padding="12,8,12,12">
                   <StackPanel Spacing="8">
-                    <TextBlock Text="✨ Animations" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushYellow}" />
+                    <v:IcoLabel  FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushYellow}" Label="✨ Animations" />
                     <CheckBox Content="Désactiver toutes les animations" IsChecked="{Binding ReduceAnimations}" />
                     <StackPanel Spacing="8" IsEnabled="{Binding !ReduceAnimations}">
                       <CheckBox Content="Effet du mois sur l'accueil" IsChecked="{Binding MonthEffectEnabled}" />
@@ -187,11 +187,11 @@
                 </Border>
                 <Border BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Background="#18000000" Padding="12,8,12,12">
                   <StackPanel Spacing="8">
-                    <TextBlock Text="🎮 Jeu SPAM" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushYellow}" />
+                    <v:IcoLabel  FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushYellow}" Label="🎮 Jeu SPAM" />
                     <CheckBox Content="Afficher le logo SpamDrafter sur SPAM" IsChecked="{Binding OverlayEnabled}" />
                     <StackPanel Spacing="2">
-                      <CheckBox Content="Cadre autour de mon image de profil en duel" IsChecked="{Binding DuelFrameEnabled}" />
-                      <TextBlock Text="Fonctionnalité expérimentale : un cadre jaune et rose entoure ton image de profil pendant les duels SPAM (chargement, plateau, résumé)." TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" Margin="26,0,0,0" />
+                      <CheckBox Content="Cadre d'utilisateur SpamDrafter" IsChecked="{Binding DuelFrameEnabled}" />
+                      <TextBlock Text="Permet de reconnaître les utilisateurs de SpamDrafter sur SPAM en leur ajoutant un cadre lors des duels. Fonctionnalité expérimentale." TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" Margin="26,0,0,0" />
                     </StackPanel>
                     <StackPanel Spacing="2">
                       <TextBlock Text="Raccourci pour passer de SPAM à SpamDrafter" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" />
@@ -201,7 +201,7 @@
                 </Border>
                 <Border BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Background="#18000000" Padding="12,8,12,12">
                   <StackPanel Spacing="8">
-                    <TextBlock Text="❓ Aide" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushYellow}" />
+                    <v:IcoLabel  FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushYellow}" Label="❓ Aide" />
                     <v:Collapse Header="Raccourcis clavier" HorizontalAlignment="Stretch">
                     <StackPanel Spacing="4">
                     <TextBlock Text="Ctrl+1 à Ctrl+8 : Accueil, Bibliothèque, Deck Builder, Drafter, Cuisine, Deck Tester, Challenges, Jeux" TextWrapping="Wrap" />
@@ -218,7 +218,7 @@
                 </Border>
                 <Border BorderBrush="{StaticResource BrushControlBorder}" BorderThickness="1" CornerRadius="10" Background="#18000000" Padding="12,8,12,12">
                   <StackPanel Spacing="8">
-                    <TextBlock Text="💾 Données" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushYellow}" />
+                    <v:IcoLabel  FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushYellow}" Label="💾 Données" />
                     <Button Content="Importer des données…" Click="ImportData_Click" FontSize="12" Padding="8,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                             ToolTip.Tip="Installer un fichier SpamDrafter-donnees-….zip (sans connexion)" />
                   </StackPanel>
@@ -256,6 +256,7 @@
         <WrapPanel ItemSpacing="8" LineSpacing="6">
           <Button Content="{Binding DetailButtonLabel}" Command="{Binding ToggleDetailCommand}" FontSize="12" Padding="8,2" />
           <Button Content="{Binding ImpactedLabel}" Command="{Binding ShowImpactedCommand}" IsVisible="{Binding HasImpactedDecks}" FontSize="12" Padding="8,2" />
+          <Button Content="Note de mise à jour officielle" Command="{Binding OpenPatchNoteCommand}" IsVisible="{Binding HasPatchNote}" FontSize="12" Padding="8,2" />
           <Button Content="Fermer" Command="{Binding DismissCommand}" FontSize="12" Padding="8,2" />
         </WrapPanel>
       </StackPanel>
@@ -576,10 +577,25 @@
               <Border Width="4" Height="24" CornerRadius="2" HorizontalAlignment="Left" Background="{StaticResource BrushYellow}" IsVisible="{Binding IsTab10}" />
               <Viewbox Width="26" Height="26" HorizontalAlignment="Left" Margin="17,0,0,0" VerticalAlignment="Center">
                 <Canvas Width="24" Height="24">
-                  <Ellipse Canvas.Left="2.5" Canvas.Top="2.5" Width="19" Height="19" Fill="#FFC93C" Stroke="#C99A1B" StrokeThickness="1.2" />
-                  <Ellipse Canvas.Left="5.5" Canvas.Top="5.5" Width="13" Height="13" Fill="#5B3FA8" Stroke="#A98AF0" StrokeThickness="0.8" />
-                  <Path Data="M12 8 L13.2 10.8 L16.2 11.1 L13.9 13.1 L14.6 16 L12 14.5 L9.4 16 L10.1 13.1 L7.8 11.1 L10.8 10.8 Z" Fill="#FFE08A" />
-                  <Path Data="M6.2 8.5 A7 7 0 0 1 10.5 5.4" Stroke="#FFFFFF" StrokeThickness="1.3" StrokeLineCap="Round" Opacity="0.8" />
+                  <Canvas x:Name="PinBody" Width="24" Height="24">
+                    <!-- Des tracés et non des Ellipse : l'arrondi au pixel décalait le disque violet par rapport au cercle doré. -->
+                    <Path Data="M3.1,12 A8.9,8.9 0 1 0 20.9,12 A8.9,8.9 0 1 0 3.1,12 Z" Fill="#FFC93C" Stroke="#C99A1B" StrokeThickness="1.2" />
+                    <Path Data="M5.9,12 A6.1,6.1 0 1 0 18.1,12 A6.1,6.1 0 1 0 5.9,12 Z" Fill="#5B3FA8" Stroke="#A98AF0" StrokeThickness="0.8" />
+                    <Path Data="M12 8 L13.2 10.8 L16.2 11.1 L13.9 13.1 L14.6 16 L12 14.5 L9.4 16 L10.1 13.1 L7.8 11.1 L10.8 10.8 Z" Fill="#FFE08A" />
+                    <Path Data="M6.2 8.5 A7 7 0 0 1 10.5 5.4" Stroke="#FFFFFF" StrokeThickness="1.3" StrokeLineCap="Round" Opacity="0.8" />
+                  </Canvas>
+                  <!-- La bande de brillance qui traverse le pin's en diagonale après le retournement (invisible au repos). -->
+                  <Canvas Width="24" Height="24" Clip="M2.5,12 A9.5,9.5 0 1 0 21.5,12 A9.5,9.5 0 1 0 2.5,12 Z" IsHitTestVisible="False">
+                    <Path x:Name="PinSpark" Data="M0 27 L6 27 L17 -3 L11 -3 Z" Opacity="0">
+                      <Path.Fill>
+                        <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+                          <GradientStop Color="#00FFFFFF" Offset="0" />
+                          <GradientStop Color="#E0FFFFFF" Offset="0.5" />
+                          <GradientStop Color="#00FFFFFF" Offset="1" />
+                        </LinearGradientBrush>
+                      </Path.Fill>
+                    </Path>
+                  </Canvas>
                 </Canvas>
               </Viewbox>
               <TextBlock Classes="navlabel" Text="Pin's" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="56,0,8,0" TextTrimming="CharacterEllipsis" />
@@ -611,9 +627,9 @@
   <Border ZIndex="700" Background="#E6120A24" DataContext="{Binding Updater}" x:DataType="vm:UpdaterViewModel" IsVisible="{Binding IsDownloading, FallbackValue=False}">
     <Border Classes="panel" Width="460" Padding="28,24" HorizontalAlignment="Center" VerticalAlignment="Center" BorderBrush="{StaticResource BrushYellow}" BorderThickness="1.5">
       <StackPanel Spacing="14">
-        <TextBlock Classes="downloading" Text="✦" FontSize="46" Foreground="{StaticResource BrushYellow}" HorizontalAlignment="Center" RenderTransformOrigin="50%,50%">
-          <TextBlock.Styles>
-            <Style Selector="TextBlock.downloading">
+        <v:Ico Classes="downloading" Glyph="✦" Width="56" Height="56" HorizontalAlignment="Center" RenderTransformOrigin="50%,50%">
+          <v:Ico.Styles>
+            <Style Selector="v|Ico.downloading">
               <Style.Animations>
                 <Animation Duration="0:0:2.4" IterationCount="Infinite">
                   <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /></KeyFrame>
@@ -621,8 +637,8 @@
                 </Animation>
               </Style.Animations>
             </Style>
-          </TextBlock.Styles>
-        </TextBlock>
+          </v:Ico.Styles>
+        </v:Ico>
         <TextBlock Text="Téléchargement des données du jeu" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" />
         <TextBlock Text="{Binding DownloadStep}" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" />
         <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" Height="10" CornerRadius="5" Foreground="{StaticResource BrushYellow}" Background="#33FFFFFF" />

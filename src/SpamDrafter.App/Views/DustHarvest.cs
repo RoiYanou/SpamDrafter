@@ -124,14 +124,17 @@ public sealed class DustHarvest : Control
                 var k = t / TextLife;
                 var pop = k < 0.15 ? 0.4 + 4.6 * k : 1.09 - Math.Min(0.09, (k - 0.15) * 0.6);
                 var alpha = k < 0.65 ? 1 : (1 - k) / 0.35;
-                var text = new FormattedText($"+{f.Amount:N0} ✦", System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+                var text = new FormattedText($"+{f.Amount:N0}", System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
                     new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.Bold), 34, new SolidColorBrush(Colors[0], alpha));
                 var center = f.From + new Vector(0, -20 - 60 * k);
-                using (context.PushTransform(Matrix.CreateTranslation(-text.Width / 2, -text.Height / 2) * Matrix.CreateScale(pop, pop) * Matrix.CreateTranslation(center.X, center.Y)))
+                var star = 32.0;   // l'étoile de poussière suit le nombre
+                using (context.PushTransform(Matrix.CreateTranslation(-(text.Width + 6 + star) / 2, -text.Height / 2) * Matrix.CreateScale(pop, pop) * Matrix.CreateTranslation(center.X, center.Y)))
                 {
                     var outline = text.BuildGeometry(default);
                     if (outline is not null) context.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#2A1E4F"), alpha), 5, lineJoin: PenLineJoin.Round), outline);
                     context.DrawText(text, default);
+                    using (context.PushOpacity(alpha))
+                        Ico.Draw(context, "etoile4", new Rect(text.Width + 6, (text.Height - star) / 2, star, star), Brushes.White);
                 }
             }
         }

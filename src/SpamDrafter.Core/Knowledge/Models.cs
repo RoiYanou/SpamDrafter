@@ -63,4 +63,12 @@ public sealed record AbilityStats(double ChanceOfMiss, bool CanCrit, double Crit
 /// <summary>Illustration d'une capacité sur une carte : ses éléments (1 à 6), ou le logo de critique et/ou de précision.</summary>
 public sealed record AbilityVisual(IReadOnlyList<string> Elements, bool Crit, bool Precision);
 
-public sealed record Manifest(string GameVersion, string FormatVersion);
+/// <summary>
+/// <c>PatchNoteUrl</c> : adresse de la note de mise à jour officielle de cette version de SPAM (absente des anciennes données).
+/// </summary>
+public sealed record Manifest(string GameVersion, string FormatVersion, string? PatchNoteUrl = null)
+{
+    /// <summary>L'adresse de la note de mise à jour, seulement si c'est une adresse https ; sinon null.</summary>
+    public string? SafePatchNoteUrl =>
+        Uri.TryCreate(PatchNoteUrl, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && !string.IsNullOrEmpty(u.Host) ? u.AbsoluteUri : null;
+}

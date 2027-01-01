@@ -37,7 +37,7 @@
   <Grid RowDefinitions="*,Auto">
   <!-- Jamais de défilement : tout l'accueil tient dans la fenêtre, en rétrécissant s'il le faut. -->
   <v:FitToHeight>
-    <StackPanel Margin="24,24,24,10" Spacing="14" VerticalAlignment="Center">
+    <StackPanel Margin="40,40,40,10" Spacing="14" VerticalAlignment="Center">
       <!-- Vedette : la carte du jour, grande, sur un fond doré lumineux (à gauche) ; à droite, sa présentation puis le deck du moment. -->
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="18">
         <!-- Ornement : double cadre doré lumineux, projecteur doré derrière la carte et étoiles autour du titre. -->
@@ -52,9 +52,9 @@
           </Border.Background>
           <StackPanel Spacing="14" HorizontalAlignment="Center" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
-              <TextBlock Text="✦" FontSize="20" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" IsHitTestVisible="False" />
+              <v:IcoLabel Label="✦" FontSize="20" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" IsHitTestVisible="False" />
               <TextBlock Classes="title glow" Text="Carte du jour" FontSize="28" Foreground="{StaticResource BrushTitleText}" HorizontalAlignment="Center" />
-              <TextBlock Text="✦" FontSize="20" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" IsHitTestVisible="False" />
+              <v:IcoLabel Label="✦" FontSize="20" Foreground="{StaticResource BrushYellow}" VerticalAlignment="Center" IsHitTestVisible="False" />
             </StackPanel>
             <Border x:Name="CardOfDayBox" Width="340" Height="500" Cursor="Hand" Background="Transparent" ToolTip.Tip="Cliquer pour voir la carte en grand">
               <v:CardFace Item="{Binding CardOfDay}" ImageOverride="{Binding CardOfDayImage}" Credit="{Binding CardOfDayCredit}" CreditCommand="{Binding OpenArtistCommand}"

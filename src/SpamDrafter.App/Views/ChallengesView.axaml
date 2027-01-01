@@ -71,7 +71,8 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
                       <Button Classes="danger" Padding="8,3" FontSize="12" IsVisible="{Binding IsCustom}" ToolTip.Tip="Supprimer ce challenge"
                               Command="{Binding $parent[UserControl].((vm:ChallengesViewModel)DataContext).DeleteCommand}" CommandParameter="{Binding}"><v:CrossMark /></Button>
-                      <Button Content="▾" Classes="neutral" Padding="9,3" FontSize="12" ToolTip.Tip="Faire un deck avec ce challenge">
+                      <Button Classes="neutral" Padding="9,3" FontSize="12" ToolTip.Tip="Faire un deck avec ce challenge">
+                        <v:Ico Glyph="▾" Width="14" Height="14" />
                         <Button.Flyout>
                           <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="tight">
                             <Button Content="Faire un deck avec cette restriction" Classes="primary" Padding="14,8" FontSize="13" Margin="6" Click="CloseFlyout_Click"

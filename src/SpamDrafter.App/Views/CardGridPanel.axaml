@@ -10,16 +10,16 @@
       <Grid x:Name="SearchRow" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
         <Button Grid.Column="0" Click="ToggleFilters_Click" Padding="10,6" ToolTip.Tip="Réduire ou afficher le menu de tri et de filtres">
           <StackPanel Orientation="Horizontal" Spacing="6">
-            <TextBlock Text="{Binding FiltersToggleText}" />
-            <TextBlock Text="● actif" Foreground="{StaticResource BrushYellow}" FontWeight="Bold" IsVisible="{Binding AnyFilterActive}" />
+            <v:IcoLabel Label="{Binding FiltersToggleText}" />
+            <v:IcoLabel Label="● actif" Foreground="{StaticResource BrushYellow}" FontWeight="Bold" IsVisible="{Binding AnyFilterActive}" />
           </StackPanel>
         </Button>
         <TextBox v:SearchHelp.Kind="card" Grid.Column="1" x:Name="SearchBox" Text="{Binding Search}" PlaceholderText="Rechercher une carte, une capacité ou un talent…" />
         <!-- Taille des cartes : réglage propre à cette liste, retenu d'une fois sur l'autre. -->
         <StackPanel x:Name="SizeBox" Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="False">
-          <TextBlock Text="🔍" FontFamily="Segoe UI Emoji" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+          <v:Ico Glyph="🔍" Width="16" Height="16" Opacity="0.7" VerticalAlignment="Center" />
           <Slider x:Name="SizeSlider" Minimum="0.6" Maximum="1.8" Width="90" VerticalAlignment="Center" ToolTip.Tip="Taille des cartes (retenue pour cette liste)" />
-          <Button x:Name="SizeReset" Content="↺" Padding="7,3" ToolTip.Tip="Remettre la taille par défaut" />
+          <Button x:Name="SizeReset" Padding="7,3" ToolTip.Tip="Remettre la taille par défaut"><v:IcoLabel Label="↺" /></Button>
         </StackPanel>
       </Grid>
     </StackPanel>

@@ -281,7 +281,13 @@ public sealed partial class MainViewModel : ViewModelBase
                 return;
             }
             ThemeHint = "";
-            Settings.ElementTheme = option.Id; Raise(nameof(ThemeIndex)); Raise(nameof(ThemeOptions)); ApplyTheme(); Settings.TrySave(SettingsPath);
+            // D'abord appliquer et enregistrer. La liste des thèmes n'est rechargée qu'après coup, et seulement si un cadenas a changé :
+            // la remplacer pendant que le choix est en cours annulait celui-ci (le thème restait l'ancien).
+            var before = ThemeOptions;
+            Settings.ElementTheme = option.Id; ApplyTheme(); Settings.TrySave(SettingsPath);
+            Raise(nameof(ThemeIndex));
+            if (!before.SequenceEqual(ThemeOptions))
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => { Raise(nameof(ThemeOptions)); Raise(nameof(ThemeIndex)); });
         }
     }
     /// <summary>Les succès « Thème » obtenus débloquent les thèmes de couleur correspondants (gardés dans les réglages).</summary>

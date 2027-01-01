@@ -24,6 +24,7 @@ public sealed class WhatsNewViewModel : ViewModelBase
         _kb = kb; _settings = settings; _save = save; _impactedDecks = impactedDecks;
         DismissCommand = new RelayCommand(_ => Dismiss());
         ToggleDetailCommand = new RelayCommand(_ => ShowDetail = !ShowDetail);
+        OpenPatchNoteCommand = new RelayCommand(_ => { if (PatchNoteUrl is { } url) LinkLauncher(url); }, _ => HasPatchNote);
         ShowImpactedCommand = new RelayCommand(_ => ShowImpactedRequested?.Invoke());
         Refresh();
     }
@@ -31,6 +32,16 @@ public sealed class WhatsNewViewModel : ViewModelBase
     public RelayCommand DismissCommand { get; }
     public RelayCommand ToggleDetailCommand { get; }
     public RelayCommand ShowImpactedCommand { get; }
+    public RelayCommand OpenPatchNoteCommand { get; }
+    /// <summary>Adresse de la note de mise à jour officielle de la version actuelle de SPAM (null si les données n'en portent pas).</summary>
+    public string? PatchNoteUrl { get; private set; }
+    public bool HasPatchNote => PatchNoteUrl is not null;
+    /// <summary>Ouvre une adresse dans le navigateur (remplaçable pour les essais).</summary>
+    public Func<string, bool> LinkLauncher { get; set; } = url =>
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); return true; }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; }
+    };
     /// <summary>Demande d'afficher les decks touchés (Deck builder, filtre « touchés par une mise à jour »).</summary>
     public event Action? ShowImpactedRequested;
 
@@ -75,10 +86,11 @@ public sealed class WhatsNewViewModel : ViewModelBase
             Lines = Array.Empty<string>();
             Summary = "Les différences entre ces deux versions ne sont pas disponibles.";
         }
+        PatchNoteUrl = _kb.Manifest.SafePatchNoteUrl;
         var impacted = _impactedDecks();
         HasImpactedDecks = impacted > 0;
         ImpactedLabel = impacted > 0 ? $"Voir mes decks touchés ({impacted})" : "";
-        foreach (var n in new[] { nameof(Title), nameof(Summary), nameof(Lines), nameof(DetailVisible), nameof(HasImpactedDecks), nameof(ImpactedLabel) }) Raise(n);
+        foreach (var n in new[] { nameof(Title), nameof(Summary), nameof(Lines), nameof(DetailVisible), nameof(HasImpactedDecks), nameof(ImpactedLabel), nameof(PatchNoteUrl), nameof(HasPatchNote) }) Raise(n);
         IsVisible = true;
     }
 

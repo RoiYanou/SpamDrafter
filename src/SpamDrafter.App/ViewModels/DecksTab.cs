@@ -93,7 +93,7 @@ public sealed class DeckRow : ViewModelBase
     /// <summary>« ≈ 2 decks proches » (colonne d'infos de la liste).</summary>
     public string NearBadge => NearNames.Count == 0 ? "" : $"{NearNames.Count} {(NearNames.Count == 1 ? "deck proche" : "decks proches")}";
     /// <summary>Ma note personnelle sur une ligne.</summary>
-    public string NoteLine => PersonalNote.Length == 0 ? "" : "📝 " + PersonalNote.Replace("\r", "").Replace("\n", " ");
+    public string NoteLine => PersonalNote.Length == 0 ? "" : PersonalNote.Replace("\r", "").Replace("\n", " ");
     public string PersonalNote { get; init; } = "";
     public bool HasPersonalNote => PersonalNote.Length > 0;
     public bool InTrash { get; init; }
@@ -785,7 +785,7 @@ public sealed class DecksTabViewModel : ViewModelBase
         if (traits.Crit) traitChips.Add(new TraitChip(CritIcon, "Critiques", "Joue sur les critiques : au moins une carte en profite et le deck apporte de la chance de critique"));
         var note = _noteLookup?.Invoke(d);
         var org = _lib.Organizer;
-        var colls = org.CollectionsOf(d).Select(c => (c.Emoji is { Length: > 0 } e ? e + " " : "") + c.Name).ToList();
+        var colls = org.CollectionsOf(d).Select(c => c.Name).ToList();
         var style = DeckDecor.StyleOf(d.Id);
         var personal = org.NoteOf(d.Id);
         var searchText = TextSearch.Normalize(d.Name + " " + string.Join(" ", d.Tags) + " " + string.Join(" ", colls) + " " + personal + " " + string.Join(" ",

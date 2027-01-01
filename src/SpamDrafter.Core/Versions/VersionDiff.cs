@@ -102,7 +102,8 @@ public static class VersionDiff
         {
             case JsonValueKind.Object:
                 w.WriteStartObject();
-                foreach (var p in e.EnumerateObject().Where(p => !Ignored.Contains(p.Name))) { w.WritePropertyName(p.Name); Write(w, p.Value); }
+                // Un réglage absent, nul ou à « non » veut dire la même chose : un nouveau champ du jeu, inactif, n'est pas un changement.
+                foreach (var p in e.EnumerateObject().Where(p => !Ignored.Contains(p.Name) && p.Value.ValueKind is not (JsonValueKind.False or JsonValueKind.Null))) { w.WritePropertyName(p.Name); Write(w, p.Value); }
                 w.WriteEndObject();
                 break;
             case JsonValueKind.Array:

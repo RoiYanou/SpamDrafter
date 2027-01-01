@@ -164,7 +164,7 @@
                                   Command="{Binding $parent[UserControl].((vm:GeneratorViewModel)DataContext).ExcludeFromProposalCommand}" CommandParameter="{Binding}">
                             <Grid>
                               <ContentControl Content="{Binding Chip}" ContentTemplate="{StaticResource DeckChipTemplate}" Opacity="{Binding Dim}" />
-                              <TextBlock Text="✕" IsVisible="{Binding IsExcluded}" FontSize="34" FontWeight="Bold" Foreground="#FFFF5A6E" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                              <v:IcoLabel Label="✕" IsVisible="{Binding IsExcluded}" FontSize="34" FontWeight="Bold" Foreground="#FFFF5A6E" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Grid>
                           </Button>
                         </DataTemplate>
@@ -184,13 +184,13 @@
                     </StackPanel>
                   </WrapPanel>
                   <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8">
-                    <Button Content="Tester ce deck →" Classes="info" Padding="12,6"
+                    <Button Classes="info" Padding="12,6"
                             Command="{Binding $parent[UserControl].((vm:GeneratorViewModel)DataContext).TestCommand}"
                             CommandParameter="{Binding}"
-                            ToolTip.Tip="Sauvegarde cette proposition, puis l'ouvre dans l'onglet Deck Tester (fiche, analyse complète, comparaison)" />
-                    <Button Content="{Binding SaveLabel}" Classes="soft" Padding="12,6"
+                            ToolTip.Tip="Sauvegarde cette proposition, puis l'ouvre dans l'onglet Deck Tester (fiche, analyse complète, comparaison)"><v:IcoLabel Label="Tester ce deck →" /></Button>
+                    <Button Classes="soft" Padding="12,6"
                             Command="{Binding $parent[UserControl].((vm:GeneratorViewModel)DataContext).SaveCommand}"
-                            CommandParameter="{Binding}" />
+                            CommandParameter="{Binding}"><v:IcoLabel Label="{Binding SaveLabel}" /></Button>
                   </StackPanel>
                 </Grid>
               </Border>

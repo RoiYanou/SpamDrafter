@@ -38,7 +38,7 @@ public sealed class Collapse : ContentControl
 
     protected override Type StyleKeyOverride => typeof(ContentControl);
 
-    private TextBlock? _arrow;
+    private Ico? _arrow;
     private Border? _frame;
     private Popup? _popup;
 
@@ -48,7 +48,7 @@ public sealed class Collapse : ContentControl
         {
             var title = new ContentPresenter { VerticalAlignment = VerticalAlignment.Center };
             title.Bind(ContentPresenter.ContentProperty, new Binding(nameof(Header)) { Source = owner });
-            _arrow = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
+            _arrow = new Ico { Width = 14, Height = 14 };
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
             row.Children.Add(title);
             Grid.SetColumn(_arrow, 1);
@@ -82,6 +82,10 @@ public sealed class Collapse : ContentControl
             popup.Opened += (_, _) => { OverlayMenu.FreeOutside(popup, button, () => IsOpen = false); OverlayMenu.StyleFrame(this, frame); OverlayMenu.Fit(button, scaleBox, frame, MenuWidth); };
             popup.Placement = Place;
             _popup = popup;
+            // Un changement de thème pendant que le menu est ouvert (réglage « Thème de couleur ») recolore aussi son cadre.
+            void Recolour() => OverlayMenu.StyleFrame(this, frame);
+            popup.Opened += (_, _) => { ThemeManager.Changed -= Recolour; ThemeManager.Changed += Recolour; };
+            popup.Closed += (_, _) => ThemeManager.Changed -= Recolour;
             Refresh();
             button.VerticalAlignment = VerticalAlignment.Stretch;
             var panel = new Grid();
@@ -95,7 +99,7 @@ public sealed class Collapse : ContentControl
     {
         if (_arrow is null) return;
         // Fermé : la flèche montre le sens d'ouverture ; ouvert : elle montre le sens de fermeture.
-        _arrow.Text = OpensUp != IsOpen ? "▴" : "▾";
+        _arrow.Glyph = OpensUp != IsOpen ? "▴" : "▾";
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

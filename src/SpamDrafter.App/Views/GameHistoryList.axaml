@@ -24,7 +24,7 @@
                       <v:MarqueeText Text="{Binding CardName}" Opacity="0.75" FontSize="12" VerticalAlignment="Center" />
                     </StackPanel>
                   </StackPanel>
-                  <TextBlock Grid.Column="2" Text="{Binding Arrow}" Opacity="0.7" VerticalAlignment="Center" />
+                  <v:IcoLabel Grid.Column="2" Label="{Binding Arrow}" Opacity="0.7" VerticalAlignment="Center" />
                 </Grid>
               </Button>
               <ItemsControl ItemsSource="{Binding Lines}" IsVisible="{Binding IsOpen}" Margin="12,0,12,8">
@@ -32,7 +32,7 @@
                   <DataTemplate x:DataType="vm:GameHistoryLine">
                     <Border BorderBrush="#26FFFFFF" BorderThickness="0,0,0,1" Padding="0,4">
                       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                        <TextBlock Text="{Binding Mark}" FontWeight="Bold" Foreground="{Binding Color}" VerticalAlignment="Top" />
+                        <v:IcoLabel Label="{Binding Mark}" FontWeight="Bold" Foreground="{Binding Color}" VerticalAlignment="Top" />
                         <TextBlock Grid.Column="1" TextWrapping="Wrap" FontSize="13">
                           <Run Text="{Binding Text, Mode=OneWay}" /><Run Text="{Binding DetailSuffix, Mode=OneWay}" Foreground="#B0FFFFFF" FontSize="12" />
                         </TextBlock>

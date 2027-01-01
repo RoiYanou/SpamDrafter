@@ -66,7 +66,7 @@ public static class ToxProfiles
         new("Metamorph", ToxFamily.Special, "La carte se change en une autre carte du même élément (choix parmi 3).", "une carte faible à remplacer"),
         new("MetamorphSimple", ToxFamily.Special, "La carte se change en une autre carte au hasard.", "une carte faible à remplacer"),
         new("Decouverte", ToxFamily.Special, "La carte gagne une capacité (choix parmi 3).", "rien"),
-        new("CoeurCorrompu", ToxFamily.Special, "Devient un Cœur d'élément épique au hasard.", "des cartes qui utilisent l'élément tiré"),
+        new("CoeurCorrompu", ToxFamily.Special, "Devient un autre Cœur tiré au hasard (depuis SPAM 1.34 : vital rare ou résistance commun ; avant : élément épique).", "toute l'équipe, selon le Cœur tiré"),
         new("StealTox", ToxFamily.Special, "Vole un Tox au hasard à l'adversaire.", "un adversaire qui a des Tox"),
     }.ToDictionary(i => i.Type);
 
@@ -125,7 +125,7 @@ public static class ToxProfiles
         {
             case "CoeurElement" or "CoeurCorrompu":
             {
-                if (tox.StatusType == "CoeurCorrompu") return new(0.3, null, "Cœur d'un élément tiré au hasard.");
+                if (tox.StatusType == "CoeurCorrompu") return new(0.3, null, "Cœur tiré au hasard.");
                 var el = tox.Element ?? holder.Element;
                 if (!Uses(el)) return new(0, false, $"Aucune carte vivante n'utilise les niveaux de cet élément ({E(el)}).");
                 var share = teamDamage > 0 ? LevelUse(el) / teamDamage : 0;

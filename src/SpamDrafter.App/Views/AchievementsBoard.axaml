@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:SpamDrafter.App.Views"
              xmlns:vm="using:SpamDrafter.App.ViewModels"
              x:Class="SpamDrafter.App.Views.AchievementsBoard"
              x:DataType="vm:ProfileViewModel">
@@ -35,7 +36,7 @@
               Opacity="{Binding Started, Converter={x:Static vm:AchievementLook.Dim}}">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
           <Border Width="34" Height="34" CornerRadius="17" VerticalAlignment="Top" Background="{Binding Complete, Converter={x:Static vm:AchievementLook.CompleteFill}}">
-            <TextBlock Text="{Binding Complete, Converter={x:Static vm:AchievementLook.Badge}}" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#2A1E4F" />
+            <v:IcoLabel Label="{Binding Complete, Converter={x:Static vm:AchievementLook.Badge}}" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#2A1E4F" />
           </Border>
           <StackPanel Grid.Column="1" Spacing="4">
             <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14" TextWrapping="Wrap" />
@@ -54,9 +55,9 @@
               </ItemsControl>
               <TextBlock Grid.Column="1" Text="{Binding Progress}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
             </Grid>
-            <TextBlock Text="{Binding Reward}" IsVisible="{Binding HasReward}" FontSize="11" Foreground="{StaticResource BrushPink}" />
+            <v:IcoLabel Label="{Binding Reward}" IsVisible="{Binding HasReward}" FontSize="11" Foreground="{StaticResource BrushPink}" />
             <Border IsVisible="{Binding CanCollect}" HorizontalAlignment="Left" CornerRadius="11" Padding="12,3" Margin="0,2,0,0" Background="#FFD84D">
-              <TextBlock Text="{Binding CollectText}" FontSize="12" FontWeight="Bold" Foreground="#2A1E4F" />
+              <v:IcoLabel Label="{Binding CollectText}" FontSize="12" FontWeight="Bold" Foreground="#2A1E4F" />
             </Border>
           </StackPanel>
         </Grid>
@@ -72,12 +73,12 @@
                     <StackPanel Spacing="10">
                       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                         <Border Width="34" Height="34">
-                          <TextBlock Text="{Binding Icon}" FontFamily="Segoe UI Emoji" FontSize="18" LineHeight="26" Padding="0,3,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                          <v:Ico Glyph="{Binding Icon}" Width="23" Height="23" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="2" Text="{Binding Summary}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{StaticResource BrushYellow}" />
                       </Grid>
-                      <TextBlock Text="{Binding Note}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource BrushTextSecondary}" />
+                      <v:IcoLabel Label="{Binding Note}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource BrushTextSecondary}" />
                       <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource AchievementCard}">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                       </ItemsControl>

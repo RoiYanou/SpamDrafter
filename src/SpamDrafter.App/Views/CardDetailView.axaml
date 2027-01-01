@@ -155,7 +155,7 @@
               <TextBlock Text="{Binding RarityName}" Foreground="{Binding RarityTextBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="5">
-              <TextBlock Text="♥" Foreground="#5FD86B" FontSize="16" VerticalAlignment="Center" />
+              <v:IcoLabel Label="♥" Foreground="#5FD86B" FontSize="16" VerticalAlignment="Center" />
               <TextBlock Text="{Binding HpShort}" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center" />
               <TextBlock Text="·" Opacity="0.6" VerticalAlignment="Center" />
               <Grid Width="38" Height="38" VerticalAlignment="Center" ToolTip.Tip="Revenu en Spamtons">

@@ -73,14 +73,14 @@
             <StackPanel Spacing="14" IsVisible="{Binding IsCosmeticsTab}">
               <TextBlock Text="{Binding Profile.Look.Status}" TextWrapping="Wrap" FontSize="12" Opacity="0.85" />
               <!-- Testeurs seulement (liste tenue sur le serveur). -->
-              <Button Content="👑 Voir tous les cosmétiques (visible par toi seulement)" Click="Gallery_Click" IsVisible="{Binding Pins.IsTester, FallbackValue=False}" FontSize="12" Padding="12,6" />
+              <Button  Click="Gallery_Click" IsVisible="{Binding Pins.IsTester, FallbackValue=False}" FontSize="12" Padding="12,6"><v:IcoLabel Label="👑 Voir tous les cosmétiques (visible par toi seulement)" /></Button>
               <StackPanel Spacing="10" DataContext="{Binding Profile.Look}" x:DataType="vm:CosmeticsPanel">
                 <ItemsControl ItemsSource="{Binding Tabs}">
                   <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:CosmeticTab">
-                      <Button Classes="toggle" Classes.on="{Binding IsSelected}" Content="{Binding Name}" Padding="12,5" CornerRadius="14" Margin="0,0,6,6"
-                              Command="{Binding $parent[ItemsControl].((vm:CosmeticsPanel)DataContext).SelectCommand}" CommandParameter="{Binding}" />
+                      <Button Classes="toggle" Classes.on="{Binding IsSelected}" Padding="12,5" CornerRadius="14" Margin="0,0,6,6"
+                              Command="{Binding $parent[ItemsControl].((vm:CosmeticsPanel)DataContext).SelectCommand}" CommandParameter="{Binding}"><v:IcoLabel Label="{Binding Name}" /></Button>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -92,10 +92,10 @@
                           <StackPanel Spacing="2" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Name}" FontWeight="Bold" />
                             <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" Opacity="0.8" />
-                            <TextBlock Text="{Binding How}" FontSize="11" TextWrapping="Wrap" Foreground="#FFC93C" />
+                            <v:IcoLabel Label="{Binding How}" FontSize="11" TextWrapping="Wrap" Foreground="#FFC93C" />
                           </StackPanel>
-                          <Button Grid.Column="1" Content="{Binding State}" IsEnabled="{Binding CanChoose}" Padding="12,5" VerticalAlignment="Center"
-                                  Command="{Binding $parent[ItemsControl].((vm:CosmeticsPanel)DataContext).ChooseCommand}" CommandParameter="{Binding}" />
+                          <Button Grid.Column="1" IsEnabled="{Binding CanChoose}" Padding="12,5" VerticalAlignment="Center"
+                                  Command="{Binding $parent[ItemsControl].((vm:CosmeticsPanel)DataContext).ChooseCommand}" CommandParameter="{Binding}"><v:IcoLabel Label="{Binding State}" /></Button>
                         </Grid>
                       </Border>
                     </DataTemplate>
@@ -120,9 +120,9 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                   <Grid ColumnDefinitions="Auto,*,Auto">
-                    <Button Content="◀" Command="{Binding PreviousCommand}" IsVisible="{Binding HasPages}" Padding="12,4" />
+                    <Button Command="{Binding PreviousCommand}" IsVisible="{Binding HasPages}" Padding="12,4"><v:IcoLabel Label="◀" /></Button>
                     <TextBlock Grid.Column="1" Text="{Binding PageText}" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    <Button Grid.Column="2" Content="▶" Command="{Binding NextCommand}" IsVisible="{Binding HasPages}" Padding="12,4" />
+                    <Button Grid.Column="2" Command="{Binding NextCommand}" IsVisible="{Binding HasPages}" Padding="12,4"><v:IcoLabel Label="▶" /></Button>
                   </Grid>
                 </StackPanel>
               </StackPanel>

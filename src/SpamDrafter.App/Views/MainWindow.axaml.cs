@@ -107,7 +107,7 @@ public partial class MainWindow : Window
     private async void Copy_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (sender is not Button { Tag: string text } button || Clipboard is null) return;
-        try { await Clipboard.SetTextAsync(text); button.Content = "Copié ✓"; } catch (Exception) { }
+        try { await Clipboard.SetTextAsync(text); button.Content = new IcoLabel { Label = "Copié ✓" }; } catch (Exception) { }
     }
 
     /// <summary>Contact : ouvre l'adresse portée par le bouton (navigateur ou logiciel de courrier).</summary>
@@ -184,6 +184,7 @@ public partial class MainWindow : Window
         icons.AddDice(NavGames, DiceBody, new[] { DicePipTL, DicePipTR, DicePipML, DicePipC, DicePipMR, DicePipBL, DicePipBR });
         icons.AddStats(NavStats, new Avalonia.Controls.Shapes.Shape[] { StatsBar1, StatsBar2, StatsBar3 });
         icons.AddStar(NavAchievements, StarBody, StarGlow);
+        icons.AddPin(NavPins, PinBody, PinSpark);
         icons.AddContact(ContactButton, ContactDot1, ContactDot2, ContactDot3);
         icons.Kick();   // état de départ (livre ouvert si son onglet est celui choisi)
         Rail.PointerEntered += (_, _) => { brand.Hover = true; brand.Kick(); };

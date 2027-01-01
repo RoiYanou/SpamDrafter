@@ -34,6 +34,12 @@ public sealed class SimKnowledge
     /// (au lieu du tueur).
     /// </summary>
     public bool Rules132 => System.Version.TryParse(GameVersion, out var v) && v >= new System.Version(1, 32);
+
+    /// <summary>
+    /// Vrai à partir de SPAM 1.34 (règle 🔒 du jeu) : Cœur corrompu devient un Cœur vital rare ou un Cœur de résistance
+    /// commun, au hasard (avant : un Cœur d'élément épique).
+    /// </summary>
+    public bool Rules134 => System.Version.TryParse(GameVersion, out var v) && v >= new System.Version(1, 34);
     public DuelSettings Settings { get; }
     public IReadOnlyCollection<CardDef> Cards => _cards.Values;
     /// <summary>
@@ -213,7 +219,7 @@ public sealed class SimKnowledge
         Strings(a, "passives"), (int)Dbl(a, "duration"), Bool(a, "cooldownDropsPerCardGone"),
         Bool(a, "freezeOnlyOnCrit"), Bool(a, "choosesSlot"),
         isTalent, !isTalent || !a.TryGetProperty("smoothChance", out var sc) || sc.ValueKind != JsonValueKind.False,
-        Bool(a, "decouverteEnable"));
+        Bool(a, "decouverteEnable"), Bool(a, "poisonOnlyOnCrit"));
 
     private static ToxDef ReadTox(JsonElement t) => new(
         Str(t, "uuid")!, Str(t, "assetName") ?? "", Str(t, "statusType") ?? "", Dbl(t, "value"),

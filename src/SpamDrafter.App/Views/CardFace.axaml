@@ -120,7 +120,7 @@
         <StackPanel Classes="pop pophp" IsVisible="{Binding HpVisible}" Orientation="Horizontal" Spacing="1" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                     Margin="{Binding HpMargin}" IsHitTestVisible="False">
           <!-- Pas de fond : cœur vert et « 500 PV » en blanc, avec un contour noir. -->
-          <v:OutlinedText Text="♥" Foreground="#5FD86B" FontWeight="Black" FontSize="{Binding HpSize}" VerticalAlignment="Center" />
+          <v:Ico Glyph="♥" Width="{Binding HpSize}" Height="{Binding HpSize}" VerticalAlignment="Center" />
           <v:OutlinedText Text="{Binding Item.HpText}" Foreground="White" FontWeight="Black" FontSize="{Binding HpSize}" VerticalAlignment="Center" />
         </StackPanel>
         <!-- Talents possédés (mode « possédés ») : une étoile par talent, jaune si possédé, grise sinon, en bas à droite (à l'opposé des PV). -->
@@ -128,7 +128,7 @@
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="0" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:StarItem">
-              <v:OutlinedText Text="★" Foreground="{Binding Fill}" FontWeight="Black" FontSize="{Binding $parent[v:CardFace].StarSize}" />
+              <v:Ico Glyph="★" Foreground="{Binding Fill}" Width="{Binding $parent[v:CardFace].StarSize}" Height="{Binding $parent[v:CardFace].StarSize}" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

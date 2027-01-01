@@ -129,7 +129,7 @@ public partial class PresentationWindow : Window
         foreach (var chip in _chips)
             elements.Children.Add(new Image { Source = chip.Card!.ElementBadge, Width = 28, Height = 28 });
         StatsRow.Children.Add(elements);
-        TextBlock Line(string text, string color) => new() { Text = text, FontSize = 18, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse(color)), VerticalAlignment = VerticalAlignment.Center };
+        IcoLabel Line(string text, string color) => new() { Label = text, FontSize = 18, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse(color)), VerticalAlignment = VerticalAlignment.Center };
         // PV en vert (la couleur du cœur sur les cartes), Spamtons en or, avec leur icône.
         StatsRow.Children.Add(Line($"♥ {_chips.Sum(c => c.Card!.Card.Hp)} PV", "#5FD86B"));
         var spamtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };

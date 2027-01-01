@@ -178,31 +178,43 @@ public static class CookPriorities
             // Aides visées : les bonus d'une même capacité (précision, critique, dégâts de base) vont ENSEMBLE à une seule carte,
             // celle qui profite le plus du tout (selon l'orientation ; une carte imposée compte trois fois plus).
             double precUse = -1, critUse = -1, baseUse = -1;
+            double BenefitOf(CardSheet.TargetedGift g, int i) => x.Weight[i] * (
+                (g.Accuracy > 0 && sh[i].MissChance > 0 ? Math.Max(0.3, wp) * Math.Min(1, g.Accuracy / sh[i].MissChance) : 0)
+                + (g.Crit > 0 && sh[i].Hits && sh[i].CritRatio > 1 ? Math.Max(0.3, wc) * Sat(g.Crit, 15) * Want(i) : 0)
+                + (g.BaseDamage > 0 && sh[i].Hits ? Math.Max(0.3, wo) * BaseValue(g.BaseDamage, sh[i]) : 0));
             foreach (var pkg in h.TargetedGifts.Where(g => g.Accuracy > 0 || g.Crit > 0 || g.BaseDamage > 0))
             {
+                // Capacité à choix (Mascarade cosmique : précision OU critique) : le joueur choisit à chaque lancer. Les lancers vont aux
+                // options qui servent à ce deck, à parts égales ; une option inutile n'en reçoit aucun. (Avant : une part égale pour
+                // chaque option, utile ou non, donc un bonus utile affiché deux fois trop faible.)
+                var castShare = 1.0;
+                if (pkg.Group is not null && pkg.Options > 1)
+                {
+                    var useful = h.TargetedGifts.Where(g => g.Group == pkg.Group).Count(g => rs.Any(i => BenefitOf(g, i) > 0));
+                    castShare = BenefitUseful(pkg) ? pkg.Options / (double)Math.Max(1, useful) : 1;
+                }
+                bool BenefitUseful(CardSheet.TargetedGift g) => rs.Any(i => BenefitOf(g, i) > 0);
+                var perTurnPkg = pkg.PerTurn * castShare;
                 // Affichage : ce que ce don apporte par tour (précision cumulée sur 5 tours ramenée à un tour ; critique : valeur × lancers
                 // par tour ; dégâts de base : déjà par tour). Talent de début de partie : donné une seule fois.
                 void NoteGift(int to, string kind, double v, int among)
                 {
                     var once = pkg.PerTurn <= 0 && kind != "base";
-                    var rate = once ? 0 : kind == "crit" ? v * pkg.PerTurn : kind == "prec" ? v / CookNeeds.MeanTurn : v;
+                    var rate = once ? 0 : kind == "crit" ? v * perTurnPkg : kind == "prec" ? v / CookNeeds.MeanTurn : v;
                     var who = among > 1 ? $"à une carte tirée au hasard parmi {among} ({{vers}} en reçoit donc 1 sur {among} en moyenne)" : "à {vers}";
                     var unit = kind == "crit" ? "% de critique" : kind == "prec" ? "% de précision" : "dégât(s) de base";
                     x.Note(j, to, kind, rate / among, once ? v / among : 0,
                         once ? $"{{de}} donne {F(v)} {unit} {who} au début de la partie."
                              : $"{{de}} donne {F(rate)} {unit} par tour en moyenne {who}.");
                 }
-                double Benefit(int i) => x.Weight[i] * (
-                    (pkg.Accuracy > 0 && sh[i].MissChance > 0 ? Math.Max(0.3, wp) * Math.Min(1, pkg.Accuracy / sh[i].MissChance) : 0)
-                    + (pkg.Crit > 0 && sh[i].Hits && sh[i].CritRatio > 1 ? Math.Max(0.3, wc) * Sat(pkg.Crit, 15) * Want(i) : 0)
-                    + (pkg.BaseDamage > 0 && sh[i].Hits ? Math.Max(0.3, wo) * BaseValue(pkg.BaseDamage, sh[i]) : 0));
+                double Benefit(int i) => BenefitOf(pkg, i);
                 if (rs.Count == 0) continue;
                 // Don à une alliée tirée au hasard (🔒 filtre « au hasard », 06/12/2026) : chaque carte de l'équipe (elle comprise) le
                 // reçoit une fois sur n ; une alliée qui n'en profite pas le gâche. 🔒 Le bonus reste et s'accumule : compté sur les
                 // lancers faits jusqu'au milieu de la partie (tour 5), au moins un.
                 if (pkg.Random)
                 {
-                    var casts = Math.Max(1, pkg.PerTurn * CookNeeds.MeanTurn);
+                    var casts = Math.Max(1, perTurnPkg * CookNeeds.MeanTurn);
                     var share = casts / (rs.Count + 1);
                     var anyUse = false;
                     foreach (var i in rs)

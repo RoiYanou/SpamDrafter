@@ -151,3 +151,23 @@ public class ProfilsCartesTests
         }
     }
 }
+
+public class CapaciteAChoixTests
+{
+    private static SimKnowledge? Kb => EvaluationDeckTests.Kb.Value;
+
+    [Fact]
+    public void Mascarade_cosmique_donne_toute_sa_critique_quand_la_precision_ne_sert_a_personne()
+    {
+        if (Kb is not { } kb) return;
+        // Mascarade cosmique : tous les 2 tours, au choix +20 % de précision ou +20 % de critique sur une alliée.
+        // Avec le Régent (critique ×2) et sans carte qui rate, le joueur prend toujours la critique : 10 % par tour, pas 5.
+        string Id(string name) => kb.Cards.First(c => kb.CardName(c) == name).Id;
+        var deck = new[] { "Régent des Abysses", "Bernard, Le Fluide Visqueux", "Apprentie de la Mort", "Aristocrate Nébulaire" }
+            .Select(n => new DuelSlot(Id(n))).ToList();
+        var links = CookPriorities.Links(kb, deck);
+        var gifts = links.SelectMany(l => l.Gives).Where(g => g.From == 3 && g.To == 0).Select(g => g.Rich ?? g.Text).ToList();
+        Assert.Contains(gifts, t => t.Contains("10 %") && t.Contains("critique"));
+        Assert.DoesNotContain(gifts, t => t.Contains("5 %") && t.Contains("critique"));
+    }
+}

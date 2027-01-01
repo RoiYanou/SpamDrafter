@@ -19,7 +19,7 @@
     <DataTemplate x:Key="VersionBadge" x:DataType="vm:DeckRow">
       <Border Background="{Binding VersionBrush}" CornerRadius="9" Padding="7,1" VerticalAlignment="Center" HorizontalAlignment="Left" ToolTip.Tip="{Binding VersionTip}">
         <StackPanel Orientation="Horizontal" Spacing="3">
-          <TextBlock Text="{Binding VersionIcon}" IsVisible="{Binding HasVersionIcon}" FontFamily="Segoe UI Emoji" FontSize="11" LineHeight="16" Padding="0,1,0,0" VerticalAlignment="Center" />
+          <v:Ico Glyph="{Binding VersionIcon}" Width="14" Height="14" IsVisible="{Binding HasVersionIcon}" VerticalAlignment="Center" />
           <TextBlock Text="{Binding VersionLabel}" FontSize="11" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" />
         </StackPanel>
       </Border>
@@ -107,8 +107,8 @@
           <StackPanel Spacing="6">
             <Button Content="＋ Collection" Command="{Binding NewCollectionCommand}" Padding="8,5" FontSize="12" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                     ToolTip.Tip="Crée une collection (avec les decks cochés, s'il y en a)" />
-            <Button Content="✨ Depuis les filtres" ToolTip.ShowOnDisabled="True" Command="{Binding NewSmartCollectionCommand}" Padding="8,5" FontSize="12" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                    ToolTip.Tip="Collection intelligente : elle se remplit toute seule avec les decks qui respectent les filtres actuels (tags, origine, version, favoris)" />
+            <Button ToolTip.ShowOnDisabled="True" Command="{Binding NewSmartCollectionCommand}" Padding="8,5" FontSize="12" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    ToolTip.Tip="Collection intelligente : elle se remplit toute seule avec les decks qui respectent les filtres actuels (tags, origine, version, favoris)"><v:IcoLabel Label="✨ Depuis les filtres" /></Button>
           </StackPanel>
         </StackPanel>
         <ScrollViewer Classes="fade">
@@ -129,7 +129,7 @@
                       <Border Grid.ColumnSpan="6" IsVisible="{Binding DropAfter}" Height="3" CornerRadius="2" Background="{StaticResource BrushYellow}" VerticalAlignment="Bottom" Margin="-6,0,-6,-6" IsHitTestVisible="False" />
                       <Grid Grid.Column="0" Height="24" VerticalAlignment="Center">
                         <TextBlock Text="↳" IsVisible="{Binding IsChild}" FontSize="14" Opacity="0.6" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding Icon}" IsVisible="{Binding ShowIcon}" FontFamily="Segoe UI Emoji" FontSize="14" LineHeight="22" Padding="0,2,0,0"
+                        <v:Ico Glyph="{Binding Icon}" IsVisible="{Binding ShowIcon}" Width="18" Height="18"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                         <Viewbox Width="17" Height="17" IsVisible="{Binding ShowChef}" HorizontalAlignment="Center" VerticalAlignment="Center">
                           <Canvas Width="24" Height="24">
@@ -140,9 +140,9 @@
                       </Grid>
                       <Border Grid.Column="1" Width="4" Height="14" CornerRadius="2" Background="{Binding Accent}" VerticalAlignment="Center" />
                       <v:MarqueeText Grid.Column="2" Text="{Binding Title}" FontSize="{Binding TitleSize}" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="3" Text="📌" FontSize="10" IsVisible="{Binding IsPinned}" VerticalAlignment="Center" FontFamily="Segoe UI Emoji" />
+                      <v:Ico Glyph="📌" Width="13" Height="13" Grid.Column="3" IsVisible="{Binding IsPinned}" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="4" Text="{Binding CountText}" Opacity="0.6" FontSize="12" VerticalAlignment="Center" MinWidth="22" TextAlignment="Right" />
-                      <TextBlock Grid.Column="5" Text="{Binding Arrow}" IsVisible="{Binding IsGroup}" FontSize="12" VerticalAlignment="Center" Opacity="0.8" Margin="2,0,0,0" />
+                      <v:IcoLabel Grid.Column="5" Label="{Binding Arrow}" IsVisible="{Binding IsGroup}" FontSize="12" VerticalAlignment="Center" Opacity="0.8" Margin="2,0,0,0" />
                     </Grid>
                   </Border>
                 </Grid>
@@ -165,8 +165,8 @@
           </StackPanel>
           <TextBlock Grid.Column="1" Text="{Binding Status}" Classes="hint" VerticalAlignment="Center" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" MaxWidth="460" Margin="10,0,10,0" />
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-            <Button Content="↶" Command="{Binding UndoCommand}" Padding="9,4" ToolTip.Tip="{Binding UndoTip}" />
-            <Button Content="↷" Command="{Binding RedoCommand}" Padding="9,4" ToolTip.Tip="{Binding RedoTip}" />
+            <Button Command="{Binding UndoCommand}" Padding="9,4" ToolTip.Tip="{Binding UndoTip}"><v:IcoLabel Label="↶" /></Button>
+            <Button Command="{Binding RedoCommand}" Padding="9,4" ToolTip.Tip="{Binding RedoTip}"><v:IcoLabel Label="↷" /></Button>
           </StackPanel>
         </Grid>
 
@@ -180,7 +180,7 @@
             <Slider Minimum="0.6" Maximum="1.8" TickFrequency="0.05" Value="{Binding ScaleValue}" Width="110" VerticalAlignment="Center"
                     ToolTip.Tip="Taille des vignettes et des cartes (propre à ce mode d'affichage, retenue d'une fois sur l'autre)" />
             <TextBlock Text="{Binding ScaleText}" Classes="hint" VerticalAlignment="Center" Width="40" />
-            <Button Content="↺" Command="{Binding ResetScaleCommand}" Padding="8,4" ToolTip.Tip="Remettre la taille par défaut" />
+            <Button Command="{Binding ResetScaleCommand}" Padding="8,4" ToolTip.Tip="Remettre la taille par défaut"><v:IcoLabel Label="↺" /></Button>
           </StackPanel>
         <WrapPanel Classes="toolbar" ItemSpacing="6" LineSpacing="6">
           <v:Collapse Header="{Binding FiltersHeader}" MinWidth="270" FontSize="12" Padding="0">
@@ -189,8 +189,8 @@
               <ComboBox ItemsSource="{Binding OriginOptions}" SelectedItem="{Binding OriginFilter}" HorizontalAlignment="Stretch" />
               <TextBlock Text="Version de création" Classes="hint" />
               <ComboBox ItemsSource="{Binding VersionOptions}" SelectedItem="{Binding VersionFilter}" HorizontalAlignment="Stretch" />
-              <CheckBox Content="⭐ Favoris seulement" IsChecked="{Binding FavoritesOnly}" />
-              <CheckBox Content="📄 Sans collection" IsChecked="{Binding UnfiledOnly}" />
+              <CheckBox  IsChecked="{Binding FavoritesOnly}"><v:IcoLabel Label="⭐ Favoris seulement" /></CheckBox>
+              <CheckBox  IsChecked="{Binding UnfiledOnly}"><v:IcoLabel Label="📄 Sans collection" /></CheckBox>
               <CheckBox IsChecked="{Binding PrecisionOnly}" ToolTip.Tip="Au moins une carte rate des coups, et le deck apporte de la précision">
                 <StackPanel Orientation="Horizontal" Spacing="5"><Image Source="{Binding PrecisionIcon}" Height="16" /><TextBlock Text="Joue sur la précision" /></StackPanel>
               </CheckBox>
@@ -210,7 +210,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <CheckBox IsChecked="{Binding ImpactedOnly}" IsVisible="{Binding HasImpacted}">
-                <TextBlock Text="⚠️ Touchés par une mise à jour de SPAM" TextWrapping="Wrap" />
+                <v:IcoLabel  TextWrapping="Wrap" Label="⚠ Touchés par une mise à jour de SPAM" />
               </CheckBox>
               <TextBlock Text="Tags (clique pour filtrer)" Classes="hint" />
               <ItemsControl ItemsSource="{Binding TagRows}">
@@ -233,10 +233,10 @@
 
           <v:Collapse Header="{Binding ViewModeName, StringFormat='Affichage : {0}'}" Width="210" FontSize="12" Padding="0" MenuWidth="210" ToolTip.Tip="Façon d'afficher les decks : liste, vignettes, grille ou tableau">
             <StackPanel Spacing="4" Margin="6">
-                  <Button Content="☰  Liste détaillée" Command="{Binding SetModeCommand}" CommandParameter="list" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Classes.primary="{Binding IsList}" Click="CloseFlyout_Click" />
-                  <Button Content="▦  Grandes vignettes" Command="{Binding SetModeCommand}" CommandParameter="large" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Classes.primary="{Binding IsLarge}" Click="CloseFlyout_Click" />
+                  <Button Command="{Binding SetModeCommand}" CommandParameter="list" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Classes.primary="{Binding IsList}" Click="CloseFlyout_Click"><v:IcoLabel Label="☰  Liste détaillée" /></Button>
+                  <Button Command="{Binding SetModeCommand}" CommandParameter="large" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Classes.primary="{Binding IsLarge}" Click="CloseFlyout_Click"><v:IcoLabel Label="▦  Grandes vignettes" /></Button>
                   <Button Content="▪▪  Grille compacte" Command="{Binding SetModeCommand}" CommandParameter="compact" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Classes.primary="{Binding IsCompact}" Click="CloseFlyout_Click" />
-                  <Button Content="▤  Tableau" Command="{Binding SetModeCommand}" CommandParameter="table" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Classes.primary="{Binding IsTable}" Click="CloseFlyout_Click" />
+                  <Button Command="{Binding SetModeCommand}" CommandParameter="table" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Classes.primary="{Binding IsTable}" Click="CloseFlyout_Click"><v:IcoLabel Label="▤  Tableau" /></Button>
                 </StackPanel>
           </v:Collapse>
 
@@ -268,8 +268,8 @@
                                   Padding="8,3" FontSize="12" ToolTip.Tip="Ajouter ce tag aux decks cochés" />
                           <Button Grid.Column="5" Content="−" Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).RemoveTagCommand}" CommandParameter="{Binding Name}"
                                   Padding="9,3" FontSize="12" ToolTip.Tip="Retirer ce tag des decks cochés" />
-                          <Button Grid.Column="6" Content="✕" Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).DeleteTagCommand}" CommandParameter="{Binding}"
-                                  Classes="danger" Padding="8,3" FontSize="12" ToolTip.Tip="Supprimer ce tag partout" />
+                          <Button Grid.Column="6" Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).DeleteTagCommand}" CommandParameter="{Binding}"
+                                  Classes="danger" Padding="8,3" FontSize="12" ToolTip.Tip="Supprimer ce tag partout"><v:IcoLabel Label="✕" /></Button>
                         </Grid>
                       </Border>
                     </DataTemplate>
@@ -290,26 +290,26 @@
                     <ItemsControl ItemsSource="{Binding ExportChoices}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:CollectionChoice">
-                          <Button Content="{Binding Name}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,5" Background="Transparent" Margin="0,1"
-                                  Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).ExportCollectionCommand}" CommandParameter="{Binding}" Click="CloseFlyout_Click" />
+                          <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,5" Background="Transparent" Margin="0,1"
+                                  Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).ExportCollectionCommand}" CommandParameter="{Binding}" Click="CloseFlyout_Click"><v:IcoLabel Label="{Binding Name}" /></Button>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
                   </ScrollViewer>
                 </StackPanel>
           </v:Collapse>
-          <Button Content="🗑 Corbeille" Click="Trash_Click" Classes="tb" ToolTip.Tip="Les decks supprimés restent 30 jours à la corbeille" />
+          <Button  Click="Trash_Click" Classes="tb" ToolTip.Tip="Les decks supprimés restent 30 jours à la corbeille"><v:IcoLabel Label="🗑 Corbeille" /></Button>
 
           <!-- Collection ouverte (seulement les collections créées par le joueur) -->
           <v:Collapse x:Name="ModifyCollectionButton" Header="Modifier la collection" FontSize="12" Padding="0" MenuWidth="360" IsVisible="{Binding IsUserCollection}" ToolTip.Tip="Renommer, épingler, déplacer, emoji, couleur, supprimer">
             <StackPanel Spacing="8" Margin="8">
                   <TextBox x:Name="CollectionNameBox" Text="{Binding CollectionName}" KeyDown="CollectionName_KeyDown" LostFocus="CollectionName_LostFocus"
                            ToolTip.Tip="Nom de la collection (Entrée pour valider)" />
-                  <TextBlock Text="✨ Collection intelligente : elle se remplit toute seule." Classes="hint" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding IsSmartCollection}" />
+                  <v:IcoLabel  Classes="hint" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding IsSmartCollection}" Label="✨ Collection intelligente : elle se remplit toute seule." />
                   <WrapPanel ItemSpacing="6" LineSpacing="6">
-                    <Button Content="📌 Épingler" Command="{Binding TogglePinCommand}" Padding="10,5" FontSize="12" ToolTip.Tip="Épingler en haut de la liste" Classes.primary="{Binding CurrentPinned}" />
-                    <Button Content="▲ Monter" Command="{Binding MoveCollectionUpCommand}" Padding="10,5" FontSize="12" />
-                    <Button Content="▼ Descendre" Command="{Binding MoveCollectionDownCommand}" Padding="10,5" FontSize="12" />
+                    <Button  Command="{Binding TogglePinCommand}" Padding="10,5" FontSize="12" ToolTip.Tip="Épingler en haut de la liste" Classes.primary="{Binding CurrentPinned}"><v:IcoLabel Label="📌 Épingler" /></Button>
+                    <Button Command="{Binding MoveCollectionUpCommand}" Padding="10,5" FontSize="12"><v:IcoLabel Label="▲ Monter" /></Button>
+                    <Button Command="{Binding MoveCollectionDownCommand}" Padding="10,5" FontSize="12"><v:IcoLabel Label="▼ Descendre" /></Button>
                   </WrapPanel>
                   <TextBlock Text="Emoji" Classes="hint" />
                   <ItemsControl ItemsSource="{Binding Emojis}">
@@ -318,7 +318,7 @@
                       <DataTemplate x:DataType="x:String">
                         <Button Padding="4" Background="Transparent"
                                 Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).SetEmojiCommand}" CommandParameter="{Binding}">
-                          <TextBlock Text="{Binding}" FontFamily="Segoe UI Emoji" FontSize="18" LineHeight="27" Padding="0,3,0,0" />
+                          <v:Ico Glyph="{Binding}" Width="23" Height="23" />
                         </Button>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -348,15 +348,16 @@
             <Button Content="Inverser" Command="{Binding InvertSelectionCommand}" Padding="8,4" FontSize="12" />
             <Button Content="Aucun" Command="{Binding ClearSelectionCommand}" Padding="8,4" FontSize="12" ToolTip.Tip="Échap" />
             <Border Width="1" Height="22" Background="#44FFFFFF" Margin="2,0" />
-            <v:Collapse Header="📁 Ajouter à une collection" FontSize="12" Padding="0" MenuWidth="260" IsVisible="{Binding !IsTrash}" IsEnabled="{Binding HasSelection}">
+            <v:Collapse FontSize="12" Padding="0" MenuWidth="260" IsVisible="{Binding !IsTrash}" IsEnabled="{Binding HasSelection}">
+              <v:Collapse.Header><v:IcoLabel Label="📁 Ajouter à une collection" /></v:Collapse.Header>
               <StackPanel Spacing="4" Margin="8">
                     <TextBlock Text="Choisis une collection" Classes="hint" />
                     <TextBlock Text="Aucune collection : crée-en une à gauche." Classes="hint" IsVisible="{Binding !HasCollectionChoices}" />
                     <ItemsControl ItemsSource="{Binding CollectionChoices}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:CollectionChoice">
-                          <Button Content="{Binding Name}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,4" Background="Transparent"
-                                  Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).AddToCollectionCommand}" CommandParameter="{Binding}" Click="CloseFlyout_Click" />
+                          <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,4" Background="Transparent"
+                                  Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).AddToCollectionCommand}" CommandParameter="{Binding}" Click="CloseFlyout_Click"><v:IcoLabel Label="{Binding Name}" /></Button>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -382,18 +383,18 @@
                       <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
-                          <Button Content="{Binding StringFormat='✕ {0}'}" Padding="8,2" Margin="0,0,4,4" FontSize="12"
-                                  Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).RemoveTagCommand}" CommandParameter="{Binding}" />
+                          <Button Padding="8,2" Margin="0,0,4,4" FontSize="12"
+                                  Command="{Binding $parent[v:DecksTabView].((vm:DecksTabViewModel)DataContext).RemoveTagCommand}" CommandParameter="{Binding}"><v:IcoLabel Label="{Binding StringFormat='✕ {0}'}" /></Button>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
                   </StackPanel>
             </v:Collapse>
-            <Button Content="⭐ Favori" Command="{Binding ToggleFavoriteCommand}" Padding="10,4" FontSize="12" IsVisible="{Binding !IsTrash}" />
-            <Button Content="✔ Marquer comme vérifié" Command="{Binding MarkCheckedCommand}" Padding="10,4" FontSize="12" IsVisible="{Binding !IsTrash}"
-                    ToolTip.Tip="Les decks passent à la version actuelle de SPAM (leurs cartes ne changent pas)" />
+            <Button  Command="{Binding ToggleFavoriteCommand}" Padding="10,4" FontSize="12" IsVisible="{Binding !IsTrash}"><v:IcoLabel Label="⭐ Favori" /></Button>
+            <Button Command="{Binding MarkCheckedCommand}" Padding="10,4" FontSize="12" IsVisible="{Binding !IsTrash}"
+                    ToolTip.Tip="Les decks passent à la version actuelle de SPAM (leurs cartes ne changent pas)"><v:IcoLabel Label="✔ Marquer comme vérifié" /></Button>
             <Button Content="Copier en texte" Command="{Binding CopyTextCommand}" Padding="10,4" FontSize="12" IsVisible="{Binding !IsTrash}" />
-            <Button Content="🗑 Supprimer" Command="{Binding DeleteCommand}" Classes="danger" Padding="10,4" FontSize="12" IsVisible="{Binding !IsTrash}" ToolTip.Tip="Mis à la corbeille (Suppr) : annulable" />
+            <Button  Command="{Binding DeleteCommand}" Classes="danger" Padding="10,4" FontSize="12" IsVisible="{Binding !IsTrash}" ToolTip.Tip="Mis à la corbeille (Suppr) : annulable"><v:IcoLabel Label="🗑 Supprimer" /></Button>
             <Button Content="↩ Restaurer" Command="{Binding RestoreCommand}" Padding="10,4" FontSize="12" IsVisible="{Binding IsTrash}" />
             <Button Content="Supprimer pour de bon" Command="{Binding PurgeCommand}" Classes="danger" Padding="10,4" FontSize="12" IsVisible="{Binding IsTrash}" />
           </WrapPanel>
@@ -465,10 +466,10 @@
                       <!-- Colonne de droite, séparée par un trait : collections, date, decks proches, ma note -->
                       <Border Grid.Column="5" BorderBrush="{StaticResource BrushPanelEdge}" BorderThickness="1,0,0,0" Padding="12,0,0,0" VerticalAlignment="Stretch">
                         <StackPanel Spacing="4" VerticalAlignment="Center">
-                          <v:MarqueeText Text="{Binding CollectionsLabel, StringFormat='📁 {0}'}" FontSize="12" Opacity="0.85" IsVisible="{Binding HasCollections}" />
-                          <TextBlock Text="{Binding Modified, StringFormat='🕒 Modifié le {0}'}" Classes="hint" FontSize="11" Padding="0,0,4,0" />
+                          <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasCollections}"><v:Ico Glyph="dossier" Width="15" Height="15" Margin="0,0,5,0" /><v:MarqueeText Grid.Column="1" Text="{Binding CollectionsLabel}" FontSize="12" Opacity="0.85" /></Grid>
+                          <v:IcoLabel Classes="hint" FontSize="11" Padding="0,0,4,0" Label="{Binding Modified, StringFormat='horloge Modifié le {0}'}" />
                           <v:MarqueeText Text="{Binding NearBadge}" FontSize="11" Opacity="0.75" IsVisible="{Binding HasNear}" />
-                          <v:MarqueeText Text="{Binding NoteLine}" FontSize="11" FontStyle="Italic" Opacity="0.75" IsVisible="{Binding HasPersonalNote}" />
+                          <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasPersonalNote}"><v:Ico Glyph="note" Width="13" Height="13" Margin="0,0,5,0" /><v:MarqueeText Grid.Column="1" Text="{Binding NoteLine}" FontSize="11" FontStyle="Italic" Opacity="0.75" /></Grid>
                         </StackPanel>
                       </Border>
                     </Grid>
@@ -492,13 +493,13 @@
                 <ColumnDefinition Width="Auto" SharedSizeGroup="t7" />
               </Grid.ColumnDefinitions>
               <CheckBox IsChecked="{Binding AllShownSelected, Mode=OneWay}" Click="SelectAllShown_Click" ToolTip.Tip="Tout cocher / décocher" />
-              <Button Grid.Column="1" Content="Nom ▾" Tag="name" Click="HeaderSort_Click" Background="Transparent" Padding="4,2" HorizontalAlignment="Left" />
+              <Button Grid.Column="1" Tag="name" Click="HeaderSort_Click" Background="Transparent" Padding="4,2" HorizontalAlignment="Left"><v:IcoLabel Label="Nom ▾" /></Button>
               <TextBlock Grid.Column="2" Text="Cartes" Classes="hint" VerticalAlignment="Center" />
               <TextBlock Grid.Column="3" Text="Éléments" Classes="hint" VerticalAlignment="Center" />
-              <Button Grid.Column="4" Content="Note ▾" Tag="note" Click="HeaderSort_Click" Background="Transparent" Padding="4,2" />
-              <Button Grid.Column="5" Content="Version ▾" Tag="version" Click="HeaderSort_Click" Background="Transparent" Padding="4,2" />
+              <Button Grid.Column="4" Tag="note" Click="HeaderSort_Click" Background="Transparent" Padding="4,2"><v:IcoLabel Label="Note ▾" /></Button>
+              <Button Grid.Column="5" Tag="version" Click="HeaderSort_Click" Background="Transparent" Padding="4,2"><v:IcoLabel Label="Version ▾" /></Button>
               <TextBlock Grid.Column="6" Text="Tags" Classes="hint" VerticalAlignment="Center" />
-              <Button Grid.Column="7" Content="Modifié ▾" Tag="recent" Click="HeaderSort_Click" Background="Transparent" Padding="4,2" />
+              <Button Grid.Column="7" Tag="recent" Click="HeaderSort_Click" Background="Transparent" Padding="4,2"><v:IcoLabel Label="Modifié ▾" /></Button>
             </Grid>
             <ScrollViewer Classes="fade">
               <ItemsControl ItemsSource="{Binding TableSource}">
@@ -625,7 +626,7 @@
       <DockPanel>
         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
           <TextBlock Text="Aperçu du deck" Classes="title" FontSize="18" Foreground="{StaticResource BrushTitleText}" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Content="✕" Command="{Binding ClosePreviewCommand}" IsVisible="{Binding HasPreview}" Padding="8,3" ToolTip.Tip="Vider l'aperçu (Échap)" />
+          <Button Grid.Column="1" Command="{Binding ClosePreviewCommand}" IsVisible="{Binding HasPreview}" Padding="8,3" ToolTip.Tip="Vider l'aperçu (Échap)"><v:IcoLabel Label="✕" /></Button>
         </Grid>
         <TextBlock Text="Clic droit sur un deck pour voir son aperçu ici, sans le sélectionner. Un clic gauche le coche."
                    Classes="hint" TextWrapping="Wrap" IsVisible="{Binding !HasPreview}" />
@@ -652,16 +653,16 @@
             <WrapPanel ItemSpacing="6" LineSpacing="6">
               <Button Content="Ouvrir dans le Deck builder" Command="{Binding OpenCommand}" Classes="primary" Padding="10,5" />
               <Button Content="Tester ce deck" Command="{Binding RateCommand}" Padding="10,5" ToolTip.Tip="Ouvre l'onglet Tester sur ce deck ; la note s'affichera ici ensuite" />
-              <Button Content="✔ Marquer comme vérifié" Command="{Binding CheckPreviewCommand}" IsVisible="{Binding Preview.CanMarkChecked, FallbackValue=False}" Padding="10,5"
-                      ToolTip.Tip="Le deck passe à la version actuelle de SPAM (ses cartes ne changent pas)" />
+              <Button Command="{Binding CheckPreviewCommand}" IsVisible="{Binding Preview.CanMarkChecked, FallbackValue=False}" Padding="10,5"
+                      ToolTip.Tip="Le deck passe à la version actuelle de SPAM (ses cartes ne changent pas)"><v:IcoLabel Label="✔ Marquer comme vérifié" /></Button>
             </WrapPanel>
 
             <TextBlock Text="Version de SPAM de création" FontWeight="SemiBold" />
-            <TextBlock Text="{Binding Preview.VersionSummary}" TextWrapping="Wrap" FontSize="12" LineHeight="17" />
+            <v:IcoLabel Label="{Binding Preview.VersionSummary}" TextWrapping="Wrap" FontSize="12" LineHeight="17" />
             <WrapPanel IsVisible="{Binding Preview.HasVersionItems}" ItemSpacing="10" LineSpacing="2">
-              <TextBlock Text="▲ amélioré" Foreground="#5FD68F" FontSize="11" />
-              <TextBlock Text="▼ affaibli" Foreground="#FF7A7A" FontSize="11" />
-              <TextBlock Text="◆ mixte" Foreground="#B8B3C9" FontSize="11" />
+              <v:IcoLabel Label="▲ amélioré" Foreground="#5FD68F" FontSize="11" />
+              <v:IcoLabel Label="▼ affaibli" Foreground="#FF7A7A" FontSize="11" />
+              <v:IcoLabel Label="◆ mixte" Foreground="#B8B3C9" FontSize="11" />
             </WrapPanel>
             <ItemsControl ItemsSource="{Binding Preview.VersionItems}">
               <ItemsControl.ItemTemplate>
@@ -669,7 +670,7 @@
                   <Border Margin="0,0,0,6" Padding="9,6" CornerRadius="6" Background="#1CFFFFFF" BorderBrush="{Binding Brush}" BorderThickness="3,0,0,0">
                     <StackPanel Spacing="2">
                       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-                        <TextBlock Text="{Binding Marker}" Foreground="{Binding Brush}" FontSize="11" VerticalAlignment="Center" />
+                        <v:IcoLabel Label="{Binding Marker}" Foreground="{Binding Brush}" FontSize="11" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" Text="{Binding Title}" Foreground="{Binding Brush}" FontWeight="Bold" FontSize="13" TextWrapping="Wrap" />
                       </Grid>
                       <TextBlock Text="{Binding Head}" IsVisible="{Binding HasHead}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" LineHeight="17" />

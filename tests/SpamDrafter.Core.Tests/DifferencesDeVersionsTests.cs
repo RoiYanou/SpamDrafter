@@ -129,6 +129,21 @@ public class DifferencesDeVersionsTests : IDisposable
     }
 
     [Fact]
+    public void Un_nouveau_champ_inactif_n_est_pas_un_changement_mais_actif_si()
+    {
+        if (MakeFake() is not { } f) return;
+        var before = VersionDiff.Compute(f.OldDir, f.NewDir).Abilities.Select(a => a.Id).ToList();
+        var path = Path.Combine(f.NewDir, "abilities.json");
+        var abilities = JsonNode.Parse(File.ReadAllText(path))!.AsArray();
+        foreach (var a in abilities) a!["nouveauReglage"] = false;
+        var active = abilities.First(a => !before.Contains(a!["id"]!.GetValue<string>()))!;
+        active["nouveauReglage"] = true;
+        File.WriteAllText(path, abilities.ToJsonString());
+        var after = VersionDiff.Compute(f.OldDir, f.NewDir).Abilities.Select(a => a.Id);
+        Assert.Equal(before.Append(active["id"]!.GetValue<string>()).Order(), after.Order());
+    }
+
+    [Fact]
     public void Une_capacite_dont_seule_une_donnee_interne_change_est_signalee_comme_telle()
     {
         if (MakeFake() is not { } f) return;
@@ -435,6 +450,30 @@ public class DifferencesDeVersionsTests : IDisposable
     }
 
     // ----- Quoi de neuf -----
+
+    [Theory]
+    [InlineData("https://spamgame.com/news/patch-1-33", "https://spamgame.com/news/patch-1-33")]
+    [InlineData("http://spamgame.com/news/patch-1-33", null)]
+    [InlineData("file:///C:/Windows/System32/calc.exe", null)]
+    [InlineData("steam://rungameid/1", null)]
+    [InlineData("pas une adresse", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void La_note_de_mise_a_jour_n_est_gardee_que_si_c_est_une_adresse_https(string? url, string? expected)
+    {
+        Assert.Equal(expected, new Manifest("1.33", "1", url).SafePatchNoteUrl);
+    }
+
+    [Fact]
+    public void Un_manifeste_sans_note_de_mise_a_jour_se_lit_comme_avant()
+    {
+        var m = System.Text.Json.JsonSerializer.Deserialize<Manifest>("""{"gameVersion":"1.32","formatVersion":"1"}""",
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+        Assert.Null(m!.SafePatchNoteUrl);
+        var n = System.Text.Json.JsonSerializer.Deserialize<Manifest>("""{"gameVersion":"1.33","formatVersion":"1","patchNoteUrl":"https://spamgame.com/news/patch-1-33"}""",
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+        Assert.Equal("https://spamgame.com/news/patch-1-33", n!.SafePatchNoteUrl);
+    }
 
     private static WhatsNewViewModel NewWhatsNew(Builder w, AppSettings settings, string path, int impacted = 0) =>
         new(w.Kb, settings, () => settings.TrySave(path), () => impacted);

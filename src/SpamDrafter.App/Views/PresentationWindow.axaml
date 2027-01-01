@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:SpamDrafter.App.Views"
         x:Class="SpamDrafter.App.Views.PresentationWindow"
         Title="Présentation du deck" Width="1300" Height="800" MinWidth="900" MinHeight="560" WindowStartupLocation="CenterOwner">
   <Grid ColumnDefinitions="*,300" Margin="14" ColumnSpacing="14">
@@ -26,14 +27,14 @@
     <Grid Grid.Column="1" RowDefinitions="*,Auto" RowSpacing="10">
       <ScrollViewer>
         <StackPanel Spacing="10" Margin="0,0,12,0">
-          <TextBlock Text="🖼 Fond" Classes="title" FontSize="16" />
+          <v:IcoLabel  Classes="title" FontSize="16" Label="🖼 Fond" />
           <ComboBox x:Name="BackgroundBox" HorizontalAlignment="Stretch" />
           <Button x:Name="ImageButton" Content="Choisir mon image…" Click="PickImage_Click" HorizontalAlignment="Stretch" />
           <CheckBox x:Name="BlurBox" Content="Flouter l'image" />
           <TextBlock Text="Décor" FontSize="12" />
           <ComboBox x:Name="DecorBox" HorizontalAlignment="Stretch" />
 
-          <TextBlock Text="🃏 Cartes" Classes="title" FontSize="16" Margin="0,8,0,0" />
+          <v:IcoLabel  Classes="title" FontSize="16" Margin="0,8,0,0" Label="🃏 Cartes" />
           <TextBlock Text="Disposition" FontSize="12" />
           <ComboBox x:Name="LayoutBox" HorizontalAlignment="Stretch" />
           <TextBlock Text="Affichage" FontSize="12" />
@@ -44,17 +45,17 @@
           <CheckBox x:Name="GlowBox" Content="Halo autour des cartes" />
           <TextBlock Text="Clique une carte pour la mettre en vedette." FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource BrushTextSecondary}" />
 
-          <TextBlock Text="✏ Texte" Classes="title" FontSize="16" Margin="0,8,0,0" />
+          <v:IcoLabel  Classes="title" FontSize="16" Margin="0,8,0,0" Label="✏ Texte" />
           <TextBox x:Name="TitleBox" PlaceholderText="Titre" MaxLength="40" />
           <TextBox x:Name="MottoBox" PlaceholderText="Devise (facultatif)" MaxLength="70" />
           <CheckBox x:Name="StatsBox" Content="Résumé du deck en bas" />
 
-          <TextBlock Text="📐 Format de l'image" Classes="title" FontSize="16" Margin="0,8,0,0" />
+          <v:IcoLabel  Classes="title" FontSize="16" Margin="0,8,0,0" Label="📐 Format de l'image" />
           <ComboBox x:Name="FormatBox" HorizontalAlignment="Stretch" />
         </StackPanel>
       </ScrollViewer>
       <StackPanel Grid.Row="1" Spacing="8">
-        <Button Content="🎲 Surprends-moi" Click="Random_Click" HorizontalAlignment="Stretch" />
+        <Button  Click="Random_Click" HorizontalAlignment="Stretch"><v:IcoLabel Label="🎲 Surprends-moi" /></Button>
         <Button Classes="primary" Content="Enregistrer en image (PNG)" Click="Save_Click" HorizontalAlignment="Stretch" />
         <Button Content="Fermer" Click="Close_Click" HorizontalAlignment="Stretch" />
         <TextBlock x:Name="Message" TextWrapping="Wrap" FontSize="12" />

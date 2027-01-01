@@ -220,6 +220,35 @@ public class ToxEtStatutsTests
         Assert.Equal(frozen, foe.Has(StatusKind.Frozen));
     }
 
+    [Theory]
+    [InlineData(0, false, 0)]
+    [InlineData(100, false, 1)]
+    [InlineData(0, true, 1)]      // le Poison porté par la carte ne dépend pas du critique
+    public void Poison_de_la_capacite_seulement_sur_critique(double crit, bool toxOnCard, int stacks)
+    {
+        var w = new TestWorld();
+        var ab = w.Ability("Griffe", "SelectTarget", [Act("damage", 10)], crit: crit,
+            passives: [w.Tox("Poisoned", 3)], poisonOnlyOnCrit: true);
+        var (duel, me, foe) = toxOnCard ? Setup(w, ab, myTox: [w.Tox("Poisoned", 5)]) : Setup(w, ab);
+        Hit(duel, me, foe);
+        Assert.Equal(stacks, foe.Statuses.Count(s => s.Kind == StatusKind.Poisoned));
+        if (toxOnCard) Assert.Equal(foe.HpMax * 5 / 100, foe.Get(StatusKind.Poisoned)!.Value);
+    }
+
+    [Theory]
+    [InlineData("1.33", "CoeurElement")]
+    [InlineData("1.34", "CoeurVital")]
+    public void Coeur_corrompu_donne_le_coeur_de_la_version(string version, string expected)
+    {
+        var w = new TestWorld { GameVersion = version };
+        var element = w.Tox("CoeurElement", 5, rarity: "rarity-epic");
+        var vital = w.Tox("CoeurVital", 30);
+        w.Settings = w.Settings with { HeartPool = [element.Uuid, vital.Uuid] };
+        var (_, me, _) = Setup(w, w.Strike(), myTox: [w.Tox("CoeurCorrompu", 50)]);
+        Assert.Contains(me.Toxes, t => t.Def.StatusType == expected);
+        Assert.DoesNotContain(me.Toxes, t => t.Def.StatusType == "CoeurCorrompu");
+    }
+
     [Fact]
     public void Provocation_de_la_capacite_posee_sur_la_cible_pour_sa_duree()
     {

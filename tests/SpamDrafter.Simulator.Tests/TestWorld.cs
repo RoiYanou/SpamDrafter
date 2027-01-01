@@ -184,11 +184,13 @@ public sealed class TestWorld
         double miss = 0, double crit = 0, double critRatio = 2, string[]? conditions = null,
         CostDef[]? costs = null, string[]? filters = null, int activations = 0, string[]? chain = null,
         double echo = 0, string element = "fire", string[]? triggerConditions = null, bool dropsPerCardGone = false,
-        ToxDef[]? passives = null, int duration = 0, bool freezeOnlyOnCrit = false, bool choosesSlot = false)
+        ToxDef[]? passives = null, int duration = 0, bool freezeOnlyOnCrit = false, bool choosesSlot = false,
+        bool poisonOnlyOnCrit = false)
     {
         var a = new AbilityDef(id, element, "Activate", target, triggerConditions ?? [], conditions ?? ["is_not_empty"],
             filters ?? [], costs ?? [], actions, miss, crit, critRatio, cooldown, activations, false, echo,
-            chain ?? [], [], (passives ?? []).Select(t => t.Uuid).ToList(), duration, dropsPerCardGone, freezeOnlyOnCrit, choosesSlot);
+            chain ?? [], [], (passives ?? []).Select(t => t.Uuid).ToList(), duration, dropsPerCardGone, freezeOnlyOnCrit, choosesSlot,
+            PoisonOnlyOnCrit: poisonOnlyOnCrit);
         _abilities.Add(a);
         return a;
     }

@@ -17,15 +17,15 @@
                 <v:CountBadge IsVisible="{Binding HasNew}" Text="{Binding NewCount}" Width="20" Height="20" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
-            <Button Content="✦  Pluie d'Étoiles" FontWeight="Bold" Command="{Binding ShowRainCommand}" Padding="16,7" Classes.primary="{Binding IsRainPage}" />
+            <Button FontWeight="Bold" Command="{Binding ShowRainCommand}" Padding="16,7" Classes.primary="{Binding IsRainPage}"><v:IcoLabel Label="✦  Pluie d'Étoiles" /></Button>
           </StackPanel>
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" IsVisible="{Binding Connected}">
-            <Button Content="+500 ✦ (essai)" Command="{Binding TestDustCommand}" IsVisible="{Binding IsTester}" Padding="10,5" Opacity="0.75" />
+            <Button Command="{Binding TestDustCommand}" IsVisible="{Binding IsTester}" Padding="10,5" Opacity="0.75"><v:IcoLabel Label="+500 ✦ (essai)" /></Button>
             <Border Background="#44000000" BorderBrush="#66BFD8FF" BorderThickness="1" CornerRadius="16" Padding="14,5"
                     ToolTip.Tip="La poussière d'étoile sert à faire tomber une pluie d'étoiles.">
               <StackPanel Orientation="Horizontal" Spacing="7">
-                <TextBlock Text="✦" FontSize="15" Foreground="#BFD8FF" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding DustText}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" />
+                <v:IcoLabel Label="✦" FontSize="15" Foreground="#BFD8FF" VerticalAlignment="Center" />
+                <v:IcoLabel Label="{Binding DustText}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" />
                 <TextBlock Text="poussière d'étoile" FontSize="12" Opacity="0.8" VerticalAlignment="Center" />
               </StackPanel>
             </Border>
@@ -53,7 +53,7 @@
               </StackPanel>
               <TextBox Width="250" PlaceholderText="Chercher une carte ou un pin's" Text="{Binding Search}" Margin="0,0,16,6" />
               <Button Content="Tout marquer comme vu" Command="{Binding SeenAllCommand}" IsVisible="{Binding HasNew}" Padding="12,5" Margin="0,0,16,6" />
-              <ToggleButton Content="👁  Voir tous les pin's (essai)" IsChecked="{Binding ShowAll}" IsVisible="{Binding IsTester}" Padding="12,5" Margin="0,0,16,6" />
+              <ToggleButton  IsChecked="{Binding ShowAll}" IsVisible="{Binding IsTester}" Padding="12,5" Margin="0,0,16,6"><v:IcoLabel Label="👁 Voir tous les pin's (essai)" /></ToggleButton>
               <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding ShowAll}" Margin="0,0,0,6">
           <ToggleButton IsChecked="{Binding IsBronze, Mode=OneWay}" Command="{Binding TierCommand}" CommandParameter="Bronze" Padding="12,5">
             <StackPanel Orientation="Horizontal" Spacing="7">
@@ -85,7 +85,7 @@
                 <TextBlock Text="Taille" FontSize="12" Opacity="0.75" VerticalAlignment="Center" />
                 <Slider Minimum="0.8" Maximum="1.8" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding TileScale}" Width="120" VerticalAlignment="Center"
                         ToolTip.Tip="Taille des pin's : plus petits, tu en vois plus à l'écran." />
-                <Button Content="↺" Command="{Binding ResetTileScaleCommand}" Padding="9,3" VerticalAlignment="Center" ToolTip.Tip="Revenir à la taille par défaut" />
+                <Button Command="{Binding ResetTileScaleCommand}" Padding="9,3" VerticalAlignment="Center" ToolTip.Tip="Revenir à la taille par défaut"><v:IcoLabel Label="↺" /></Button>
               </StackPanel>
             </Grid>
             <TextBlock DockPanel.Dock="Top" IsVisible="{Binding NoRows}" Text="Aucun pin's à afficher ici." Opacity="0.7" />
@@ -104,7 +104,7 @@
                             <StackPanel Spacing="4">
                               <DockPanel>
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding Progress}" FontSize="12" Opacity="0.8" Margin="6,0,0,0" VerticalAlignment="Center" />
-                                <TextBlock DockPanel.Dock="Right" Text="✓" FontSize="13" FontWeight="Bold" Foreground="#5BE37D" VerticalAlignment="Center" IsVisible="{Binding Complete}" />
+                                <v:IcoLabel DockPanel.Dock="Right" Label="✓" FontSize="13" FontWeight="Bold" Foreground="#5BE37D" VerticalAlignment="Center" IsVisible="{Binding Complete}" />
                                 <TextBlock Text="{Binding CardName}" FontSize="13" FontWeight="Bold" Foreground="{StaticResource BrushTitleText}" TextTrimming="CharacterEllipsis" />
                               </DockPanel>
                               <ItemsControl ItemsSource="{Binding Shown}">
@@ -142,7 +142,7 @@
                                           <TextBlock Text="NOUVEAU" FontSize="8" FontWeight="Bold" Foreground="White" />
                                         </Border>
                                         <Border IsVisible="{Binding IsUpgraded}" Background="#2FBF71" BorderBrush="White" BorderThickness="1" CornerRadius="7" Padding="4,0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,11,0,0">
-                                          <TextBlock Text="▲" FontSize="8" FontWeight="Bold" Foreground="White" />
+                                          <v:IcoLabel Label="▲" FontSize="8" FontWeight="Bold" Foreground="White" />
                                         </Border>
                                       </Panel>
                                     </Button>
@@ -167,7 +167,9 @@
               <v:StarRain x:Name="Sky" Session="{Binding Rain}" />
               <Viewbox IsVisible="{Binding NotRaining}" StretchDirection="DownOnly" Margin="16,8">
               <StackPanel Spacing="14" Width="660">
-                <TextBlock Text="✦ Pluie d'Étoiles ✦" FontSize="44" FontWeight="Black" HorizontalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Center">
+                  <v:Ico Glyph="✦" Width="40" Height="40" />
+                  <TextBlock Text="Pluie d'Étoiles" FontSize="44" FontWeight="Black">
                   <TextBlock.Foreground>
                     <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
                       <GradientStop Offset="0" Color="#FFD84D" />
@@ -176,6 +178,8 @@
                     </LinearGradientBrush>
                   </TextBlock.Foreground>
                 </TextBlock>
+                  <v:Ico Glyph="✦" Width="40" Height="40" />
+                </StackPanel>
                 <TextBlock Text="Fais un vœu, puis regarde le ciel : les étoiles qui tombent deviennent tes pin's." FontSize="15" Foreground="#E0E6FF" TextAlignment="Center" TextWrapping="Wrap" />
 
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="18" Margin="0,8,0,0">
@@ -188,13 +192,13 @@
                       </LinearGradientBrush>
                     </Border.Background>
                     <StackPanel Spacing="8">
-                      <TextBlock Text="🌠" FontFamily="Segoe UI Emoji" FontSize="40" LineHeight="54" Padding="0,6,0,0" HorizontalAlignment="Center" />
+                      <v:Ico Glyph="🌠" Width="52" Height="52" HorizontalAlignment="Center" />
                       <TextBlock Text="Pluie d'étoiles" FontSize="21" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" />
                       <TextBlock Text="5 pin's" FontSize="30" FontWeight="Black" Foreground="#BFD8FF" HorizontalAlignment="Center" />
                       <TextBlock Text="4 bronze et 1 argent ou or" FontSize="13" Foreground="#C9D2F5" HorizontalAlignment="Center" />
                       <Button Command="{Binding DrawCommand}" IsEnabled="{Binding CanDraw}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,12" Margin="0,8,0,0"
                               CornerRadius="14" Background="{StaticResource BrushYellow}" Foreground="{StaticResource BrushOnYellow}">
-                        <TextBlock Text="Faire un vœu · 100 ✦" FontSize="17" FontWeight="Bold" />
+                        <v:IcoLabel Label="Faire un vœu · 100 ✦" FontSize="17" FontWeight="Bold" />
                       </Button>
                     </StackPanel>
                   </Border>
@@ -207,13 +211,13 @@
                       </LinearGradientBrush>
                     </Border.Background>
                     <StackPanel Spacing="8">
-                      <TextBlock Text="☄️" FontFamily="Segoe UI Emoji" FontSize="40" LineHeight="54" Padding="0,6,0,0" HorizontalAlignment="Center" />
+                      <v:Ico Glyph="☄️" Width="52" Height="52" HorizontalAlignment="Center" />
                       <TextBlock Text="Déluge d'étoiles ×10" FontSize="21" FontWeight="Bold" Foreground="#FFD84D" HorizontalAlignment="Center" />
                       <TextBlock Text="50 pin's" FontSize="30" FontWeight="Black" Foreground="White" HorizontalAlignment="Center" />
                       <TextBlock Text="40 bronze et 10 argent ou or" FontSize="13" Foreground="#F1D9F5" HorizontalAlignment="Center" />
                       <Button Command="{Binding DrawManyCommand}" IsEnabled="{Binding CanDrawMany}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,12" Margin="0,8,0,0"
                               CornerRadius="14" Classes="primary">
-                        <TextBlock Text="Déchaîner le ciel · 1 000 ✦" FontSize="17" FontWeight="Bold" />
+                        <v:IcoLabel Label="Déchaîner le ciel · 1 000 ✦" FontSize="17" FontWeight="Bold" />
                       </Button>
                     </StackPanel>
                   </Border>
@@ -229,7 +233,7 @@
                     <TextBlock Text="Or 10 %" FontSize="12" FontWeight="Bold" Foreground="#FFD84D" />
                   </Border>
                 </StackPanel>
-                <TextBlock Text="{Binding MissingText}" IsVisible="{Binding HasMissing}" Foreground="#FFC93C" TextAlignment="Center" TextWrapping="Wrap" />
+                <v:IcoLabel Label="{Binding MissingText}" IsVisible="{Binding HasMissing}" Foreground="#FFC93C" TextAlignment="Center" TextWrapping="Wrap" />
                 <TextBlock Text="Connecte-toi (bouton « Connexion » en haut) pour faire tomber des étoiles et garder tes pin's." IsVisible="{Binding Disconnected}" Foreground="#FFC93C" TextAlignment="Center" TextWrapping="Wrap" />
 
                 <StackPanel Spacing="6" Margin="0,10,0,0" Opacity="0.75" IsVisible="{Binding IsTester}">
@@ -245,8 +249,8 @@
               </StackPanel>
               </Viewbox>
               <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsRaining}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,14,16,0">
-                <Button x:Name="RevealAll" Content="✦  Tout découvrir" Padding="14,6" IsVisible="False" />
-                <Button x:Name="CloseRain" Content="✕  Fermer" Command="{Binding CloseRainCommand}" Padding="14,6" IsVisible="False" />
+                <Button x:Name="RevealAll" Padding="14,6" IsVisible="False"><v:IcoLabel Label="✦  Tout découvrir" /></Button>
+                <Button x:Name="CloseRain" Command="{Binding CloseRainCommand}" Padding="14,6" IsVisible="False"><v:IcoLabel Label="✕  Fermer" /></Button>
               </StackPanel>
             </Grid>
           </Border>
@@ -274,7 +278,7 @@
               <TextBlock Text="{Binding Selected.Title}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource BrushTitleText}" TextWrapping="Wrap" />
               <TextBlock Text="{Binding Selected.CardName}" FontSize="12" Opacity="0.7" />
             </StackPanel>
-            <Button Grid.Column="1" Content="✕" Command="{Binding CloseCommand}" Padding="10,4" VerticalAlignment="Top" ToolTip.Tip="Fermer" />
+            <Button Grid.Column="1" Command="{Binding CloseCommand}" Padding="10,4" VerticalAlignment="Top" ToolTip.Tip="Fermer"><v:IcoLabel Label="✕" /></Button>
           </Grid>
           <StackPanel VerticalAlignment="Bottom" Spacing="6" Margin="8,0,8,10">
             <StackPanel IsVisible="{Binding CanChooseTier}" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" Margin="0">

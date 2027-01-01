@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:SpamDrafter.App.Views"
              xmlns:vm="using:SpamDrafter.App.ViewModels"
              x:Class="SpamDrafter.App.Views.AchievementTabs"
              x:DataType="vm:ProfileViewModel">
@@ -11,7 +12,7 @@
                   <Button Classes="toggle" Classes.on="{Binding IsSelected}" Margin="0,0,8,8" Padding="12,6" CornerRadius="14"
                           Command="{Binding $parent[ItemsControl].((vm:ProfileViewModel)DataContext).SelectGroupCommand}" CommandParameter="{Binding}">
                     <StackPanel Orientation="Horizontal" Spacing="7">
-                      <TextBlock Text="{Binding Icon}" FontFamily="Segoe UI Emoji" FontSize="15" LineHeight="22" Padding="0,2,0,0" VerticalAlignment="Center" />
+                      <v:Ico Glyph="{Binding Icon}" Width="20" Height="20" VerticalAlignment="Center" />
                       <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
                       <TextBlock Text="{Binding Summary}" FontSize="12" Opacity="0.8" VerticalAlignment="Center" />
                       <Ellipse Width="9" Height="9" Fill="#FFD84D" VerticalAlignment="Center" IsVisible="{Binding HasPending}" />

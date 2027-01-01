@@ -17,7 +17,7 @@
             <!-- Vue d'ensemble -->
             <Border Background="#22000000" CornerRadius="14" Padding="18,10">
               <StackPanel Spacing="3">
-                <TextBlock Text="{Binding EarnedText}" FontSize="30" FontWeight="Bold" Foreground="#FFD84D" />
+                <v:IcoLabel Label="{Binding EarnedText}" FontSize="30" FontWeight="Bold" Foreground="#FFD84D" />
                 <TextBlock Text="poussière d'étoile totale des succès" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" />
                 <TextBlock Text="{Binding AchievementsStatus}" IsVisible="{Binding HasAchievementsStatus}" TextWrapping="Wrap" FontSize="11" Opacity="0.8" />
               </StackPanel>

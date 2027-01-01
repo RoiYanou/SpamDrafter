@@ -58,11 +58,11 @@
                           IsEnabled="{Binding Ready}">
                     <Grid>
                     <!-- Grand emoji en filigrane, à droite de la tuile. -->
-                    <TextBlock Text="{Binding Emoji}" FontFamily="Segoe UI Emoji" FontSize="96" Opacity="0.13" HorizontalAlignment="Right" VerticalAlignment="Center" LineHeight="150" Padding="0,30,0,0" Margin="0,-60,-14,-60" IsHitTestVisible="False" />
+                    <v:Ico Glyph="{Binding Emoji}" Width="125" Height="125" Opacity="0.13" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,-60,-14,-60" IsHitTestVisible="False" />
                     <StackPanel Spacing="8" Margin="0,0,70,0">
                       <StackPanel Orientation="Horizontal" Spacing="12">
                         <Border Width="46" Height="46" CornerRadius="23" Background="#33FFFFFF" BorderBrush="#40FFFFFF" BorderThickness="1">
-                          <TextBlock Text="{Binding Emoji}" FontFamily="Segoe UI Emoji" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" LineHeight="34" Padding="0,4,0,0" />
+                          <v:Ico Glyph="{Binding Emoji}" Width="31" Height="31" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <TextBlock Text="{Binding Title}" Classes="title" FontSize="20" Foreground="{StaticResource BrushTitleText}" VerticalAlignment="Center" />
                       </StackPanel>
@@ -82,10 +82,10 @@
         <Panel IsVisible="{Binding ShowRiddle}">
           <DockPanel DataContext="{Binding Riddle}" x:DataType="vm:RiddleViewModel" Margin="0,8,10,8">
             <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="0,0,0,12">
-              <Button Content="← Les jeux" Padding="12,5"
-                      Command="{Binding $parent[UserControl].((vm:GamesViewModel)DataContext).BackCommand}" />
+              <Button Padding="12,5"
+                      Command="{Binding $parent[UserControl].((vm:GamesViewModel)DataContext).BackCommand}"><v:IcoLabel Label="← Les jeux" /></Button>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <TextBlock Text="💬" FontFamily="Segoe UI Emoji" FontSize="24" VerticalAlignment="Center" LineHeight="38" Padding="0,5,0,0" />
+                <v:Ico Glyph="💬" Width="31" Height="31" VerticalAlignment="Center" />
                 <TextBlock Text="Énigme du jour" Classes="title" FontSize="22" VerticalAlignment="Center" Foreground="{StaticResource BrushTitleText}" />
               </StackPanel>
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
@@ -115,10 +115,10 @@
         <Panel IsVisible="{Binding ShowDetail}">
           <DockPanel DataContext="{Binding Detail}" x:DataType="vm:DetailViewModel" Margin="0,8,10,8">
             <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="0,0,0,12">
-              <Button Content="← Les jeux" Padding="12,5"
-                      Command="{Binding $parent[UserControl].((vm:GamesViewModel)DataContext).BackCommand}" />
+              <Button Padding="12,5"
+                      Command="{Binding $parent[UserControl].((vm:GamesViewModel)DataContext).BackCommand}"><v:IcoLabel Label="← Les jeux" /></Button>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <TextBlock Text="🔍" FontFamily="Segoe UI Emoji" FontSize="24" VerticalAlignment="Center" LineHeight="38" Padding="0,5,0,0" />
+                <v:Ico Glyph="🔍" Width="31" Height="31" VerticalAlignment="Center" />
                 <TextBlock Text="Détail du jour" Classes="title" FontSize="22" VerticalAlignment="Center" Foreground="{StaticResource BrushTitleText}" />
               </StackPanel>
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
@@ -148,10 +148,10 @@
         <Panel IsVisible="{Binding ShowRng}">
           <DockPanel DataContext="{Binding Rng}" x:DataType="vm:RngViewModel" Margin="0,8,10,8">
             <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="0,0,0,12">
-              <Button Content="← Les jeux" Padding="12,5"
-                      Command="{Binding $parent[UserControl].((vm:GamesViewModel)DataContext).BackCommand}" />
+              <Button Padding="12,5"
+                      Command="{Binding $parent[UserControl].((vm:GamesViewModel)DataContext).BackCommand}"><v:IcoLabel Label="← Les jeux" /></Button>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <TextBlock Text="🎲" FontFamily="Segoe UI Emoji" FontSize="24" VerticalAlignment="Center" LineHeight="38" Padding="0,5,0,0" />
+                <v:Ico Glyph="🎲" Width="31" Height="31" VerticalAlignment="Center" />
                 <TextBlock Text="Tirage du jour" Classes="title" FontSize="22" VerticalAlignment="Center" Foreground="{StaticResource BrushTitleText}" />
               </StackPanel>
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
@@ -180,7 +180,7 @@
                                  Text="Un clic crée une carte au hasard : l'illustration, le nom, l'élément, les PV, les Spamtons et les compétences sont tirés au hasard parmi ceux des vraies cartes du jeu. Plus les tirages sont rares et cohérents entre eux, plus ton score est élevé." />
                       <Button Command="{Binding StartCommand}" Classes="primary" Padding="20,12" HorizontalAlignment="Left">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                          <TextBlock Text="🎲" FontFamily="Segoe UI Emoji" FontSize="22" LineHeight="32" Padding="0,3,0,0" VerticalAlignment="Center" />
+                          <v:Ico Glyph="🎲" Width="29" Height="29" VerticalAlignment="Center" />
                           <TextBlock Text="Créer ma carte du jour" FontSize="18" VerticalAlignment="Center" />
                         </StackPanel>
                       </Button>
@@ -229,12 +229,12 @@
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                                   <TextBlock Text="{Binding DayText}" FontWeight="SemiBold" FontSize="14" />
                                   <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <TextBlock Text="{Binding RankText}" FontSize="13" FontWeight="Bold" Foreground="{Binding RankBrush}" />
+                                    <v:IcoLabel Label="{Binding RankText}" FontSize="13" FontWeight="Bold" Foreground="{Binding RankBrush}" />
                                     <v:MarqueeText Text="{Binding Name}" Opacity="0.75" FontSize="12" VerticalAlignment="Center" />
                                   </StackPanel>
                                 </StackPanel>
                                 <TextBlock Grid.Column="2" Text="{Binding ScoreText}" FontSize="17" FontWeight="Bold" Foreground="{Binding RankBrush}" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="3" Text="{Binding Arrow}" Opacity="0.7" VerticalAlignment="Center" />
+                                <v:IcoLabel Grid.Column="3" Label="{Binding Arrow}" Opacity="0.7" VerticalAlignment="Center" />
                               </Grid>
                             </Button>
                             <ItemsControl ItemsSource="{Binding Lines}" IsVisible="{Binding IsOpen}" Margin="12,0,12,8">
@@ -267,13 +267,13 @@
           <DockPanel DataContext="{Binding Quiz}" x:DataType="vm:QuizViewModel" Margin="0,8,10,8">
             <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="0,0,0,12">
               <Panel>
-                <Button Content="← Les jeux" Padding="12,5" IsVisible="{Binding NotLocked}"
-                        Command="{Binding $parent[UserControl].((vm:GamesViewModel)DataContext).BackCommand}" />
+                <Button Padding="12,5" IsVisible="{Binding NotLocked}"
+                        Command="{Binding $parent[UserControl].((vm:GamesViewModel)DataContext).BackCommand}"><v:IcoLabel Label="← Les jeux" /></Button>
                 <Button Content="Abandonner" Classes="danger" Command="{Binding AbandonCommand}" Padding="12,5" IsVisible="{Binding IsLocked}"
                         ToolTip.Tip="Abandonner le quizz : les questions sans réponse comptent comme fausses" />
               </Panel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <TextBlock Text="❓" FontFamily="Segoe UI Emoji" FontSize="24" VerticalAlignment="Center" LineHeight="38" Padding="0,5,0,0" />
+                <v:Ico Glyph="❓" Width="31" Height="31" VerticalAlignment="Center" />
                 <TextBlock Text="Quizz du jour" Classes="title" FontSize="22" VerticalAlignment="Center" Foreground="{StaticResource BrushTitleText}" />
               </StackPanel>
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
@@ -342,7 +342,7 @@
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:QuizRecap">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="0,0,0,8">
-                              <TextBlock Text="{Binding Mark}" FontWeight="Bold" FontSize="18" Foreground="{Binding Color}" VerticalAlignment="Top" />
+                              <v:IcoLabel Label="{Binding Mark}" FontWeight="Bold" FontSize="18" Foreground="{Binding Color}" VerticalAlignment="Top" />
                               <StackPanel Grid.Column="1" Spacing="2">
                                 <TextBlock Text="{Binding Question}" TextWrapping="Wrap" />
                                 <TextBlock Text="{Binding Chosen}" Opacity="0.8" TextWrapping="Wrap" />
